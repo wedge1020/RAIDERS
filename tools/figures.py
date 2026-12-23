@@ -78,7 +78,8 @@ def fig(ctx, team, p):
     # face
     look = p.get("look", 1.5); face = p.get("face", "o")
     def at(x, y): return (head[0] + C(ha) * x - S(ha) * y, head[1] + S(ha) * x + C(ha) * y)
-    if face == "x":
+    if look > 5: pass            # the back of a head
+    elif face == "x":
         for ex in (look - 1.2, look + 1.4):
             pen.line([at(ex - .8, -1.5), at(ex + .8, .1)], .8, edge, False); pen.line([at(ex + .8, -1.5), at(ex - .8, .1)], .8, edge, False)
     else:
@@ -111,8 +112,6 @@ def tool_at(ang, kind, key="h2"):
         q = lambda a, b: (h[0] + d[0] * a + n[0] * b, h[1] + d[1] * a + n[1] * b)
         pen.line([q(-3, 0), q(9, 0)], 1.5)
         if kind == "pick": pen.line([q(7.5, -5.5), q(9.6, -2), q(9.6, 2), q(7.5, 5.5)], 1.9)
-        if kind == "spade": pen.poly([q(8, -2.4), q(12, -2.4), q(14, 0), q(12, 2.4), q(8, 2.4)])
-        if kind == "mallet": pen.poly([q(6.5, -3.6), q(11, -3.6), q(11, 3.6), q(6.5, 3.6)])
     return f
 
 def shield(x, y, ang=0):
@@ -193,17 +192,25 @@ def float_(t):
 def shield_(t):
     b = S(t * TAU); peek = 1 if .55 < t < .8 else 0
     return dict(hip=(-2, -9.6 + .3 * b), lean=.2, nod=-.25 * peek, f1=(-7, 0), f2=(3, 0), h1=(2, -12), h2=(4, -12 + .3 * b), eb=-1, front=shield(2, 0, .04 * b))
-def build(t):
-    u = t * 2 % 1; a = -2.3 + 2.6 * (1 - (1 - min(u / .35, 1)) ** 2) if u < .35 else .3 - 2.6 * ((u - .35) / .65)
-    return dict(hip=(-2, -8), lean=.5, nod=-.2, f1=(-6, 0), f2=(1.5, 0), h1=(6, -5), h2=(2 + 4 * C(a), -13 + 5 * S(a)), eb=-1, front=tool_at(a, "mallet"))
+def walk_ladder(t):
+    return walk(t, h1=(-6, -27 + .6 * S(2 * t * TAU)), h2=(6, -27 + .6 * S(2 * t * TAU)), eb1=1, eb2=-1)
+def rungs(t):                       # seen from behind, hand over hand
+    s = S(t * TAU)
+    return dict(hip=(0, -12), lean=.05 * s, f1=(-3, -3 - 3.4 * s), f2=(3, -3 + 3.4 * s), h1=(-4, -24 + 3.6 * s), h2=(4, -24 - 3.6 * s), eb1=1, eb2=-1, kb1=1, kb2=-1, look=9)
+def heave(t):                       # up with it, over with it
+    return dict(hip=(-1 + 2 * t, -10 - S(t * PI)), lean=-.25 + .75 * t, f1=(-6, 0), f2=(4, 0), h1=(4 + 3 * t, -24 + 13 * t), h2=(6 + 3 * t, -21 + 13 * t), eb=-1, face="!")
 def bash(t):
     a = -2.2 + 2.9 * (1 - (1 - min(t / .4, 1)) ** 2) if t < .4 else .7 - 2.9 * ((t - .4) / .6)
     return dict(hip=(-1.5 + 1.2 * S(a), -10.4), lean=.12 + .28 * (a + 2.2) / 2.9, f1=(-6, 0), f2=(3.5, 0), h1=(1 + 5 * C(a), -15 + 5 * S(a)), h2=(2 + 6 * C(a), -15 + 6 * S(a)), eb=-1,
                 front=tool_at(a, "pick"), face="!" if .25 < t < .5 else "o")
-def dig(t):
-    s = .5 - .5 * C(t * TAU)
-    front = tool_at(1.35 - 1.2 * (t > .5) * S((t - .5) * TAU), "spade")
-    return dict(hip=(0, -10.5 + 2.4 * s), lean=.25 + .35 * s, nod=.1, f1=(-5, 0), f2=(4, 0), h1=(2, -15 + 4 * s), h2=(4, -11 + 4 * s), eb=-1, front=front)
+def auger(t):
+    """round and round: the bar turns about the shaft and he turns with it"""
+    a = t * TAU; k = C(a); q = S(a)
+    def tool(pen, v):
+        pen.line([(0, 0), (0, -13)], 2.2); pen.line([(-10 * k, -13 + 1.6 * q), (10 * k, -13 - 1.6 * q)], 2.6)
+        for e in (-1, 1): pen.dot(e * 10 * k, -13 + e * -1.6 * q, 1.7)
+    return dict(hip=(-2.5 * k, -9.6 + .8 * abs(q)), lean=.22 * k, nod=.1 * q, f1=(-4 - 2 * k, -1.6 * max(0, q)), f2=(4 - 2 * k, -1.6 * max(0, -q)), h1=(-9 * k, -13 + 1.6 * q), h2=(9 * k, -13 - 1.6 * q),
+                eb1=1 if k > 0 else -1, eb2=-1 if k > 0 else 1, look=2.6 * k, mid=tool, face="!" if abs(k) < .4 else "o")
 def splat(t):
     if t < .25:
         k = t / .25
@@ -257,6 +264,6 @@ def idle(t):
     return dict(hip=(0, -11 + .3 * s), nod=.08 * s, f1=(-2.5, 0), f2=(2.5, 0), h1=(-3.6, -11), h2=(3.6, -11), eb1=-1, eb2=1)
 
 ANIMS = [("WALK", 12, walk), ("WTORCH", 12, walk_torch), ("WFORK", 12, walk_fork), ("CLIMB", 8, climb), ("FALL", 6, fall), ("FLOAT", 8, float_),
-         ("SHIELD", 10, shield_), ("BUILD", 14, build), ("BASH", 10, bash), ("DIG", 10, dig), ("SPLAT", 16, splat), ("FLEE", 10, flee),
+         ("SHIELD", 10, shield_), ("WLADDER", 12, walk_ladder), ("RUNGS", 8, rungs), ("HEAVE", 6, heave), ("BASH", 10, bash), ("AUGER", 16, auger), ("SPLAT", 16, splat), ("FLEE", 10, flee),
          ("TUMBLE", 12, tumble), ("FLAIL", 6, flail), ("YOW", 10, yow), ("CHEER", 8, cheer), ("SHRUG", 10, shrug), ("SPLASH", 8, splash),
          ("SQUASH", 12, squash), ("AIDLE", 6, archer_idle), ("ADRAW", 6, archer_draw), ("LEVER", 6, lever), ("IDLE", 8, idle)]

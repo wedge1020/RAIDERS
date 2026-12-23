@@ -86,7 +86,7 @@ function crater(x, y, rad, everything)         -- rad in pixels
             local dx, dy = c * 8 + 4 - x, r * 8 + 4 - y
             if dx * dx + dy * dy <= rr then
                 local k = C[r * 128 + c + 1]
-                if k == EARTH or ((k == WOOD or k == PLANK) and BURN[r * 128 + c + 1] == 0) then set_cell(c, r, AIR) end
+                if k == EARTH or ((k == WOOD or k == PLANK or k == LADDER) and BURN[r * 128 + c + 1] == 0) then set_cell(c, r, AIR) end
             end
         end
     end
@@ -149,7 +149,7 @@ function things_tick()
                 if o.st == 0 then
                     for j = 1, MAXU do
                         local u = U[j]
-                        if u.on == 1 and u.torch > 0 and u.x - o.x < 9 and o.x - u.x < 9 and u.y - o.y < 12 and o.y - u.y < 12 then light_keg(o); break end
+                        if u.on == 1 and u.torch > 0 and u.x - o.x < 9 and o.x - u.x < 9 and u.y - o.y < 12 and o.y - u.y < 12 then u.torch = 0; light_keg(o); break end
                     end
                 else
                     if o.t % 6 == 0 then fx_add(P_SPARK, 3, 4, o.x + 5, o.y - 22, 0, -8) end

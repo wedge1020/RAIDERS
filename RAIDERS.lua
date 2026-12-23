@@ -25,6 +25,7 @@
 --   src/ground.lua     the grid: digging, building, fire, and drawing the holes
 --   src/units.lua      raiders and rivals: one state machine for both sides
 --   src/things.lua     catapults, archers, kegs, boulders, arrows, effects
+--   src/flags.lua      the two flags: taken, dropped, brought home
 --   src/play.lua       one level: rules, cursor, HUD
 --   src/screens.lua    title, level list, how to play, results
 --   src/save.lua       stars on the memory card
@@ -36,6 +37,7 @@
 --#include "src/ground.lua"
 --#include "src/units.lua"
 --#include "src/things.lua"
+--#include "src/flags.lua"
 --#include "src/play.lua"
 --#include "src/save.lua"
 --#include "src/screens.lua"
@@ -45,6 +47,7 @@ function init()
     ground_init()
     units_init()
     things_init()
+    flags_init()
     save_load()
     if TEST_LEVEL > 0 then
         test_run()

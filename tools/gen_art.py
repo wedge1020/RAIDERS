@@ -161,6 +161,7 @@ def paint_level(c, i, l):
     if any(map(any, l.inside)):
         c.save(); cells_path(c, l.inside, (1,)); c.clip(); room_tex(c, random.Random(77)); room_things(c, R, l); c.restore()
     for p, st, ours in ((l.home, l.style[0], True), (l.keep, l.style[1], False)): (keep if st == "front" else door)(c, R, p[0], p[1], p[2], ours)
+    if l.back != l.home[:2]: door(c, R, l.back[0], l.back[1], 1, True)
     # moat
     c.save(); cells_path(c, g, (LV.MOAT,)); c.clip(); c.set_source_rgb(*WATER); c.paint()
     for _ in range(420):
@@ -280,10 +281,22 @@ def make_props():
             if m & 4 and i == 0: stroke(c, [(.6, 0), (1.5, 3), (.7, 5.4), (.6, 8)], 2, INK)
             if m & 8 and i == 0: stroke(c, [(7.4, 0), (6.6, 3), (7.3, 5.6), (7.4, 8)], 2, INK)
     for m in range(16): add("EDGE" if m == 0 else None, 128, 8, 0, 0, strip, m)
-    def planks(c):
-        c.set_source_rgb(*WOOD); c.paint(); stroke(c, [(0, 1), (128, 1)], 2, INK); stroke(c, [(0, 7.2), (128, 7.2)], 1.6, INK)
-        for i in range(17): stroke(c, [(i * 8, 0), (i * 8, 8)], 1.1, INK); stroke(c, [(i * 8 + 3, 3.6), (i * 8 + 6, 3.4 + R.uniform(-.5, 1))], .9, WOOD_LO)
-    add("PLANK", 128, 8, 0, 0, planks)
+    def flat(c):                                    # a ladder, on its side: 16 cells
+        for w, col in ((3.6, INK), (1.5, WOOD)):
+            for i in range(17): stroke(c, [(i * 8 + 3, 1.8), (i * 8 + 3, 6.2)], w * .8, col)
+            for y in (1.7, 6.3): stroke(c, [(-4, y), (132, y)], w, col)
+    add("LADDER", 112, 8, 0, 0, flat); add(None, 128, 8, 0, 0, flat)
+    def upright(c):
+        for w, col in ((3.6, INK), (1.5, WOOD)):
+            stroke(c, [(1.8, 4), (6.2, 4)], w * .8, col)
+            for x in (1.4, 6.6): stroke(c, [(x, -4), (x, 12)], w * .8, col)
+    add("RUNGS", 8, 8, 0, 0, upright)
+    def bit(c, t):                                  # the auger in its hole
+        c.set_source_rgb(.10, .09, .08); c.rectangle(1, 0, 12, 60); c.fill(); fill(c, [(1, 60), (13, 60), (7, 64)], (.10, .09, .08))
+        stroke(c, [(7, 0), (7, 61)], 2.2, PAPER)
+        for i in range(-1, 9):
+            y = i * 8 + t * 2; stroke(c, [(2.6, y + 3), (7, y + 4.6), (11.4, y)], 1.9, PAPER)
+    for t in range(4): add("BIT" if t == 0 else None, 14, 64, 0, 0, bit, t)
     def wave(c, t):
         for i in range(-1, 9): x = i * 16 + t * 4; stroke(c, [(x, 5), (x + 4, 2.4), (x + 8, 5), (x + 12, 3.8), (x + 16, 5)], 2.2, PAPER)
     for t in range(4): add("WAVE" if t == 0 else None, 128, 8, 0, 4, wave, t)
@@ -352,6 +365,17 @@ def make_props():
         stroke(c, [(x - 4, y + 4), (x + 4, y - 4)], 1.5, b); stroke(c, [(x - 4, y - 4), (x + 4, y + 4)], 1.5, b)
     for own in (1, 0):
         for t in range(8): add(("FLAG1" if own else "FLAG2") if t == 0 else None, 32, 26, 2, 13, flag, t / 8, own)
+    def banner(c, t, ours):                         # the flags they fight over, on a pole
+        a, b = (INK, PAPER) if ours else (PAPER, INK)
+        for w, col in ((4.4, PAPER if ours else INK), (2.2, a)): stroke(c, [(0, 0), (0, -44)], w, col)
+        top = [(i * 3.4, -43 + math.sin(t * TAU - i * .9) * 2 * i / 6) for i in range(7)]
+        pts = top + [(x, y + 17 - i * .5) for i, (x, y) in reversed(list(enumerate(top)))]
+        fill(c, pts, a, PAPER if ours else INK, 3.4); fill(c, pts, a)
+        x, y = top[3][0], top[3][1] + 8
+        stroke(c, [(x - 4, y + 4), (x + 4, y - 4)], 1.7, b); stroke(c, [(x - 4, y - 4), (x + 4, y + 4)], 1.7, b)
+        c.new_path(); c.arc(0, -45, 2.4, 0, TAU); c.set_source_rgb(*F.FIRE2); c.fill_preserve(); c.set_source_rgb(*INK); c.set_line_width(1); c.stroke()
+    for own in (1, 0):
+        for t in range(6): add(("BANNER1" if own else "BANNER2") if t == 0 else None, 30, 52, 5, 49, banner, t / 6, own)
     def star(c, on):
         pts = [(math.cos(j * math.pi / 5 - math.pi / 2) * (9.5 if j % 2 == 0 else 4.4), math.sin(j * math.pi / 5 - math.pi / 2) * (9.5 if j % 2 == 0 else 4.4)) for j in range(10)]
         fill(c, pts, F.FIRE2 if on else (.70, .665, .60), INK if on else (.5, .47, .42), 2)
@@ -359,7 +383,7 @@ def make_props():
     def big(c, on): c.scale(2.1, 2.1); star(c, on)
     add("BSTAR", 50, 50, 25, 25, big, 1); add(None, 50, 50, 25, 25, big, 0)
     # shouts
-    for i, w in enumerate(["BONK!", "YOW!", "TWANG!", "CLANG!", "SPLOSH!", "BIFF!", "POW!", "OOF!", "BOOM!", "HISS!", "WHEE!", "PLINK!"]):
+    for i, w in enumerate(["BONK!", "YOW!", "TWANG!", "CLANG!", "SPLOSH!", "BIFF!", "POW!", "OOF!", "BOOM!", "HISS!", "WHEE!", "PLINK!", "TOO SHORT!", "POP!", "GOT IT!", "THIEF!", "PHEW!"]):
         tw = text_width(w, 1.5) + 10
         def shout(c, w=w, tw=tw):
             c.rotate(-.06); text(c, w, -tw / 2 + 5, -8, 1.5, PAPER, 5.4); text(c, w, -tw / 2 + 5, -8, 1.5, INK, 2.2)
@@ -370,9 +394,16 @@ def make_props():
         fill(c, [(2, 3), (40, 2), (41, 35), (1, 36)], base, INK, 2.4)
         if sel: stroke(c, [(4, 33.4), (38, 32.6)], 2.4, F.FIRE1)
     for s in range(3): add("CARD" if s == 0 else None, 43, 38, 0, 0, card, s == 1, s == 2)
-    poses = [F.climb(.1), F.float_(.2), F.shield_(.2), F.build(.2), F.bash(.65), F.dig(.75), F.walk_torch(.1), F.walk_fork(.1)]
+    poses = [F.climb(.1), F.float_(.2), F.shield_(.2), F.walk_ladder(.1), F.bash(.65), F.auger(.03), F.walk_torch(.1), F.walk_fork(.1)]
+    def icon(c, p, i):
+        c.scale(.8, .8)
+        if i == 3:                                  # a short one, to fit the card
+            for w, col in ((3.4, INK), (1.4, WOOD)):
+                for x in (-9, -3, 3, 9): stroke(c, [(x, -35), (x, -30)], w * .8, col)
+                for y in (-35.5, -30): stroke(c, [(-14, y), (18, y)], w, col)
+        F.fig(c, 0, p)
     for i, p in enumerate(poses):
-        add("ICON" if i == 0 else None, 30, 34, 13, 33, lambda c, p=p, i=i: (c.scale(.8, .8), F.fig(c, 0, p)))
+        add("ICON" if i == 0 else None, 30, 34, 13, 33, icon, p, i)
     def mini(c, i):                                 # tiny badge over a raider's head
         c.scale(.62, .62); v = dict(h2=(0, 0), edge=PAPER)
         pen = F.Pen(c, INK, PAPER)

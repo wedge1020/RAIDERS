@@ -1,9 +1,9 @@
 -- play.lua: one level, from the first horn to the last raider
 
-JOB_NAME = { "CLIMB", "BROLLY", "SHIELD", "BUILD", "BASH", "DIG", "TORCH", "PITCHFORK" }
+JOB_NAME = { "CLIMB", "BROLLY", "SHIELD", "LADDER", "BASH", "AUGER", "TORCH", "PITCHFORK" }
 JOB_HELP = { "A ROPE FOR EVERY WALL, FOR GOOD.", "FALLS GENTLY, WITH DIGNITY.", "STANDS FIRM. STOPS ARROWS AND FRIENDS. AGAIN: AT EASE.",
-             "TEN STEPS UP AND FORWARD, RIGHT NOW.", "TUNNELS AT THE NEXT EARTH WALL.", "STRAIGHT DOWN, RIGHT NOW.",
-             "BURNS ANY WOOD HE MEETS. ALSO UNDERFOOT.", "WINS THREE ARGUMENTS. ARCHERS COUNT." }
+             "LAID OVER THE NEXT GAP, OR RAISED AT THE NEXT WALL.", "TUNNELS AT THE NEXT EARTH WALL.", "TWISTS A HOLE IN THE FLOOR, RIGHT WHERE HE IS.",
+             "SETS FIRE TO THE NEXT WOOD HE MEETS, EVEN UNDERFOOT.", "WINS THREE ARGUMENTS. ARCHERS COUNT." }
 
 job_left = { 0, 0, 0, 0, 0, 0, 0, 0 }
 sol_done = {}
@@ -16,8 +16,11 @@ function level_start(n, demo)
     units_clear()
     home_x, home_y, home_d = LV.hx, LV.hy, LV.hd
     keep_x, keep_y, keep_d = LV.kx, LV.ky, LV.kd
-    n_out, n_field, n_lost, n_in = 0, 0, 0, 0
-    r_out, n_rivals, r_in = 0, 0, 0
+    back_x, back_y = LV.bx, LV.by
+    n_out, n_field, n_lost = 0, 0, 0
+    r_out, n_rivals = 0, 0
+    flag_home(1); flag_home(2)
+    grabbed, stolen = 0, 0             -- when theirs was first taken; ours is gone for good
     things_load(LV)
     for j = 1, 8 do job_left[j] = LV.jobs[j] end
     job = 1
@@ -26,7 +29,7 @@ function level_start(n, demo)
     for i = 1, #LV.sol // 7 do sol_done[i] = 0 end
     gt = 0                             -- game ticks
     play_t = 0                         -- frames shown
-    taken = 0                          -- the keep is ours (tick it happened)
+    taken = 0                          -- their flag is home (tick it happened)
     over = 0                           -- 0 playing, 1 won, 2 lost; over_t counts
     over_t = 0
     why = 0                            -- 1 rivals, 2 time, 3 too few left
@@ -37,37 +40,11 @@ function level_start(n, demo)
     job_show = 0
     cam = keep_x - 320
     clamp_cam()
-    keep_pop = 0
 end
 
 function clamp_cam()
     if cam < 0 then cam = 0 end
     if cam > 384 then cam = 384 end
-end
-
-function raid_in(u)
-    u.on = 0
-    n_field = n_field - 1
-    n_in = n_in + 1
-    keep_pop = 20
-    synth.sfx(tunes.inkeep)
-    fx_add(P_PUFF, 6, 4, keep_x, keep_y - 10, 0, -4)
-    if n_in == LV.quota then
-        taken = gt
-        synth.sfx(tunes.horn)
-        for i = 1, MAXU do                     -- shields may come home now
-            local s = U[i]
-            if s.on == 1 and s.team == 0 and s.st == S_SHIELD then go(s, S_WALK) end
-        end
-    end
-end
-
-function rival_in(u)
-    u.on = 0
-    n_rivals = n_rivals - 1
-    r_in = r_in + 1
-    synth.sfx(tunes.alarm)
-    shout(W_BONK, home_x, home_y - 44)
 end
 
 function spawn_tick()
@@ -77,7 +54,7 @@ function spawn_tick()
         unit_new(0, home_x, home_y, home_d, n_out)
         if n_out == 1 then synth.sfx(tunes.horn) end
     end
-    if taken == 0 and r_out < LV.rn and gt >= LV.rfirst + r_out * LV.revery then
+    if over == 0 and r_out < LV.rn and gt >= LV.rfirst + r_out * LV.revery then
         r_out = r_out + 1
         n_rivals = n_rivals + 1
         unit_new(1, keep_x, keep_y, keep_d, r_out)
@@ -123,35 +100,38 @@ function sim_tick()
     if demo_on == 1 then solution_tick() end
     for i = 1, MAXU do
         local u = U[i]
-        if u.on == 1 then unit_tick(u) end
+        if u.on == 1 and (over ~= 1 or u.st >= S_LOADED or u.st == S_FALL or u.team == 1) then unit_tick(u) end
     end
     if gt % 2 == 0 then meetings() end
     things_tick()
+    flags_tick()
     fire_tick()
     fx_tick()
     if shake > 0 then shake = shake - 1 end
-    if keep_pop > 0 then keep_pop = keep_pop - 1 end
     if over == 0 then judge() else over_t = over_t + 1 end
 end
 
 function judge()
     local left = LV.n - n_out + n_field
-    if r_in >= LV.rlimit and LV.rn > 0 and taken == 0 then over = 2; why = 1
-    elseif left == 0 then
-        if taken > 0 then over = 1 else over = 2; why = 3 end
-    elseif taken == 0 and n_in + left < LV.quota then over = 2; why = 3
-    elseif gt >= LV.time * 60 then
-        if taken > 0 then over = 1 else over = 2; why = 2 end
+    if taken > 0 then over = 1
+    elseif stolen == 1 then over = 2; why = 1
+    elseif left == 0 then over = 2; why = 3
+    elseif gt >= LV.time * 60 then over = 2; why = 2 end
+    if over == 1 then
+        synth.play(tunes.win)
+        n_in = LV.n - n_lost
+        for i = 1, MAXU do                     -- everybody down tools
+            local u = U[i]
+            if u.on == 1 and u.team == 0 and u.st < S_LOADED and u.st ~= S_FALL then go(u, S_WALK) end
+        end
     end
-    if over == 1 then synth.play(tunes.win) end
-    if over == 2 then synth.play(tunes.lose) end
+    if over == 2 then n_in = LV.n - n_lost; synth.play(tunes.lose) end
 end
 
-function stars_for(n)
+function stars_for(n)                          -- raiders still standing when the flag comes home
     if n >= LV.gold then return 3 end
-    if n * 2 >= LV.quota + LV.gold then return 2 end
-    if n >= LV.quota then return 1 end
-    return 0
+    if n >= LV.quota then return 2 end
+    return 1
 end
 
 -- the cursor --------------------------------------------------------------------------
@@ -273,19 +253,10 @@ function draw_world()
     ground_update_rows()
     local bgx, bgy = c // 2, LV.bg * 324
     blit(T_BACKS, bgx, bgy, 640, 320, 0, 0)
-    -- flags stand behind the towers
-    if LV.hf > 0 then draw_flag(home_x - c + 1, LV.hf, P_FLAG1) end
-    if LV.kf > 0 then
-        if taken == 0 then draw_flag(keep_x - c + 1, LV.kf, P_FLAG2)
-        else
-            local up = 40 - (gt - taken)
-            if up < 0 then up = 0 end
-            draw_flag(keep_x - c + 1, LV.kf + up, P_FLAG1)
-        end
-    end
+    -- a castle flies its flag while it has it
+    if LV.hf > 0 and FL[1].st == F_BASE then draw_flag(home_x - c + 1, LV.hf, P_FLAG1) end
+    if LV.kf > 0 and FL[2].st == F_BASE and taken == 0 then draw_flag(keep_x - c + 1, LV.kf, P_FLAG2) end
     draw_ground(level, c, bgy, bgx)
-    if keep_pop > 0 then prop(P_SPARK + keep_pop % 3, keep_x - c, keep_y - 44) end
-    if taken > 0 then crowd(c) end
     draw_things(c)
     -- the moat laps
     if LV.moat > 0 then
@@ -301,6 +272,8 @@ function draw_world()
             x = x + 128; w = w - 16
         end
     end
+    if taken == 0 then draw_flags(c) else draw_won(c) end
+    draw_tools(c)
     draw_team(1, c)
     draw_team(0, c)
     draw_badges(c)
@@ -308,17 +281,12 @@ function draw_world()
     draw_flying(c)
 end
 
-function crowd(c)                              -- those inside dance on their roof
-    if LV.kf == 0 then return end
-    ioports.gpu.texture = T_BLACK
-    local n = n_in
-    if n > 7 then n = 7 end
-    for i = 0, n - 1 do
-        local dx = (i % 7) * 13 - 39
-        local y = keep_y - 84
-        if dx < -30 or dx > 30 then y = keep_y - 110 elseif dx > -14 and dx < 14 then y = keep_y - 132 end
-        put(A_CHEER + (play_t // 4 + i * 3) % N_CHEER, keep_x - c + dx, y)
-    end
+function draw_won(cam)                         -- their flag, going up beside ours
+    local up = (gt - taken) // 2
+    if up > 26 then up = 26 end
+    ioports.gpu.texture = T_PROPS
+    put_d(P_BANNER1 + 6 + (play_t // 6) % 6, back_x - cam + 22, back_y + 4 - up, -1)
+    put_d(P_BANNER1 + (play_t // 6 + 3) % 6, back_x - cam - 22, back_y, 1)
 end
 
 function draw_hud()
@@ -347,11 +315,13 @@ function draw_hud()
         opaque()
     end
     -- the numbers
-    x = text(P_FONTSP, 382, 319, "IN ")
-    x = number(P_FONTSP, x, 319, n_in)
-    x = text(P_FONTSP, x, 319, "/")
-    number(P_FONTSP, x, 319, LV.quota)
-    x = text(P_FONTSP, 456, 319, "LEFT ")
+    local f = FL[2].st
+    prop(P_FLAG2 + (play_t // 6) % 8, 384, 332)
+    if taken > 0 then text(P_FONTSP, 418, 319, "HOME!")
+    elseif f == F_CARRIED then text(P_FONTSP, 418, 319, "GOT IT")
+    elseif f == F_LYING then text(P_FONTSP, 418, 319, "LYING")
+    else text(P_FONTSP, 418, 319, "THEIRS") end
+    x = text(P_FONTSP, 480, 319, "LEFT ")
     number(P_FONTSP, x, 319, LV.n - n_out + n_field)
     local s = LV.time - gt // 60
     if s < 0 then s = 0 end
@@ -364,14 +334,23 @@ function draw_hud()
     draw_tug(382, 338)
 end
 
--- the tug of war: our raiders pull the knot right, theirs pull it left
+function share(x, from, to)                    -- how far along, in percent
+    local k = (x - from) * 100 // (to - from)
+    if k < 0 then return 0 end
+    if k > 96 then return 96 end
+    return k
+end
+
+-- the tug of war: their flag on its way to us pulls the knot right, ours going away pulls it left
 function draw_tug(x, y)
     local w = 248
     rectfill(x - 2, y - 1, x + w + 2, y + 17, rgba(12, 11, 10))
-    local k = n_in * 100 // LV.quota
-    if k > 100 then k = 100 end
-    if LV.rn > 0 then k = k - r_in * 100 // LV.rlimit end
-    if k < -100 then k = -100 end
+    local k = 0
+    if taken > 0 then k = 100 elseif stolen > 0 then k = -100
+    else
+        k = share(FL[2].x, keep_x, back_x)
+        if LV.rn > 0 then k = k - share(FL[1].x, home_x, keep_x) end
+    end
     local want = (w - 24) // 2 + k * (w - 24) // 200
     if tug == nil or play_t < 2 then tug = want end
     if tug < want then tug = tug + 1 elseif tug > want then tug = tug - 1 end

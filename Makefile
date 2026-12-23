@@ -56,8 +56,17 @@ music: | obj
 
 check: $(VTEX)
 	$(PYTHON) tools/check.py
+	$(PYTHON) tools/check_flags.py
 
 clean:
 	rm -rf obj bin
+
+# what .gitignore leaves out is left out here too; the cartridge in bin/ is not touched
+archive:
+	@rm -f $(ARCHIVE)
+	@zip -qr $(ARCHIVE) . -x '.git' '.git/*' 'obj/*' 'bin/*' 'build/*' 'out/*' 'tests/out/*' 'music/v32synth_*.wav' \
+	    '__pycache__/*' '*/__pycache__/*' '*.pyc' '*.zip' '*.patch' '*.v32' '*.vbin' '*.vtex' '*.vsnd' '*.asm' \
+	    '*.memc' '*~' '.*.sw[op]' '*.DS_Store' '*.tmp'
+	@echo "wrote $(ARCHIVE)"
 
 .PHONY: all levels art music check clean

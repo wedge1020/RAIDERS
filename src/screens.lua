@@ -1,8 +1,8 @@
 -- screens.lua: everything that is not the level itself
 
 SCR_TITLE, SCR_LEVELS, SCR_HOW, SCR_INTRO, SCR_PLAY, SCR_PAUSE, SCR_RESULT = 1, 2, 3, 4, 5, 6, 7
-WIN_LINE = { "THEY WILL WANT THAT CASTLE BACK.", "NOBODY READ THE LEASE. WE LIVE HERE NOW.", "THE SNACKS WERE IN THE EAST TOWER." }
-LOSE_LINE = { "THEY ARE IN YOUR KITCHEN.", "EVERYBODY WENT HOME FOR TEA.", "TOO FEW RAIDERS LEFT TO CARRY THE LOOT." }
+WIN_LINE = { "SOMEBODY SHOULD COUNT THE RAIDERS. BOTH OF THEM.", "IT WILL LOOK LOVELY OVER THE FIREPLACE.", "THEY WILL WANT THAT BACK." }
+LOSE_LINE = { "THAT WAS OUR FLAG. WE LIKED THAT FLAG.", "EVERYBODY WENT HOME FOR TEA.", "NOBODY LEFT TO CARRY ANYTHING." }
 
 function screen_go(s)
     scr = s
@@ -165,11 +165,11 @@ function how_frame()
     backdrop(1, 60)
     rectfill(0, 320, 639, 359, rgba(60, 56, 51))
     sheet(14, 8, 610, 306)
-    text(P_FONTSI, 30, 18, "RAIDERS WALK UNTIL SOMETHING STOPS THEM. HAND OUT JOBS SO THAT")
-    text(P_FONTSI, 30, 34, "ENOUGH OF THEM REACH THE WHITE KEEP. KEEP RIVALS OUT OF YOURS.")
+    text(P_FONTSI, 30, 18, "RAIDERS WALK UNTIL SOMETHING STOPS THEM. HAND OUT JOBS UNTIL")
+    text(P_FONTSI, 30, 34, "ONE BRINGS THE WHITE FLAG HOME. RIVALS WANT THE BLACK ONE.")
     for j = 1, 8 do
         local y = 33 + j * 25
-        prop(P_ICON + j - 1, 46, y + 18)
+        prop(P_ICON + j - 1, 46, y + (j == J_LADDER and 23 or 18))
         text(P_FONTSI, 66, y, JOB_NAME[j])
         text(P_FONTSI, 178, y, JOB_HELP[j])
     end
@@ -195,16 +195,11 @@ function intro_frame()                         -- look from their keep back to o
     text_c(P_FONTBI, 320, 84, LV.name)
     text_c(P_FONTSI, 320, 118, LV.hint1)
     text_c(P_FONTSI, 320, 136, LV.hint2)
-    local x = 178
+    local x = 310 - text_w(P_FONTSI, " RAIDERS. BRING THE WHITE FLAG HOME.") // 2
     x = number(P_FONTSI, x, 164, LV.n)
-    x = text(P_FONTSI, x, 164, " RAIDERS, ")
-    x = number(P_FONTSI, x, 164, LV.quota)
-    x = text(P_FONTSI, x, 164, " TO TAKE THE KEEP")
-    if LV.rn > 0 then
-        x = text(P_FONTSI, 178, 180, "LOSE IF ")
-        x = number(P_FONTSI, x, 180, LV.rlimit)
-        text(P_FONTSI, x, 180, " RIVALS GET INTO YOURS")
-    end
+    text(P_FONTSI, x, 164, " RAIDERS. BRING THE WHITE FLAG HOME.")
+    if back_x ~= home_x or back_y ~= home_y then text_c(P_FONTSI, 320, 180, "YOUR WAY BACK IS THE OTHER BLACK DOOR.")
+    elseif LV.rn > 0 then text_c(P_FONTSI, 320, 180, "THEY ARE COMING FOR YOURS.") end
     draw_hud()
     if (st_t // 30) % 2 == 0 then text_c(P_FONTSI, 320, 206, "A: BEGIN") end
     if btnp(5) or btnp(4) or (demo_on == 1 and st_t > 150) then
@@ -229,6 +224,7 @@ function play_frame()
             local u = U[i]
             if u.on == 1 and u.team == 0 and u.st < S_LOST and (u.x - best) * home_d > 0 then best = u.x end
         end
+        if FL[2].st > 0 then best = FL[2].x end
         if cur_x < best then cur_x = cur_x + 3 end
         if cur_x > best + 4 then cur_x = cur_x - 3 end
     end
@@ -241,13 +237,8 @@ function play_frame()
         rectfill(0, 0, 639, 3, rgba(220, 70, 20)); rectfill(0, 312, 639, 315, rgba(220, 70, 20))
         text_c(P_FONTBI, 320, 8, "FROZEN")
     elseif steps == 3 then text_c(P_FONTBI, 320, 8, "> > >") end
-    if taken > 0 and over == 0 and gt - taken < 200 then
-        sheet(170, 40, 300, 58)
-        text_c(P_FONTBI, 320, 46, "KEEP TAKEN!")
-        text_c(P_FONTSI, 320, 74, "START: FINISH NOW")
-    end
-    if btnp(4) then synth.sfx(tunes.pick); screen_go(SCR_PAUSE) end
-    if over > 0 and over_t > 70 then
+    if btnp(4) and over == 0 then synth.sfx(tunes.pick); screen_go(SCR_PAUSE) end
+    if over > 0 and over_t > 150 then
         if over == 1 and demo_on == 0 then save_stars(level, stars_for(n_in)) end
         screen_go(SCR_RESULT)
     end
@@ -260,7 +251,7 @@ function pause_frame()
     sheet(190, 60, 260, 190)
     text_c(P_FONTSI, 320, 72, LV.name)
     menu_item(1, 326, 96, "GO ON")
-    if taken > 0 then menu_item(2, 326, 128, "FINISH") else menu_item(2, 326, 128, "START OVER") end
+    menu_item(2, 326, 128, "START OVER")
     menu_item(3, 326, 160, "SHOW ME HOW")
     menu_item(4, 326, 192, "RETREAT")
     if btnp(4) or btnp(6) then scr = SCR_PLAY; return end
@@ -268,11 +259,7 @@ function pause_frame()
         synth.sfx(tunes.assign)
         if sel == 1 then scr = SCR_PLAY
         elseif sel == 2 then
-            if taken > 0 then
-                if demo_on == 0 then save_stars(level, stars_for(n_in)) end
-                over = 1; synth.play(tunes.win)
-                screen_go(SCR_RESULT)
-            else begin_level(level, 0) end
+            begin_level(level, 0)
         elseif sel == 3 then begin_level(level, 1)
         else back_to_levels() end
     end
@@ -292,7 +279,7 @@ function result_frame()
     if st_t < 16 then y = 56 - (16 - st_t) * 20 end
     sheet(120, y, 400, 226)
     if over == 1 then
-        text_c(P_FONTBI, 320, y + 14, "THE KEEP IS OURS!")
+        text_c(P_FONTBI, 320, y + 14, "FLAG CAPTURED!")
         local s = stars_for(n_in)
         for i = 1, 3 do
             local g, z = P_BSTAR + 1, float(1)
@@ -315,7 +302,7 @@ function result_frame()
     x = number(P_FONTSI, x, y + 138, n_in)
     x = text(P_FONTSI, x, y + 138, " OF ")
     x = number(P_FONTSI, x, y + 138, LV.n)
-    text(P_FONTSI, x, y + 138, " MADE IT INSIDE")
+    text(P_FONTSI, x, y + 138, " STILL STANDING")
     if over == 1 and level < NLEV then menu_item(1, 326, y + 158, "NEXT RAID") else menu_item(1, 326, y + 158, "AGAIN") end
     menu_item(2, 326, y + 188, "MAP")
     if st_t > 30 and menu_move(2) then
@@ -334,7 +321,7 @@ function test_run()
         sim_tick()
         if gt % 4 == 0 then system.wait() end
     end
-    R_IN = n_in; R_LOST = n_lost; R_RIVALS = r_in; R_OVER = over; R_TICKS = gt; R_WHY = why
+    R_IN = n_in; R_LOST = n_lost; R_RIVALS = grabbed; R_OVER = over; R_TICKS = gt; R_WHY = why
     test_end()
 end
 

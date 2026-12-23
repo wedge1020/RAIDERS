@@ -5,7 +5,8 @@
 -- (hole 2) or a castle's back wall (hole 3).  Each row keeps a short list of the runs to paint, made again only when
 -- the row changes, so a level full of tunnels stays cheap.
 
-AIR, EARTH, STONE, WOOD, PLANK, MOAT = 0, 1, 2, 3, 4, 5
+AIR, EARTH, STONE, WOOD, PLANK, MOAT, LADDER = 0, 1, 2, 3, 4, 5, 6
+-- PLANK is a ladder laid flat: a floor.  LADDER is one standing: air with rungs
 
 C = {}                          -- kind of every cell, [r * 128 + c + 1]
 HOLE = {}                       -- 0 untouched, 1 dug earth, 2 burnt wood, 3 either, inside a castle
@@ -86,7 +87,7 @@ function hard(c, r)                    -- earth or stone: something a torn edge 
     return k == EARTH or k == STONE
 end
 
-RUN_TUFT, RUN_ROOM, RUN_EARTH, RUN_SKY, RUN_PLANK = -5, -4, -3, -2, -1     -- 0..15 is an edge mask
+RUN_RUNGS, RUN_TUFT, RUN_ROOM, RUN_EARTH, RUN_SKY, RUN_PLANK = -6, -5, -4, -3, -2, -1     -- 0..15 is an edge mask
 
 function add_run(l, n, k, c, len)
     l[n + 1] = k; l[n + 2] = c; l[n + 3] = len
@@ -103,8 +104,7 @@ function rebuild_row(r)
     for c = a, b do                            -- what fills the cells
         local i = base + c
         local k = 0
-        if C[i] == PLANK then k = RUN_PLANK
-        elseif HOLE[i] == 1 then k = RUN_EARTH
+        if HOLE[i] == 1 then k = RUN_EARTH
         elseif HOLE[i] == 2 then k = RUN_SKY
         elseif HOLE[i] == 3 then k = RUN_ROOM end
         if k ~= k0 then
@@ -128,13 +128,23 @@ function rebuild_row(r)
     k0 = 0
     for c = a, b do                            -- torn edges
         local k = 0
-        if HOLE[base + c] == 1 and C[base + c] == AIR then
+        if HOLE[base + c] == 1 then
             if hard(c, r - 1) then k = 1 end
             if hard(c, r + 1) then k = k + 2 end
             if hard(c - 1, r) then k = k + 4 end
             if hard(c + 1, r) then k = k + 8 end
         end
         if k ~= k0 or k > 3 or c - c0 >= 16 then
+            if k0 ~= 0 then n = add_run(l, n, k0, c0, c - c0) end
+            k0 = k; c0 = c
+        end
+    end
+    if k0 ~= 0 then n = add_run(l, n, k0, c0, b + 1 - c0) end
+    k0 = 0
+    for c = a, b do                            -- ladders, flat and standing
+        local k = 0
+        if C[base + c] == PLANK then k = RUN_PLANK elseif C[base + c] == LADDER then k = RUN_RUNGS end
+        if k ~= k0 or c - c0 >= 16 then
             if k0 ~= 0 then n = add_run(l, n, k0, c0, c - c0) end
             k0 = k; c0 = c
         end
@@ -178,8 +188,9 @@ function draw_ground(level, cam, bgy, bgx)
                     elseif k == RUN_SKY then
                         blit(T_BACKS, x + bgx, bgy + y, w, 8, x, y)
                     else
-                        if w > 128 then w = 128 end
-                        blit(T_PROPS, PROPS[P_PLANK * 6 + 1], PROPS[P_PLANK * 6 + 2], w, 8, x, y)
+                        local g = P_LADDER * 6
+                        if k == RUN_RUNGS then g = P_RUNGS * 6; w = 8 end
+                        blit(T_PROPS, PROPS[g + 1], PROPS[g + 2], w, 8, x, y)
                     end
                 end
                 i = i + 3
@@ -191,7 +202,7 @@ end
 -- fire ------------------------------------------------------------------------
 function ignite(c, r)
     local k = cell(c, r)
-    if k ~= WOOD and k ~= PLANK then return false end
+    if k ~= WOOD and k ~= PLANK and k ~= LADDER then return false end
     local i = r * 128 + c + 1
     if BURN[i] == 1 then return false end
     for f = 1, MAXFIRE do

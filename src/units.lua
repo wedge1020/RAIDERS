@@ -3,21 +3,23 @@
 -- Everybody is a table from one pool, made once.  x, y are the feet in level
 -- pixels; dy is the height they are drawn at, which follows y smoothly up steps.
 
-S_WALK, S_FALL, S_FLOAT, S_CLIMB, S_SHIELD, S_BUILD, S_BASH, S_DIG, S_SHRUG = 1, 2, 3, 4, 5, 6, 7, 8, 9
-S_LOADED, S_FLUNG, S_TUSSLE = 10, 11, 12
-S_LOST = 13                     -- from here on the raider is out of the game
-S_SPLAT, S_YOW, S_SQUASH, S_SPLASH, S_BLOWN, S_FLEE = 13, 14, 15, 16, 17, 18
-J_CLIMB, J_BROLLY, J_SHIELD, J_BUILD, J_BASH, J_DIG, J_TORCH, J_FORK = 1, 2, 3, 4, 5, 6, 7, 8
-W_NONE, W_BONK, W_YOW, W_TWANG, W_CLANG, W_SPLOSH, W_BIFF, W_POW, W_OOF, W_BOOM, W_HISS, W_WHEE, W_PLINK = -1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11
+S_WALK, S_FALL, S_FLOAT, S_CLIMB, S_SHIELD, S_LADDER, S_BASH, S_AUGER, S_SHRUG, S_DOWN = 1, 2, 3, 4, 5, 6, 7, 8, 9, 10
+S_LOADED, S_FLUNG, S_TUSSLE = 11, 12, 13
+S_LOST = 14                     -- from here on the raider is out of the game
+S_SPLAT, S_YOW, S_SQUASH, S_SPLASH, S_BLOWN, S_FLEE = 14, 15, 16, 17, 18, 19
+J_CLIMB, J_BROLLY, J_SHIELD, J_LADDER, J_BASH, J_AUGER, J_TORCH, J_FORK = 1, 2, 3, 4, 5, 6, 7, 8
+W_NONE, W_BONK, W_YOW, W_TWANG, W_CLANG, W_SPLOSH, W_BIFF, W_POW, W_OOF, W_BOOM, W_HISS, W_WHEE, W_PLINK, W_SHORT, W_POP, W_OURS, W_THIEF, W_PHEW = -1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16
 
 MAXU = 40
+LONG = 14                       -- cells a ladder reaches, along or up
+BIT = 8                         -- cells an auger bores
 SAFE_FALL = 90                  -- pixels; more than this and it is stars and birdies
 U = {}
 
 function units_init()
     for i = 1, MAXU do
-        U[i] = { on = 0, team = 0, st = 0, t = 0, x = 0, y = 0, d = 1, dy = 0, sub = 0, fell = 0, soft = 0, n = 0,
-                 climb = 0, brolly = 0, torch = 0, fork = 0, bash = 0, bricks = 0, px = 0, py = 0, vx = 0, vy = 0, by = 0 }
+        U[i] = { i = i, on = 0, team = 0, st = 0, t = 0, x = 0, y = 0, d = 1, dy = 0, sub = 0, fell = 0, soft = 0, n = 0,
+                 climb = 0, brolly = 0, torch = 0, fork = 0, bash = 0, ladder = 0, span = 0, bricks = 0, px = 0, py = 0, vx = 0, vy = 0, by = 0 }
     end
 end
 
@@ -30,7 +32,7 @@ function unit_new(team, x, y, d, n)
         local u = U[i]
         if u.on == 0 then
             u.on = 1; u.team = team; u.st = S_WALK; u.t = 0; u.x = x; u.y = y; u.dy = y; u.d = d
-            u.sub = 0; u.fell = 0; u.soft = 0; u.n = n; u.climb = 0; u.brolly = 0; u.torch = 0; u.fork = 0; u.bash = 0; u.bricks = 0; u.by = 0
+            u.sub = 0; u.fell = 0; u.soft = 0; u.n = n; u.climb = 0; u.brolly = 0; u.torch = 0; u.fork = 0; u.bash = 0; u.ladder = 0; u.span = 0; u.bricks = 0; u.by = 0
             return u
         end
     end
@@ -42,7 +44,7 @@ function go(u, st) u.st = st; u.t = 0 end
 function lose(u, st, word)
     if u.st >= S_LOST then return end
     if u.team == 0 then n_lost = n_lost + 1; n_field = n_field - 1 else n_rivals = n_rivals - 1 end
-    u.torch = 0; u.fork = 0
+    u.torch = 0; u.fork = 0; u.ladder = 0
     go(u, st)
     if word >= 0 then shout(word, u.x, u.y - 36) end
 end
@@ -52,10 +54,76 @@ function start_fall(u, soft)
     go(u, S_FALL)
 end
 
+-- ladders: carried until something is in the way ---------------------------------------
+function wall_height(c, r, own)                -- cells to climb at column c, 0 if it cannot be done
+    for h = 1, LONG do
+        if solid(own, r - h - 3) then return 0 end
+        if not solid(c, r - h - 1) then
+            if solid(c, r - h - 2) or solid(c, r - h - 3) then return 0 end
+            return h
+        end
+    end
+    return 0
+end
+
+function gap_width(c, r, d)                    -- cells from column c to the far side, 0 if too far
+    for n = 1, LONG do
+        if solid(c + d * n, r) then return n end
+    end
+    return 0
+end
+
+function drop_is_safe(c, r)
+    for k = r, r + 10 do
+        local q = cell(c, k)
+        if q == MOAT then return false end
+        if q > 0 and q < 5 then return true end
+    end
+    return false
+end
+
+function place_ladder(u, span)                 -- span > 0 lays it across, < 0 raises it
+    u.ladder = 0
+    u.span = span
+    go(u, S_LADDER)
+    synth.sfx(tunes.creak)
+end
+
+function do_ladder(u)
+    if u.t < 40 then return end
+    local c, r, d, n = u.x >> 3, u.y >> 3, u.d, u.span
+    if n > 0 then
+        for i = 1, n do
+            local k = cell(c + d * i, r)
+            if k == AIR or k == LADDER then set_cell(c + d * i, r, PLANK) end
+        end
+    else
+        for i = 1, -n do
+            if cell(c, r - i) == AIR then set_cell(c, r - i, LADDER) end
+        end
+    end
+    synth.sfx(tunes.knock)
+    fx_add(P_PUFF, 6, 3, u.x + d * 6, u.y - 2, 0, -4)
+    go(u, S_WALK)
+end
+
+function do_down(u)
+    if u.t % 2 == 1 then return end
+    local y = u.y + 1
+    u.y = y
+    if (y & 7) == 0 then
+        local c, r = u.x >> 3, y >> 3
+        if solid(c, r) then go(u, S_WALK)
+        elseif cell(c, r) ~= LADDER then start_fall(u, 0) end
+    end
+end
+
 -- a wall in front, at column c: torch it, bash it, climb it, or turn round
 function meet_wall(u, c, r)
     if u.torch > 0 then
-        for k = 1, 3 do ignite(c, r - k) end
+        local lit = false
+        for k = 1, 3 do if ignite(c, r - k) then lit = true end end
+        if lit then u.torch = 0 end            -- one torch, one fire
     end
     if u.bash > 0 then
         if (cell(c, r - 1) == EARTH or cell(c, r - 2) == EARTH) and cell(c, r - 2) ~= STONE and cell(c, r - 1) ~= STONE then
@@ -64,9 +132,16 @@ function meet_wall(u, c, r)
             return
         end
     end
-    if u.climb > 0 and not solid(u.x >> 3, r - 4) then
+    local own = u.x >> 3
+    if (u.climb > 0 or cell(own, r - 1) == LADDER) and not solid(own, r - 4) then
+        if u.torch > 0 and ignite(own, r - 1) then u.torch = 0 end
         go(u, S_CLIMB)
         return
+    end
+    if u.ladder > 0 then
+        local h = wall_height(c, r, own)
+        if h > 0 then place_ladder(u, -h); return end
+        shout(W_SHORT, u.x, u.y - 40)
     end
     u.d = -u.d
 end
@@ -74,7 +149,14 @@ end
 function ground_check(u)                       -- true while there is something to stand on
     local c, r = u.x >> 3, u.y >> 3
     if solid(c, r) then return true end
-    if u.st == S_WALK and solid(c, r + 1) then u.y = u.y + 8; return true end
+    if u.st == S_WALK then
+        if solid(c, r + 1) then u.y = u.y + 8; return true end
+        if cell(c, r) == LADDER then
+            if u.torch > 0 and ignite(c, r) then u.torch = 0 end
+            go(u, S_DOWN)
+            return false
+        end
+    end
     start_fall(u, 0)
     return false
 end
@@ -90,13 +172,22 @@ function walk_step(u)
             meet_wall(u, c, r)
             return
         end
-        if low then u.y = u.y - 8 end
+        if low then u.y = u.y - 8
+        elseif u.ladder > 0 and not solid(c, r) and not solid(c, r + 1) and cell(c, r) ~= LADDER then
+            local n = gap_width(c, r, d)
+            if n > 0 then place_ladder(u, n); return end
+            if not drop_is_safe(c, r) then
+                shout(W_SHORT, x, u.y - 40)
+                u.d = -d
+                return
+            end
+        end
     end
     u.x = nx
     if ground_check(u) and u.torch > 0 then
         r = u.y >> 3
         local k = cell(c, r)
-        if k == WOOD or k == PLANK then ignite(c, r) end
+        if (k == WOOD or k == PLANK) and ignite(c, r) then u.torch = 0 end
     end
 end
 
@@ -127,30 +218,6 @@ function do_fall(u, speed)
         return
     end
     if u.st == S_FALL and u.brolly > 0 and u.fell >= 24 then go(u, S_FLOAT) end
-end
-
-function do_build(u)
-    local t = u.t
-    if t % 26 == 13 then synth.sfx(tunes.knock) end
-    if t % 26 ~= 0 then return end
-    local d, r = u.d, u.y >> 3
-    local c = u.x >> 3
-    local c1, c2 = c + d, c + d + d
-    if solid(c1, r - 2) or solid(c2, r - 2) or solid(c2, r - 3) or solid(c2, r - 4) or c2 < 1 or c2 > 126 then
-        u.bricks = 0; go(u, S_WALK); shout(W_BONK, u.x, u.y - 36)
-        return
-    end
-    if u.bricks > 0 and hard(c1, r) and hard(c2, r) then
-        u.bricks = 0; go(u, S_WALK)
-        return
-    end
-    if not solid(c1, r - 1) then set_cell(c1, r - 1, PLANK) end
-    if not solid(c2, r - 1) then set_cell(c2, r - 1, PLANK) end
-    u.x = c2 * 8 + 4
-    u.y = u.y - 8
-    u.bricks = u.bricks + 1
-    if u.bricks > 7 then synth.sfx(tunes.tink) end
-    if u.bricks >= 10 then u.bricks = 0; go(u, S_SHRUG) end
 end
 
 function do_bash(u)
@@ -184,19 +251,27 @@ function do_bash(u)
     end
 end
 
-function do_dig(u)
-    if u.t % 28 ~= 0 then return end
+-- the auger: he stays where he is and twists; bricks counts the cells bored.  The ground
+-- only opens, three cells wide, when the bit comes out below or is in up to the handle
+function do_auger(u)
+    if u.t % 13 == 6 then synth.sfx(tunes.creak) end
+    if u.t % 26 ~= 0 then return end
     local c, r = u.x >> 3, u.y >> 3
-    local k = cell(c, r)
-    if k == EARTH then
-        dig_cell(c - 1, r); dig_cell(c, r); dig_cell(c + 1, r)
-        u.y = u.y + 8
-        synth.sfx(tunes.dig)
-        fx_add(P_PUFF, 6, 4, u.x - 8, u.y - 8, -8, -10)
-        if not solid(c, r + 1) then start_fall(u, 0) end
-    else
+    if cell(c, r + u.bricks) ~= EARTH then
         shout(W_CLANG, u.x, u.y - 36); synth.sfx(tunes.clang)
+        u.bricks = 0
         go(u, S_WALK)
+        return
+    end
+    u.bricks = u.bricks + 1
+    fx_add(P_PUFF, 6, 4, u.x - 8, u.y - 4, -8, -10)
+    if u.bricks >= BIT or not solid(c, r + u.bricks) then
+        for k = 0, u.bricks - 1 do
+            dig_cell(c - 1, r + k); dig_cell(c, r + k); dig_cell(c + 1, r + k)
+        end
+        for k = 0, 3 do fx_add(P_PUFF, 6, 5, u.x + k * 8 - 12, u.y, k * 8 - 12, -14) end
+        shout(W_POP, u.x, u.y - 36); synth.sfx(tunes.dig); synth.sfx(tunes.thud)
+        start_fall(u, 0)
     end
 end
 
@@ -206,6 +281,10 @@ function do_climb(u)
     u.y = y
     if (y & 7) == 0 then
         local r, c = y >> 3, (u.x >> 3) + u.d
+        if u.climb == 0 and solid(c, r - 1) and cell(u.x >> 3, r - 1) ~= LADDER then
+            start_fall(u, 0)                   -- the ladder has burnt away
+            return
+        end
         if solid(u.x >> 3, r - 3) then
             u.d = -u.d
             start_fall(u, 0)
@@ -266,22 +345,18 @@ function unit_tick(u)
         else
             u.sub = s
         end
-        if u.team == 0 then
-            local dx = u.x - keep_x
-            if dx > -4 and dx < 4 and u.y >= keep_y - 8 and u.y <= keep_y + 8 then raid_in(u) end
-        else
-            local dx = u.x - home_x
-            if dx > -4 and dx < 4 and u.y >= home_y - 8 and u.y <= home_y + 8 then rival_in(u) end
-        end
+        at_door(u)
     elseif st == S_FALL then
         if u.fell < 8 then do_fall(u, 2) else do_fall(u, 4) end
     elseif st == S_FLOAT then do_fall(u, 1)
     elseif st == S_CLIMB then do_climb(u)
     elseif st == S_SHIELD then if t % 4 == 0 then ground_check(u) end
-    elseif st == S_BUILD then
-        if t % 4 ~= 1 or ground_check(u) then do_build(u) end
+    elseif st == S_DOWN then do_down(u)
+    elseif st == S_LADDER then
+        if t % 4 ~= 1 or ground_check(u) then do_ladder(u) end
     elseif st == S_BASH then do_bash(u)
-    elseif st == S_DIG then do_dig(u)
+    elseif st == S_AUGER then
+        if t % 4 ~= 1 or ground_check(u) then do_auger(u) end
     elseif st == S_SHRUG then
         if t > 50 then go(u, S_WALK) end
     elseif st == S_FLUNG then do_flung(u)
@@ -332,7 +407,7 @@ function meetings()
                         end
                     end
                 end
-            elseif n_rivals > 0 and st < S_LOADED and st ~= S_FALL and st ~= S_FLOAT and st ~= S_CLIMB then
+            elseif n_rivals > 0 and st < S_LOADED and st ~= S_FALL and st ~= S_FLOAT and st ~= S_CLIMB and st ~= S_DOWN then
                 local ax, ay = a.x, a.y
                 for j = 1, MAXU do
                     local b = U[j]
@@ -347,7 +422,7 @@ function meetings()
                             else
                                 a.torch = 0
                                 go(a, S_TUSSLE); go(b, S_TUSSLE)
-                                a.bricks = 0
+                                a.bricks = 0; a.ladder = 0
                                 b.x = ax + 1; b.y = ay
                                 shout(W_BIFF, ax, ay - 40)
                                 synth.sfx(tunes.biff)
@@ -369,11 +444,11 @@ function can_do(u, j)
     if j == J_BROLLY then return u.brolly == 0 and st ~= S_SHIELD end
     if j == J_TORCH then return u.torch == 0 and st ~= S_SHIELD end
     if j == J_FORK then return u.fork == 0 and st ~= S_SHIELD end
-    if st == S_FALL or st == S_FLOAT or st == S_CLIMB then return false end
+    if j == J_LADDER then return u.ladder == 0 and st ~= S_LADDER end
+    if st == S_FALL or st == S_FLOAT or st == S_CLIMB or st == S_DOWN or st == S_LADDER then return false end
     if j == J_SHIELD then return true end      -- again on a shield: at ease
-    if j == J_BUILD then return st ~= S_BUILD end
     if j == J_BASH then return st ~= S_BASH and u.bash == 0 end
-    if j == J_DIG then return st ~= S_DIG end
+    if j == J_AUGER then return st ~= S_AUGER end
     return false
 end
 
@@ -382,15 +457,15 @@ function give_job(u, j)
         go(u, S_WALK)
         if j == J_SHIELD then synth.sfx(tunes.assign); return true end   -- costs nothing
     end
-    if j == J_SHIELD or j == J_BUILD or j == J_BASH or j == J_DIG then u.bricks = 0 end
+    if j == J_SHIELD or j == J_BASH or j == J_AUGER then u.bricks = 0 end
     if j == J_CLIMB then u.climb = 1
     elseif j == J_BROLLY then u.brolly = 1
-    elseif j == J_TORCH then u.torch = 1; u.fork = 0
-    elseif j == J_FORK then u.fork = 3; u.torch = 0
+    elseif j == J_TORCH then u.torch = 1; u.fork = 0; u.ladder = 0
+    elseif j == J_FORK then u.fork = 3; u.torch = 0; u.ladder = 0
     elseif j == J_SHIELD then go(u, S_SHIELD)
-    elseif j == J_BUILD then go(u, S_BUILD)
-    elseif j == J_BASH then u.bash = 1; if u.st > S_FLOAT and u.st < S_LOADED then go(u, S_WALK) end
-    elseif j == J_DIG then go(u, S_DIG) end
+    elseif j == J_LADDER then u.ladder = 1; u.torch = 0; u.fork = 0
+    elseif j == J_BASH then u.bash = 1; if u.st > S_CLIMB and u.st < S_DOWN then go(u, S_WALK) end
+    elseif j == J_AUGER then go(u, S_AUGER) end
     job_left[j] = job_left[j] - 1
     synth.sfx(tunes.assign)
     return true
@@ -399,18 +474,26 @@ end
 -- drawing ---------------------------------------------------------------------------
 function unit_frame(u)
     local st, t = u.st, u.t
+    if over == 1 and st == S_WALK and u.team == 0 then return A_CHEER + (play_t // 4 + u.n * 3) % N_CHEER end
     if st == S_WALK then
         local f = ((u.x * u.d) >> 1) % 12
         if u.torch > 0 then return A_WTORCH + f end
         if u.fork > 0 then return A_WFORK + f end
+        if u.ladder > 0 then return A_WLADDER + f end
         return A_WALK + f
     elseif st == S_SHIELD then return A_SHIELD + (t // 7) % N_SHIELD
     elseif st == S_FALL then return A_FALL + (t // 3) % N_FALL
     elseif st == S_FLOAT then return A_FLOAT + (t // 6) % N_FLOAT
-    elseif st == S_CLIMB then return A_CLIMB + (t // 4) % N_CLIMB
-    elseif st == S_BUILD then return A_BUILD + (t * 14 // 26) % N_BUILD
+    elseif st == S_CLIMB then
+        if u.climb > 0 and cell(u.x >> 3, (u.y >> 3) - 1) ~= LADDER then return A_CLIMB + (t // 4) % N_CLIMB end
+        return A_RUNGS + (t // 3) % N_RUNGS
+    elseif st == S_DOWN then return A_RUNGS + 7 - (t // 3) % N_RUNGS
+    elseif st == S_LADDER then
+        local f = t // 7
+        if f > 5 then f = 5 end
+        return A_HEAVE + f
     elseif st == S_BASH then return A_BASH + ((t + 4) // 2) % N_BASH
-    elseif st == S_DIG then return A_DIG + (t * 10 // 28) % N_DIG
+    elseif st == S_AUGER then return A_AUGER + (t // 3) % N_AUGER
     elseif st == S_SHRUG then return A_SHRUG + (t // 5) % N_SHRUG
     elseif st == S_FLUNG then return A_TUMBLE + (t // 3) % N_TUMBLE
     elseif st == S_BLOWN then return A_TUMBLE + (t // 2) % N_TUMBLE
@@ -425,6 +508,46 @@ function unit_frame(u)
     elseif st == S_SPLASH then return A_SPLASH + (t // 4) % N_SPLASH
     end
     return A_FLEE + (t // 3) % N_FLEE
+end
+
+-- ladders on the move, and augers in the ground: drawn before their raiders
+function draw_tools(cam)
+    for i = 1, MAXU do
+        local u = U[i]
+        if u.on == 1 then
+            local st, x = u.st, u.x - cam
+            if st == S_LADDER then
+                local n, k = u.span, u.t
+                if k > 40 then k = 40 end
+                k = k * k // 16                -- 0..100, faster and faster
+                local a = k * 90 // 100        -- from upright to flat
+                if n < 0 then n = -n; a = -90 + a end
+                if n > 0 and u.span > 0 then a = -90 + a end
+                if u.d < 0 then a = -180 - a end
+                if u.span < 0 then a = -180 * (1 + u.d) // 2 + u.d * (k * 90 // 100) end
+                local h = PROPS[P_LADDER * 6 + 2]
+                ioports.gpu.texture = T_PROPS
+                ioports.gpu.region = DYN
+                ioports.gpu.minX = PROPS[P_LADDER * 6 + 1]
+                ioports.gpu.minY = h
+                ioports.gpu.maxX = PROPS[P_LADDER * 6 + 1] + n * 8 - 1
+                ioports.gpu.maxY = h + 7
+                ioports.gpu.hotX = PROPS[P_LADDER * 6 + 1]
+                ioports.gpu.hotY = h + 4
+                spr(DYN, x + u.d * 4, u.dy - 1, 1, 1, a)
+            elseif u.ladder > 0 and st < S_LOST then
+                local bob = (u.x >> 3) & 1
+                prop(P_LADDER, x - 56, u.dy - 31 - bob)
+            elseif st == S_AUGER then
+                local h = u.bricks * 8 + (u.t % 26) * 8 // 26
+                if h > 64 then h = 64 end
+                if h > 0 then
+                    local g = (P_BIT + (u.t // 3) % 4) * 6
+                    blit(T_PROPS, PROPS[g + 1], PROPS[g + 2] + 64 - h, 14, h, x - 7, u.y)
+                end
+            end
+        end
+    end
 end
 
 function draw_team(team, cam)
