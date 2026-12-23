@@ -425,7 +425,7 @@ function draw_flying(cam)
             local x = s.x - cam
             if x > -60 and x < 700 then
                 if s.t > 42 then alpha(255 - (s.t - 42) * 20) end
-                put(P_SHOUT + s.w, x, s.y)
+                put(P_SHOUT + lang * SHOUT_COUNT + s.w, x, s.y)
                 if s.t > 42 then opaque() end
             end
         end

@@ -108,6 +108,26 @@ function text(font, x, y, s)
     return x
 end
 
+-- on a slip of paper, for words that lie over the scenery
+function tag(font, x, y, s)
+    local w, h = text_w(font, s), 16
+    if font >= P_FONTBI then h = 29 end
+    x = x - w // 2
+    rectfill(x - 7, y - 3, x + w + 6, y + h + 1, rgba(18, 17, 15))
+    rectfill(x - 5, y - 1, x + w + 4, y + h - 1, rgba(246, 241, 230))
+    text(font, x, y, s)
+end
+
+function number_w(font, n)
+    local w, tight = 0, 1
+    if font >= P_FONTBI then tight = 3 end
+    repeat
+        w = w + GW[font + 17 + n % 10] - tight
+        n = n // 10
+    until n == 0
+    return w
+end
+
 function text_c(font, x, y, s) text(font, x - text_w(font, s) // 2, y, s) end
 
 -- a whole number, digit by digit: builds no string

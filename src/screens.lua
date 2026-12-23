@@ -1,8 +1,6 @@
 -- screens.lua: everything that is not the level itself
 
 SCR_TITLE, SCR_LEVELS, SCR_HOW, SCR_INTRO, SCR_PLAY, SCR_PAUSE, SCR_RESULT = 1, 2, 3, 4, 5, 6, 7
-WIN_LINE = { "SOMEBODY SHOULD COUNT THE RAIDERS. BOTH OF THEM.", "IT WILL LOOK LOVELY OVER THE FIREPLACE.", "THEY WILL WANT THAT BACK." }
-LOSE_LINE = { "THAT WAS OUR FLAG. WE LIKED THAT FLAG.", "EVERYBODY WENT HOME FOR TEA.", "NOBODY LEFT TO CARRY ANYTHING." }
 
 function screen_go(s)
     scr = s
@@ -85,11 +83,22 @@ function title_frame()
     if st_t >= 40 and st_t < 52 then y = 66 + ((52 - st_t) % 4) - 2 end
     if st_t == 40 then synth.sfx(tunes.thud) end
     prop(P_LOGO, 362, y)
-    text_c(P_FONTSI, 320, 116, "A PUZZLE OF TORCHES, PITCHFORKS AND POOR PLANNING")
-    menu_item(1, 320, 150, "RAID")
-    menu_item(2, 320, 182, "HOW TO RAID")
-    text_c(P_FONTSP, 320, 336, "UP, DOWN: CHOOSE     A: GO")
-    if menu_move(2) then
+    text_c(P_FONTSI, 320, 116, TX[X_TAGLINE])
+    menu_item(1, 326, 142, TX[X_RAID])
+    menu_item(2, 326, 172, TX[X_HOW])
+    menu_item(3, 326, 202, TX[X_LANG])
+    text_c(P_FONTSP, 320, 336, TX[X_TITLE_KEYS])
+    local turn = 0
+    if sel == 3 then
+        if btnp(0) then turn = 2 elseif btnp(1) then turn = 1 end
+    end
+    local chosen = menu_move(3)
+    if chosen and sel == 3 then turn = 1 end
+    if turn > 0 then
+        set_language((lang + turn) % 3)
+        save_language()
+        synth.sfx(tunes.assign)
+    elseif chosen then
         synth.sfx(tunes.assign)
         if sel == 1 then
             screen_go(SCR_LEVELS)
@@ -123,7 +132,7 @@ end
 function levels_frame()
     backdrop(2, 90, st_t)
     rectfill(0, 320, 639, 359, rgba(60, 56, 51))
-    text_c(P_FONTBI, 320, 8, "WHERE TO TODAY?")
+    text_c(P_FONTBI, 320, 8, TX[X_WHERE])
     for i = 1, NLEV do
         local c, r = (i - 1) % 5, (i - 1) // 5
         local x, y = 13 + c * 124, 46 + r * 90
@@ -142,11 +151,11 @@ function levels_frame()
             number(P_FONTBI, x + 8, y + 46, i)
         else
             rectfill(x + 4, y + 4, x + 109, y + 41, rgba(60, 56, 51, 170))
-            text(P_FONTSI, x + 10, y + 53, "NOT YET")
+            text(P_FONTSI, x + 10, y + 53, TX[X_NOT_YET])
         end
     end
-    text_c(P_FONTSP, 320, 322, LEVELS[sel].name)
-    text_c(P_FONTSP, 320, 341, "A: RAID     B: BACK")
+    text_c(P_FONTSP, 320, 322, TX[X_LEVEL + sel * 3 - 3])
+    text_c(P_FONTSP, 320, 341, TX[X_LIST_KEYS])
     if btnp(0) and sel > 1 then sel = sel - 1; synth.sfx(tunes.pick) end
     if btnp(1) and sel < NLEV then sel = sel + 1; synth.sfx(tunes.pick) end
     if btnp(2) and sel > 5 then sel = sel - 5; synth.sfx(tunes.pick) end
@@ -161,18 +170,18 @@ function how_frame()
     backdrop(1, 60, st_t)
     rectfill(0, 320, 639, 359, rgba(60, 56, 51))
     sheet(14, 8, 610, 306)
-    text(P_FONTSI, 30, 18, "RAIDERS WALK UNTIL SOMETHING STOPS THEM. HAND OUT JOBS UNTIL")
-    text(P_FONTSI, 30, 34, "ONE BRINGS THE WHITE FLAG HOME. RIVALS WANT THE BLACK ONE.")
+    text(P_FONTSI, 30, 18, TX[X_RULES])
+    text(P_FONTSI, 30, 34, TX[X_RULES + 1])
     for j = 1, 8 do
         local y = 33 + j * 25
         prop(P_ICON + j - 1, 46, y + (j == J_LADDER and 23 or 18))
-        text(P_FONTSI, 66, y, JOB_NAME[j])
-        text(P_FONTSI, 178, y, JOB_HELP[j])
+        text(P_FONTSI, 66, y, TX[X_JOB + j - 1])
+        text(P_FONTSI, 178, y, TX[X_HELP + j - 1])
     end
-    text(P_FONTSI, 30, 262, "A: GIVE JOB, OR SET A CATAPULT   B: JUMP TO NEXT RAIDER")
-    text(P_FONTSI, 30, 278, "L, R: CHOOSE JOB   X (HOLD): HURRY   Y: FREEZE, AND STILL GIVE JOBS")
-    text(P_FONTSI, 30, 294, "START: PAUSE MENU, WITH A SOLUTION IF YOU ARE STUCK")
-    text_c(P_FONTSP, 320, 334, "A: BACK")
+    text(P_FONTSI, 30, 262, TX[X_RULES + 2])
+    text(P_FONTSI, 30, 278, TX[X_RULES + 3])
+    text(P_FONTSI, 30, 294, TX[X_RULES + 4])
+    text_c(P_FONTSP, 320, 334, TX[X_BACK])
     if btnp(5) or btnp(6) then synth.sfx(tunes.pick); screen_go(SCR_TITLE) end
 end
 
@@ -188,16 +197,16 @@ function intro_frame()                         -- look from their keep back to o
     end
     draw_world()
     sheet(90, 74, 460, 124)
-    text_c(P_FONTBI, 320, 84, LV.name)
-    text_c(P_FONTSI, 320, 118, LV.hint1)
-    text_c(P_FONTSI, 320, 136, LV.hint2)
-    local x = 310 - text_w(P_FONTSI, " RAIDERS. BRING THE WHITE FLAG HOME.") // 2
+    text_c(P_FONTBI, 320, 84, TX[X_LEVEL + level * 3 - 3])
+    text_c(P_FONTSI, 320, 118, TX[X_LEVEL + level * 3 - 2])
+    text_c(P_FONTSI, 320, 136, TX[X_LEVEL + level * 3 - 1])
+    local x = 320 - (number_w(P_FONTSI, LV.n) + text_w(P_FONTSI, TX[X_BRING])) // 2
     x = number(P_FONTSI, x, 164, LV.n)
-    text(P_FONTSI, x, 164, " RAIDERS. BRING THE WHITE FLAG HOME.")
-    if back_x ~= home_x or back_y ~= home_y then text_c(P_FONTSI, 320, 180, "YOUR WAY BACK IS THE OTHER BLACK DOOR.")
-    elseif LV.rn > 0 then text_c(P_FONTSI, 320, 180, "THEY ARE COMING FOR YOURS.") end
+    text(P_FONTSI, x, 164, TX[X_BRING])
+    if back_x ~= home_x or back_y ~= home_y then text_c(P_FONTSI, 320, 180, TX[X_OTHER_DOOR])
+    elseif LV.rn > 0 then text_c(P_FONTSI, 320, 180, TX[X_COMING]) end
     draw_hud()
-    if (st_t // 30) % 2 == 0 then text_c(P_FONTSI, 320, 206, "A: BEGIN") end
+    tag(P_FONTSI, 320, 210 + (st_t // 20) % 2, TX[X_BEGIN])
     if btnp(5) or btnp(4) or (demo_on == 1 and st_t > 150) then
         cam = goal
         play_t = 2
@@ -228,11 +237,11 @@ function play_frame()
     draw_world()
     if demo_on == 0 and over == 0 then draw_cursor() end
     draw_hud()
-    if demo_on == 1 and (play_t // 30) % 2 == 0 then text_c(P_FONTBI, 320, 8, "THIS IS HOW") end
+    if demo_on == 1 and (play_t // 30) % 2 == 0 then tag(P_FONTBI, 320, 8, TX[X_THIS_IS]) end
     if frozen == 1 then
         rectfill(0, 0, 639, 3, rgba(220, 70, 20)); rectfill(0, 312, 639, 315, rgba(220, 70, 20))
-        text_c(P_FONTBI, 320, 8, "FROZEN")
-    elseif steps == 3 then text_c(P_FONTBI, 320, 8, "> > >") end
+        tag(P_FONTBI, 320, 8, TX[X_FROZEN])
+    elseif steps == 3 then tag(P_FONTBI, 320, 8, "> > >") end
     if btnp(4) and over == 0 then synth.sfx(tunes.pick); screen_go(SCR_PAUSE) end
     if over > 0 and over_t > 150 then
         if over == 1 and demo_on == 0 then save_stars(level, stars_for(n_in)) end
@@ -244,12 +253,12 @@ function pause_frame()
     draw_world()
     draw_hud()
     rectfill(0, 0, 639, 315, rgba(30, 28, 25, 110))
-    sheet(190, 60, 260, 190)
-    text_c(P_FONTSI, 320, 72, LV.name)
-    menu_item(1, 326, 96, "GO ON")
-    menu_item(2, 326, 128, "START OVER")
-    menu_item(3, 326, 160, "SHOW ME HOW")
-    menu_item(4, 326, 192, "RETREAT")
+    sheet(180, 60, 280, 190)
+    text_c(P_FONTSI, 320, 72, TX[X_LEVEL + level * 3 - 3])
+    menu_item(1, 326, 96, TX[X_GO_ON])
+    menu_item(2, 326, 128, TX[X_OVER])
+    menu_item(3, 326, 160, TX[X_SHOW_ME])
+    menu_item(4, 326, 192, TX[X_RETREAT])
     if btnp(4) or btnp(6) then scr = SCR_PLAY; return end
     if menu_move(4) then
         synth.sfx(tunes.assign)
@@ -275,7 +284,7 @@ function result_frame()
     if st_t < 16 then y = 56 - (16 - st_t) * 20 end
     sheet(120, y, 400, 226)
     if over == 1 then
-        text_c(P_FONTBI, 320, y + 14, "FLAG CAPTURED!")
+        text_c(P_FONTBI, 320, y + 14, TX[X_WON])
         local s = stars_for(n_in)
         for i = 1, 3 do
             local g, z = P_BSTAR + 1, float(1)
@@ -287,20 +296,20 @@ function result_frame()
             ioports.gpu.texture = T_PROPS
             spr(g, 212 + i * 54, y + 80, z, z)
         end
-        text_c(P_FONTSI, 320, y + 116, WIN_LINE[s])
+        text_c(P_FONTSI, 320, y + 116, TX[X_WIN_LINE + s - 1])
     else
-        text_c(P_FONTBI, 320, y + 14, "RAID OVER")
+        text_c(P_FONTBI, 320, y + 14, TX[X_LOST])
         ioports.gpu.texture = T_BLACK
         for i = 0, 3 do put_d(A_FLEE + (play_t // 3 + i * 3) % N_FLEE, 494 - (play_t * 2 + i * 40) % 350, y + 98, -1) end
-        text_c(P_FONTSI, 320, y + 116, LOSE_LINE[why])
+        text_c(P_FONTSI, 320, y + 116, TX[X_LOSE_LINE + why - 1])
     end
-    local x = 246
+    local x = 320 - (number_w(P_FONTSI, n_in) + number_w(P_FONTSI, LV.n) + text_w(P_FONTSI, TX[X_OF]) + text_w(P_FONTSI, TX[X_STANDING])) // 2
     x = number(P_FONTSI, x, y + 138, n_in)
-    x = text(P_FONTSI, x, y + 138, " OF ")
+    x = text(P_FONTSI, x, y + 138, TX[X_OF])
     x = number(P_FONTSI, x, y + 138, LV.n)
-    text(P_FONTSI, x, y + 138, " STILL STANDING")
-    if over == 1 and level < NLEV then menu_item(1, 326, y + 158, "NEXT RAID") else menu_item(1, 326, y + 158, "AGAIN") end
-    menu_item(2, 326, y + 188, "MAP")
+    text(P_FONTSI, x, y + 138, TX[X_STANDING])
+    if over == 1 and level < NLEV then menu_item(1, 326, y + 158, TX[X_NEXT]) else menu_item(1, 326, y + 158, TX[X_AGAIN]) end
+    menu_item(2, 326, y + 188, TX[X_MAP])
     if st_t > 30 and menu_move(2) then
         synth.sfx(tunes.assign)
         if sel == 2 then back_to_levels()

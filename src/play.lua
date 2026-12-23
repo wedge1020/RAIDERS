@@ -1,10 +1,5 @@
 -- play.lua: one level, from the first horn to the last raider
 
-JOB_NAME = { "CLIMB", "RAPPEL", "SHIELD", "LADDER", "BASH", "AUGER", "TORCH", "PITCHFORK" }
-JOB_HELP = { "UP EVERY WALL, HAND OVER HAND, FOR GOOD.", "HOOKS THE EDGE AND ROPES DOWN ANY DROP, FOR GOOD.", "STANDS FIRM. STOPS ARROWS AND FRIENDS. AGAIN: AT EASE.",
-             "LAID OVER THE NEXT GAP, OR RAISED AT THE NEXT WALL.", "TUNNELS AT THE NEXT EARTH WALL.", "TWISTS A HOLE IN THE FLOOR, RIGHT WHERE HE IS.",
-             "SETS FIRE TO THE NEXT WOOD HE MEETS, EVEN UNDERFOOT.", "WINS THREE ARGUMENTS. ARCHERS COUNT." }
-
 job_left = { 0, 0, 0, 0, 0, 0, 0, 0 }
 sol_done = {}
 
@@ -308,20 +303,20 @@ function draw_hud()
     end
     if job_show > 0 and any_job > 0 then
         job_show = job_show - 1
-        local w = text_w(P_FONTSI, JOB_HELP[job]) + 20
+        local w = text_w(P_FONTSI, TX[X_HELP + job - 1]) + 20
         if job_show < 12 then alpha(job_show * 20) end
         rectfill(5, 294, w + 5, 312, rgba(246, 241, 230, 225))
-        text(P_FONTSI, 14, 296, JOB_HELP[job])
+        text(P_FONTSI, 14, 296, TX[X_HELP + job - 1])
         opaque()
     end
     -- the numbers
     local f = FL[2].st
     prop(P_FLAG2 + (play_t // 6) % 8, 384, 332)
-    if taken > 0 then text(P_FONTSP, 418, 319, "HOME!")
-    elseif f == F_CARRIED then text(P_FONTSP, 418, 319, "GOT IT")
-    elseif f == F_LYING then text(P_FONTSP, 418, 319, "LYING")
-    else text(P_FONTSP, 418, 319, "THEIRS") end
-    x = text(P_FONTSP, 480, 319, "LEFT ")
+    if taken > 0 then text(P_FONTSP, 418, 319, TX[X_F_HOME])
+    elseif f == F_CARRIED then text(P_FONTSP, 418, 319, TX[X_F_GOT])
+    elseif f == F_LYING then text(P_FONTSP, 418, 319, TX[X_F_LYING])
+    else text(P_FONTSP, 418, 319, TX[X_F_THEIRS]) end
+    x = text(P_FONTSP, 480, 319, TX[X_LEFT])
     number(P_FONTSP, x, 319, LV.n - n_out + n_field)
     local s = LV.time - gt // 60
     if s < 0 then s = 0 end
@@ -369,7 +364,7 @@ function draw_cursor()
         local o = O[tcata]
         draw_arc(o, cam)
         prop(P_CURSOR + 1, o.x - cam, o.y - 18)
-        text_c(P_FONTSI, o.x - cam, o.y - 62, "RANGE")
+        tag(P_FONTSI, o.x - cam, o.y - 68, TX[X_RANGE])
         for i = 1, 3 do
             if i <= o.a then rectfill(o.x - cam - 23 + i * 11, o.y - 46, o.x - cam - 15 + i * 11, o.y - 43, rgba(230, 86, 24)) end
         end
@@ -379,8 +374,8 @@ function draw_cursor()
         local u = U[target]
         prop(P_CURSOR + 1, u.x - cam, u.dy - 14)
         if can_do(u, job) then
-            if u.st == S_SHIELD and job == J_SHIELD then text_c(P_FONTSI, u.x - cam, u.dy - 52, "AT EASE")
-            else text_c(P_FONTSI, u.x - cam, u.dy - 52, JOB_NAME[job]) end
+            if u.st == S_SHIELD and job == J_SHIELD then tag(P_FONTSI, u.x - cam, u.dy - 56, TX[X_EASE])
+            else tag(P_FONTSI, u.x - cam, u.dy - 56, TX[X_JOB + job - 1]) end
         end
         return
     end

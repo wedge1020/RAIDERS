@@ -5,7 +5,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import cairocffi as cairo
 import figures as F
 import levels as LV
-from strokefont import text, text_width
+from strokefont import text, text_width, EXTRA, RISE
+from strings import SHOUTS
 
 ROOT = LV.ROOT
 INK, PAPER = F.INK, F.PAPER
@@ -392,11 +393,11 @@ def make_props():
     def big(c, on): c.scale(2.1, 2.1); star(c, on)
     add("BSTAR", 50, 50, 25, 25, big, 1); add(None, 50, 50, 25, 25, big, 0)
     # shouts
-    for i, w in enumerate(["BONK!", "YOW!", "TWANG!", "CLANG!", "SPLOSH!", "BIFF!", "POW!", "OOF!", "BOOM!", "HISS!", "WHEE!", "PLINK!", "TOO SHORT!", "POP!", "GOT IT!", "THIEF!", "PHEW!"]):
+    for i, w in enumerate(row[l] for l in range(3) for row in SHOUTS):
         tw = text_width(w, 1.5) + 10
         def shout(c, w=w, tw=tw):
             c.rotate(-.06); text(c, w, -tw / 2 + 5, -8, 1.5, PAPER, 5.4); text(c, w, -tw / 2 + 5, -8, 1.5, INK, 2.2)
-        add("SHOUT" if i == 0 else None, int(tw) + 8, 30, int(tw) // 2 + 4, 16, shout)
+        add("SHOUT" if i == 0 else None, int(tw) + 8, 34, int(tw) // 2 + 4, 20, shout)
     # HUD: cards and icons
     def card(c, sel, empty=False):
         base = PAPER if sel else ((.60, .57, .51) if empty else (.80, .775, .715))
@@ -464,13 +465,14 @@ def make_props():
         text(c, "RAIDERS", 6, 10, 9.6, PAPER, 19, jitter=random.Random(3)); text(c, "RAIDERS", 6, 10, 9.6, WOOD, 15, jitter=random.Random(3))
         text(c, "RAIDERS", 6, 10, 9.6, WOOD_LO, 1.4, jitter=random.Random(3), nails=True)
     add("LOGO", 470, 88, 235, 44, lambda c: (c.translate(-235 + 16, -44 + 4), logo(c)))
-    # fonts, glyphs 32..95: small (x1.35) and big (x2.7), each in ink and in paper
+    # fonts, glyphs 32..96 and then the accented letters: small (x1.35) and big (x2.7), each in ink and in paper
     for name, k, w in (("FONTS", 1.35, 1.9), ("FONTB", 2.7, 3.6)):
         for col, ed in ((INK, None), (PAPER, None)):
-            for ch in range(32, 96):
-                cw = int(text_width(chr(ch), k) + 2 * w)
-                add((name + ("I" if col is INK else "P")) if ch == 32 else None, max(cw, 4), int(8 * k + 2 * w), 0, 0,
-                    lambda c, ch=ch, col=col, k=k, w=w: text(c, chr(ch), w, w, k, col, w))
+            for n, ch in enumerate([chr(q) for q in range(32, 97)] + list(EXTRA)):
+                up = int(RISE * k) if n > 64 else 0     # room for the accent; the letter stays on its line
+                cw = int(text_width(ch, k) + 2 * w)
+                add((name + ("I" if col is INK else "P")) if n == 0 else None, max(cw, 4), int(8 * k + 2 * w) + up, 0, up,
+                    lambda c, ch=ch, col=col, k=k, w=w: text(c, ch, w, w, k, col, w))
     return sh
 
 

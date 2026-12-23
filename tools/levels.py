@@ -16,6 +16,7 @@ by `make check`, which proves in v32sim that the level can be won.  A step is
   ("aim", catapult, range, tick)
 """
 import os, sys
+import strings
 W, H = 128, 40
 AIR, EARTH, STONE, WOOD, PLANK, MOAT = range(6)
 JOBS = ["climb", "rappel", "shield", "ladder", "bash", "auger", "torch", "fork"]
@@ -119,7 +120,7 @@ l.catapult(36, 30, 1, 1).catapult(63, 30, 1, 1).catapult(92, 30, -1, 1).catapult
 l.sol = [("aim", 1, 2, 60), ("aim", 2, 3, 120), ("aim", 3, 3, 180), ("aim", 4, 2, 240)]
 
 # ------------------------------------------------------------------ inside a keep
-l = level("HOME INVASION", "NOBODY ANSWERS THE DOOR. TRY THE ROOF.", "THE HATCH IS WOOD. THE LEVER IS HONEST.",
+l = level("HOME INVASION", "NOBODY ANSWERS THE DOOR. TRY THE ROOF.", "THE HATCH IS WOOD, SO BURN IT. THE LEVER LIFTS THE GATE.",
           12, 7, 10, every=70, torch=1, bash=1, bg=0)
 l.song = 3; l.style = ("front", "door"); l.view = (400, 120)
 l.home = (64, 144, 1); l.keep = (356, 248, 1)
@@ -245,13 +246,13 @@ def main():
                 f.write(",".join(str(k + 10 * i) for k, i in zip(row, room)) + "\n")
     out = ["-- made by tools/levels.py: do not edit", "LEVELS = {}"]
     for i, l in enumerate(L, 1):
-        out.append('LEVELS[%d] = { name = "%s", hint1 = "%s", hint2 = "%s", n = %d, quota = %d, gold = %d, every = %d, time = %d, bg = %d,'
-                   % (i, l.name, l.hint1, l.hint2, l.n, l.quota, l.gold, l.every, l.time, l.bg))
+        out.append('LEVELS[%d] = { n = %d, quota = %d, gold = %d, every = %d, time = %d, bg = %d,'
+                   % (i, l.n, l.quota, l.gold, l.every, l.time, l.bg))
         out.append("  jobs = { %s }, hx = %d, hy = %d, hd = %d, kx = %d, ky = %d, kd = %d," % ((", ".join(map(str, l.jobs)),) + l.home + l.keep))
         out.append("  rn = %d, revery = %d, rfirst = %d, bx = %d, by = %d," % (l.rivals + l.back))
         moat = [(r, c) for r in range(H) for c in range(W) if l.g[r][c] == MOAT]
         mr, mc, mw = (moat[0][0] * 8, moat[0][1] * 8, max(c for r, c in moat) - moat[0][1] + 1) if moat else (0, 0, 0)
-        hf, kf = [max(p[1] - 149, 14) if st == "front" else 0 for p, st in zip((l.home, l.keep), l.style)]
+        hf, kf = [p[1] - 149 if st == "front" and p[1] > 160 else 0 for p, st in zip((l.home, l.keep), l.style)]
         v = l.view or (460, 130)
         out.append("  hf = %d, kf = %d, moat = %d, moatx = %d, moatw = %d, song = %d, px = %d, py = %d," % (hf, kf, mr, mc, mw, l.song, v[0], v[1]))
         out.append("  obj = { %s }," % ", ".join(str(v) for o in l.obj for v in o))
@@ -264,6 +265,7 @@ def main():
         out.append("  sol = { %s } }" % ", ".join(map(str, s)))
     with open(os.path.join(ROOT, "src", "level_data.lua"), "w") as f:
         f.write("\n".join(out) + "\n")
+    strings.write(os.path.join(ROOT, "src", "text_data.lua"), [(l.name, l.hint1, l.hint2) for l in L])
     print("levels:", len(L))
 
 

@@ -52,8 +52,11 @@ A  raider has  one pair  of  hands: a  torch,  a pitchfork  or a  ladder,
 whichever he  got last. Catapults  throw whoever walks onto  them. Levers
 lift a portcullis. Boulders and kegs dig.
 
-Stars are kept on the memory card, only if it is blank or already belongs
-to RAIDERS.
+The title menu's third line changes the language: English,  Spanish or
+French.
+
+Stars and the language are kept on  the memory card, only if it is blank
+or already belongs to RAIDERS.
 
 ## Building
 
@@ -95,6 +98,7 @@ carts, and level numbers pick levels.
 |---|---|
 | `RAIDERS.lua`, `src/` | the game; the top of `RAIDERS.lua` says what each file does |
 | `tools/levels.py` | the levels and a solution for each: **edit this to change or add levels** |
+| `tools/strings.py` | every text, in English, Spanish and French: **edit this to change the wording** (level texts keep their English in `levels.py`), then `make art`; a text too wide for its place stops the build |
 | `tools/figures.py` | the stick figures: a small skeleton, 26 animations, 250 frames a side |
 | `tools/gen_art.py`, `strokefont.py` | paints every texture, the levels included, and the lettering |
 | `music/raiders.tone` | seven tunes and the noises, for V32SYNTH |

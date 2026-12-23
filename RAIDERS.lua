@@ -21,6 +21,7 @@
 --   src/test_cfg.lua   what `make check` changes to play a level by itself
 --   src/art_data.lua   made by tools/gen_art.py: animation and sprite numbers
 --   src/level_data.lua made by tools/levels.py: the levels and their solutions
+--   src/text_data.lua  made by tools/strings.py: every text, in three languages
 --   src/draw.lua       regions, text, sprites
 --   src/ground.lua     the grid: digging, building, fire, and drawing the holes
 --   src/units.lua      raiders and rivals: one state machine for both sides
@@ -33,6 +34,7 @@
 --#include "src/test_cfg.lua"
 --#include "src/art_data.lua"
 --#include "src/level_data.lua"
+--#include "src/text_data.lua"
 --#include "src/draw.lua"
 --#include "src/ground.lua"
 --#include "src/units.lua"
