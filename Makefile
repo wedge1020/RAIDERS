@@ -18,6 +18,8 @@ PACKROM    ?= packrom
 PNG2V      ?= png2vircon
 PYTHON     ?= python3
 GAME       := RAIDERS
+ARCHDATE   ?= $(shell date '+%Y%m%d')
+ARCHIVE    ?= ../$(GAME)-project-$(ARCHDATE).zip
 
 SOURCES := RAIDERS.lua $(wildcard src/*.lua) assets/levels.csv music/raiders.tone
 PNGS    := figures_black figures_white props backs backwall levels1 levels2 levels3 levels4 levels5
@@ -64,9 +66,9 @@ clean:
 # what .gitignore leaves out is left out here too; the cartridge in bin/ is not touched
 archive:
 	@rm -f $(ARCHIVE)
-	@zip -qr $(ARCHIVE) . -x '.git' '.git/*' 'obj/*' 'bin/*' 'build/*' 'out/*' 'tests/out/*' 'music/v32synth_*.wav' \
-	    '__pycache__/*' '*/__pycache__/*' '*.pyc' '*.zip' '*.patch' '*.v32' '*.vbin' '*.vtex' '*.vsnd' '*.asm' \
-	    '*.memc' '*~' '.*.sw[op]' '*.DS_Store' '*.tmp'
+	@zip -qr $(ARCHIVE) . -x '.git' '.git/*' 'obj/*' 'bin/*' '__pycache__/*' '*/__pycache__/*' \
+	                         '*.pyc' '*.zip' '*.patch' '*.v32' '*.vbin' '*.vtex' '*.vsnd' \
+							 '*.asm' '*.memc' '*~' '.*.sw[op]' '*.DS_Store' '*.tmp'
 	@echo "wrote $(ARCHIVE)"
 
 .PHONY: all levels art music check clean
