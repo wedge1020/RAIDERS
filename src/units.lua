@@ -3,11 +3,11 @@
 -- Everybody is a table from one pool, made once.  x, y are the feet in level
 -- pixels; dy is the height they are drawn at, which follows y smoothly up steps.
 
-S_WALK, S_FALL, S_FLOAT, S_CLIMB, S_SHIELD, S_LADDER, S_BASH, S_AUGER, S_SHRUG, S_DOWN = 1, 2, 3, 4, 5, 6, 7, 8, 9, 10
+S_WALK, S_FALL, S_ROPE, S_CLIMB, S_SHIELD, S_LADDER, S_BASH, S_AUGER, S_SHRUG, S_DOWN = 1, 2, 3, 4, 5, 6, 7, 8, 9, 10
 S_LOADED, S_FLUNG, S_TUSSLE = 11, 12, 13
 S_LOST = 14                     -- from here on the raider is out of the game
 S_SPLAT, S_YOW, S_SQUASH, S_SPLASH, S_BLOWN, S_FLEE = 14, 15, 16, 17, 18, 19
-J_CLIMB, J_BROLLY, J_SHIELD, J_LADDER, J_BASH, J_AUGER, J_TORCH, J_FORK = 1, 2, 3, 4, 5, 6, 7, 8
+J_CLIMB, J_RAPPEL, J_SHIELD, J_LADDER, J_BASH, J_AUGER, J_TORCH, J_FORK = 1, 2, 3, 4, 5, 6, 7, 8
 W_NONE, W_BONK, W_YOW, W_TWANG, W_CLANG, W_SPLOSH, W_BIFF, W_POW, W_OOF, W_BOOM, W_HISS, W_WHEE, W_PLINK, W_SHORT, W_POP, W_OURS, W_THIEF, W_PHEW = -1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16
 
 MAXU = 40
@@ -19,7 +19,8 @@ U = {}
 function units_init()
     for i = 1, MAXU do
         U[i] = { i = i, on = 0, team = 0, st = 0, t = 0, x = 0, y = 0, d = 1, dy = 0, sub = 0, fell = 0, soft = 0, n = 0,
-                 climb = 0, brolly = 0, torch = 0, fork = 0, bash = 0, ladder = 0, span = 0, bricks = 0, px = 0, py = 0, vx = 0, vy = 0, by = 0 }
+                 climb = 0, rope = 0, torch = 0, fork = 0, bash = 0, ladder = 0, span = 0, bricks = 0, px = 0, py = 0, vx = 0, vy = 0, by = 0,
+                 rx = 0, ry = 0, rs = 1 }
     end
 end
 
@@ -32,7 +33,7 @@ function unit_new(team, x, y, d, n)
         local u = U[i]
         if u.on == 0 then
             u.on = 1; u.team = team; u.st = S_WALK; u.t = 0; u.x = x; u.y = y; u.dy = y; u.d = d
-            u.sub = 0; u.fell = 0; u.soft = 0; u.n = n; u.climb = 0; u.brolly = 0; u.torch = 0; u.fork = 0; u.bash = 0; u.ladder = 0; u.span = 0; u.bricks = 0; u.by = 0
+            u.sub = 0; u.fell = 0; u.soft = 0; u.n = n; u.climb = 0; u.rope = 0; u.torch = 0; u.fork = 0; u.bash = 0; u.ladder = 0; u.span = 0; u.bricks = 0; u.by = 0
             return u
         end
     end
@@ -51,7 +52,67 @@ end
 
 function start_fall(u, soft)
     u.fell = 0; u.soft = soft; u.bricks = 0
-    go(u, S_FALL)
+    if u.rope > 0 and soft == 0 and hook_on(u) then go(u, S_ROPE) else go(u, S_FALL) end
+end
+
+-- the rope: a hook on the nearest edge, if there is one, and a drop worth the trouble.
+-- rx, ry is the edge and rs the side of it he hangs on
+function hook_on(u)
+    local c, r = u.x >> 3, u.y >> 3
+    if solid(c, r) or solid(c, r + 1) or solid(c, r + 2) then return false end
+    for k = 1, 3 do
+        for side = -1, 1, 2 do                 -- first behind him, then in front
+            local e = c + side * u.d * k
+            if solid(e, r) and not solid(e, r - 1) then
+                u.ry = u.y
+                if e < c then u.rs = 1; u.rx = e * 8 + 8 else u.rs = -1; u.rx = e * 8 end
+                if k == 1 then u.x = u.rx + u.rs * 5 - (1 - u.rs) // 2 end
+                synth.sfx(tunes.tink)
+                return true
+            end
+        end
+    end
+    return false
+end
+
+function rope_wall(u)                          -- is there wall beside him to push off?
+    local y = u.y - 5
+    if y < u.ry + 4 then y = u.ry + 4 end
+    return solid((u.rx - (1 + u.rs) // 2) >> 3, y >> 3)
+end
+
+function do_rope(u)                            -- 13 ticks braced, 13 kicked off and dropping
+    if u.y < u.ry + 24 then                    -- over the edge, and down until the rope holds
+        do_fall(u, 1)
+        if u.st == S_ROPE then do_fall(u, 1) end
+        return
+    end
+    if not rope_wall(u) then do_fall(u, 1); return end
+    if u.t % 26 == 13 then synth.sfx(tunes.creak) end
+    if u.t % 26 >= 13 then
+        do_fall(u, 1)
+        if u.st == S_ROPE then do_fall(u, 1) end
+    end
+end
+
+function draw_x(u)                             -- where he is seen: on a rope, out from the wall
+    if u.st ~= S_ROPE then return u.x end
+    if not rope_wall(u) then return u.x end
+    local k = u.t % 26 - 13
+    if k < 0 then k = 0 end
+    return u.rx + u.rs * (7 + k * (13 - k) // 5)
+end
+
+function draw_rope(u, cam)                     -- texture is T_PROPS
+    local x0, y0, y1 = u.rx, u.ry, u.dy - 23
+    put_d(P_HOOK, x0 - cam, y0, u.rs)
+    if y1 <= y0 then return end
+    local x1 = draw_x(u) - u.rs * 1
+    local y = y0
+    while y < y1 do
+        put(P_ROPE, x0 + (x1 - x0) * (y - y0) // (y1 - y0) - cam - 2, y)
+        y = y + 4
+    end
 end
 
 -- ladders: carried until something is in the way ---------------------------------------
@@ -217,7 +278,6 @@ function do_fall(u, speed)
         end
         return
     end
-    if u.st == S_FALL and u.brolly > 0 and u.fell >= 24 then go(u, S_FLOAT) end
 end
 
 function do_bash(u)
@@ -348,7 +408,7 @@ function unit_tick(u)
         at_door(u)
     elseif st == S_FALL then
         if u.fell < 8 then do_fall(u, 2) else do_fall(u, 4) end
-    elseif st == S_FLOAT then do_fall(u, 1)
+    elseif st == S_ROPE then do_rope(u)
     elseif st == S_CLIMB then do_climb(u)
     elseif st == S_SHIELD then if t % 4 == 0 then ground_check(u) end
     elseif st == S_DOWN then do_down(u)
@@ -407,7 +467,7 @@ function meetings()
                         end
                     end
                 end
-            elseif n_rivals > 0 and st < S_LOADED and st ~= S_FALL and st ~= S_FLOAT and st ~= S_CLIMB and st ~= S_DOWN then
+            elseif n_rivals > 0 and st < S_LOADED and st ~= S_FALL and st ~= S_ROPE and st ~= S_CLIMB and st ~= S_DOWN then
                 local ax, ay = a.x, a.y
                 for j = 1, MAXU do
                     local b = U[j]
@@ -441,11 +501,11 @@ function can_do(u, j)
     local st = u.st
     if u.on == 0 or u.team ~= 0 or st >= S_LOADED then return false end
     if j == J_CLIMB then return u.climb == 0 and st ~= S_SHIELD end
-    if j == J_BROLLY then return u.brolly == 0 and st ~= S_SHIELD end
+    if j == J_RAPPEL then return u.rope == 0 and st ~= S_SHIELD end
     if j == J_TORCH then return u.torch == 0 and st ~= S_SHIELD end
     if j == J_FORK then return u.fork == 0 and st ~= S_SHIELD end
     if j == J_LADDER then return u.ladder == 0 and st ~= S_LADDER end
-    if st == S_FALL or st == S_FLOAT or st == S_CLIMB or st == S_DOWN or st == S_LADDER then return false end
+    if st == S_FALL or st == S_ROPE or st == S_CLIMB or st == S_DOWN or st == S_LADDER then return false end
     if j == J_SHIELD then return true end      -- again on a shield: at ease
     if j == J_BASH then return st ~= S_BASH and u.bash == 0 end
     if j == J_AUGER then return st ~= S_AUGER end
@@ -459,7 +519,7 @@ function give_job(u, j)
     end
     if j == J_SHIELD or j == J_BASH or j == J_AUGER then u.bricks = 0 end
     if j == J_CLIMB then u.climb = 1
-    elseif j == J_BROLLY then u.brolly = 1
+    elseif j == J_RAPPEL then u.rope = 1
     elseif j == J_TORCH then u.torch = 1; u.fork = 0; u.ladder = 0
     elseif j == J_FORK then u.fork = 3; u.torch = 0; u.ladder = 0
     elseif j == J_SHIELD then go(u, S_SHIELD)
@@ -483,7 +543,9 @@ function unit_frame(u)
         return A_WALK + f
     elseif st == S_SHIELD then return A_SHIELD + (t // 7) % N_SHIELD
     elseif st == S_FALL then return A_FALL + (t // 3) % N_FALL
-    elseif st == S_FLOAT then return A_FLOAT + (t // 6) % N_FLOAT
+    elseif st == S_ROPE then
+        if not rope_wall(u) then return A_SLIDE + (t // 4) % N_SLIDE end
+        return A_RAPPEL + ((t + 13) % 26) * 6 // 13
     elseif st == S_CLIMB then
         if u.climb > 0 and cell(u.x >> 3, (u.y >> 3) - 1) ~= LADDER then return A_CLIMB + (t // 4) % N_CLIMB end
         return A_RUNGS + (t // 3) % N_RUNGS
@@ -535,6 +597,7 @@ function draw_tools(cam)
                 ioports.gpu.hotX = PROPS[P_LADDER * 6 + 1]
                 ioports.gpu.hotY = h + 4
                 spr(DYN, x + u.d * 4, u.dy - 1, 1, 1, a)
+            elseif st == S_ROPE then draw_rope(u, cam)
             elseif u.ladder > 0 and st < S_LOST then
                 local bob = (u.x >> 3) & 1
                 prop(P_LADDER, x - 56, u.dy - 31 - bob)
@@ -555,7 +618,7 @@ function draw_team(team, cam)
     for i = 1, MAXU do
         local u = U[i]
         if u.on == 1 and u.team == team and u.st ~= S_TUSSLE then
-            local x = u.x - cam
+            local x = draw_x(u) - cam
             if x > -24 and x < 664 then
                 local st, y = u.st, u.dy
                 if st == S_LOADED then y = u.by; x = x - u.d * 24 end
@@ -564,7 +627,9 @@ function draw_team(team, cam)
                     y = y + u.t // 5
                     if u.t > 50 then alpha(255 - (u.t - 50) * 8) end
                 end
-                put_d(unit_frame(u), x, y, u.d)
+                local d = u.d
+                if st == S_ROPE then d = -u.rs end      -- he faces the wall
+                put_d(unit_frame(u), x, y, d)
                 if st == S_FLEE or st == S_SPLASH then opaque() end
             end
         end
@@ -579,11 +644,11 @@ function draw_badges(cam)                      -- what a raider can do later, an
             local st, x = u.st, u.x - cam
             if st == S_TUSSLE then
                 if u.team == 0 then put(P_SCUFFLE + (u.t // 4) % 8, x + (u.t // 2) % 3 - 1, u.y) end
-            elseif u.team == 0 and st < S_LOADED and u.climb + u.brolly + u.bash > 0 then
-                local y, n = u.dy - 36, u.climb + u.brolly + u.bash
+            elseif u.team == 0 and st < S_LOADED and u.climb + u.rope + u.bash > 0 then
+                local y, n = u.dy - 36, u.climb + u.rope + u.bash
                 x = x - (n - 1) * 5
                 if u.climb > 0 then put(P_BADGE, x, y); x = x + 10 end
-                if u.brolly > 0 then put(P_BADGE + 1, x, y); x = x + 10 end
+                if u.rope > 0 then put(P_BADGE + 1, x, y); x = x + 10 end
                 if u.bash > 0 then put(P_BADGE + 2, x, y) end
             end
         end

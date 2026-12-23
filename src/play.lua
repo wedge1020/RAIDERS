@@ -1,7 +1,7 @@
 -- play.lua: one level, from the first horn to the last raider
 
-JOB_NAME = { "CLIMB", "BROLLY", "SHIELD", "LADDER", "BASH", "AUGER", "TORCH", "PITCHFORK" }
-JOB_HELP = { "A ROPE FOR EVERY WALL, FOR GOOD.", "FALLS GENTLY, WITH DIGNITY.", "STANDS FIRM. STOPS ARROWS AND FRIENDS. AGAIN: AT EASE.",
+JOB_NAME = { "CLIMB", "RAPPEL", "SHIELD", "LADDER", "BASH", "AUGER", "TORCH", "PITCHFORK" }
+JOB_HELP = { "UP EVERY WALL, HAND OVER HAND, FOR GOOD.", "HOOKS THE EDGE AND ROPES DOWN ANY DROP, FOR GOOD.", "STANDS FIRM. STOPS ARROWS AND FRIENDS. AGAIN: AT EASE.",
              "LAID OVER THE NEXT GAP, OR RAISED AT THE NEXT WALL.", "TUNNELS AT THE NEXT EARTH WALL.", "TWISTS A HOLE IN THE FLOOR, RIGHT WHERE HE IS.",
              "SETS FIRE TO THE NEXT WOOD HE MEETS, EVEN UNDERFOOT.", "WINS THREE ARGUMENTS. ARCHERS COUNT." }
 
@@ -252,7 +252,7 @@ function draw_world()
     end
     ground_update_rows()
     local bgx, bgy = c // 2, LV.bg * 324
-    blit(T_BACKS, bgx, bgy, 640, 320, 0, 0)
+    backdrop(LV.bg, bgx, play_t)
     -- a castle flies its flag while it has it
     if LV.hf > 0 and FL[1].st == F_BASE then draw_flag(home_x - c + 1, LV.hf, P_FLAG1) end
     if LV.kf > 0 and FL[2].st == F_BASE and taken == 0 then draw_flag(keep_x - c + 1, LV.kf, P_FLAG2) end

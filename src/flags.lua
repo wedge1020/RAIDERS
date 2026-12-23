@@ -129,7 +129,7 @@ function draw_flags(cam)                       -- behind the raiders
         local x, y = f.x - cam, f.y
         if f.st == F_CARRIED then
             local u = U[f.u]
-            x = u.x - cam - u.d * 4
+            x = draw_x(u) - cam - u.d * 4
             y = u.dy - 9 - ((u.x >> 2) & 1)
             if u.st == S_LOADED then x = x - u.d * 24; y = u.by - 9 end
         elseif f.st == F_BASE then x = x + f.d * 20 end

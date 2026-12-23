@@ -46,6 +46,12 @@ function blit(tex, sx, sy, w, h, x, y)
     ioports.gpu.draw()
 end
 
+-- the background, off pixels along, with the windmill at work (only background 0 has one)
+function backdrop(k, off, t)
+    blit(T_BACKS, off, k * 324, 640, 320, 0, 0)
+    if k == 0 then prop(P_SAILS + (t // 5) % 24, MILL_X - off, MILL_Y) end
+end
+
 -- region n of the selected texture, unscaled, in the current colour
 function put(n, x, y)
     ioports.gpu.region = n

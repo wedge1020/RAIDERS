@@ -55,15 +55,11 @@ function screen_frame()
     else result_frame() end
 end
 
-function backdrop(k, off)
-    blit(T_BACKS, off, k * 324, 640, 320, 0, 0)
-end
-
 -- title: a raid goes one way, and comes back the other, faster -------------------------
 function title_frame()
     local off = (st_t // 3) % 384
     if off > 192 then off = 384 - off end
-    backdrop(0, off)
+    backdrop(0, off, st_t)
     blit(T_LEV1, 0, 239, 260, 81, 0, 279)
     blit(T_LEV1, 0, 239, 260, 81, 260, 279)
     blit(T_LEV1, 0, 239, 120, 81, 520, 279)
@@ -125,7 +121,7 @@ function thumb(tex, sx, sy, w, h, x, y)        -- a picture shrunk to 106 x 38
 end
 
 function levels_frame()
-    backdrop(2, 90)
+    backdrop(2, 90, st_t)
     rectfill(0, 320, 639, 359, rgba(60, 56, 51))
     text_c(P_FONTBI, 320, 8, "WHERE TO TODAY?")
     for i = 1, NLEV do
@@ -162,7 +158,7 @@ function levels_frame()
 end
 
 function how_frame()
-    backdrop(1, 60)
+    backdrop(1, 60, st_t)
     rectfill(0, 320, 639, 359, rgba(60, 56, 51))
     sheet(14, 8, 610, 306)
     text(P_FONTSI, 30, 18, "RAIDERS WALK UNTIL SOMETHING STOPS THEM. HAND OUT JOBS UNTIL")

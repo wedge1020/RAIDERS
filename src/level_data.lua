@@ -48,7 +48,7 @@ LEVELS[8] = { name = "UNINVITED GUESTS", hint1 = "THEY HAVE A LEVEL TO WIN TOO. 
   hf = 91, kf = 91, moat = 296, moatx = 320, moatw = 45, song = 4, px = 460, py = 130,
   obj = {  },
   sol = { 6, 1, 400, 1, 0, 0, 999, 3, 2, 320, 1, 0, 0, 999, 4, 2, 0, 0, 2520, 0, 999, 8, 3, 0, 0, 1700, 0, 999 } }
-LEVELS[9] = { name = "OVER THE TOP", hint1 = "THE KEG IS ON THEIR SIDE. THE FIRE IS ON YOURS.", hint2 = "A ROPE GOES UP. A BROLLY COMES DOWN.", n = 12, quota = 8, gold = 11, every = 70, time = 360, bg = 0,
+LEVELS[9] = { name = "OVER THE TOP", hint1 = "THE KEG IS ON THEIR SIDE. THE FIRE IS ON YOURS.", hint2 = "ANYBODY CAN CLIMB UP. BRING A ROPE FOR DOWN.", n = 12, quota = 8, gold = 11, every = 70, time = 360, bg = 0,
   jobs = { 1, 1, 1, 0, 0, 0, 1, 0 }, hx = 64, hy = 240, hd = 1, kx = 960, ky = 240, kd = -1,
   rn = 0, revery = 0, rfirst = 0, bx = 64, by = 240,
   hf = 91, kf = 91, moat = 0, moatx = 0, moatw = 0, song = 2, px = 460, py = 130,

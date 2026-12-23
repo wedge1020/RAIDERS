@@ -40,7 +40,7 @@ standing.
 | Job | |
 |---|---|
 | Climb | goes up every wall, for good |
-| Brolly | falls gently, for good |
+| Rappel | hooks the edge and ropes down any drop, for good |
 | Shield | stands still, stops arrows, turns everybody round. Again: at ease (free) |
 | Ladder | carried until it is needed: laid over the next gap, or raised at the next wall (14 cells at most). It stays, and everybody can use it both ways, rivals too |
 | Bash | tunnels at the next earth wall he meets |
@@ -95,7 +95,7 @@ carts, and level numbers pick levels.
 |---|---|
 | `RAIDERS.lua`, `src/` | the game; the top of `RAIDERS.lua` says what each file does |
 | `tools/levels.py` | the levels and a solution for each: **edit this to change or add levels** |
-| `tools/figures.py` | the stick figures: a small skeleton, 25 animations, 238 frames a side |
+| `tools/figures.py` | the stick figures: a small skeleton, 26 animations, 250 frames a side |
 | `tools/gen_art.py`, `strokefont.py` | paints every texture, the levels included, and the lettering |
 | `music/raiders.tone` | seven tunes and the noises, for V32SYNTH |
 

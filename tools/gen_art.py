@@ -213,6 +213,16 @@ def paint_level(c, i, l):
 
 
 # ------------------------------------------------------------------ backgrounds, 832 x 320
+MILL = []                      # where the windmill's hub is; its sails are sprites, and turn
+
+def sails(c, t):               # t = 0..1 is a quarter turn, which looks the same as none
+    line, cloth = (.70, .665, .60), (.90, .875, .82)
+    for i in range(4):
+        c.save(); c.rotate((i + t) * TAU / 4)
+        fill(c, [(6, 0), (22, 0), (22, 5.4), (6, 4.2)], cloth, line, 1.2); stroke(c, [(14, 0), (14, 4.8)], 1, line)
+        stroke(c, [(0, 0), (23, 0)], 2.2, line); c.restore()
+    c.new_path(); c.arc(0, 0, 2.6, 0, TAU); c.set_source_rgb(*line); c.fill()
+
 def background(c, kind, R):
     c.save(); c.rectangle(0, 0, 832, 320); c.clip()
     top = {0: SKY, 1: (.80, .775, .72), 2: (.86, .85, .83)}[kind]
@@ -243,8 +253,7 @@ def background(c, kind, R):
         return f
     f = ridge(176, 22 if kind != 2 else 34, FAR, 5 + kind, kind == 2)
     if kind == 0:                                   # a windmill
-        x, y = 440, f(440); fill(c, [(x - 9, y + 4), (x - 5, y - 26), (x + 5, y - 26), (x + 9, y + 4)], (.90, .875, .82), soft)
-        for i in range(4): a = .5 + i * TAU / 4; stroke(c, [(x, y - 26), (x + math.cos(a) * 21, y - 26 + math.sin(a) * 21)], 2.6, soft)
+        x, y = 440, round(f(440)); MILL[:] = [x, y - 26]; fill(c, [(x - 9, y + 4), (x - 5, y - 26), (x + 5, y - 26), (x + 9, y + 4)], (.90, .875, .82), soft)
     f = ridge(222, 14, MID, 11 + kind, False)
     for _ in range(34 if kind else 22):             # trees: round, or pines
         x = R.uniform(0, 832); y = f(x) + R.uniform(-2, 24); h = R.uniform(16, 30)
@@ -394,13 +403,14 @@ def make_props():
         fill(c, [(2, 3), (40, 2), (41, 35), (1, 36)], base, INK, 2.4)
         if sel: stroke(c, [(4, 33.4), (38, 32.6)], 2.4, F.FIRE1)
     for s in range(3): add("CARD" if s == 0 else None, 43, 38, 0, 0, card, s == 1, s == 2)
-    poses = [F.climb(.1), F.float_(.2), F.shield_(.2), F.walk_ladder(.1), F.bash(.65), F.auger(.03), F.walk_torch(.1), F.walk_fork(.1)]
+    poses = [F.climb(.1), F.rappel(.2), F.shield_(.2), F.walk_ladder(.1), F.bash(.65), F.auger(.03), F.walk_torch(.1), F.walk_fork(.1)]
     def icon(c, p, i):
         c.scale(.8, .8)
         if i == 3:                                  # a short one, to fit the card
             for w, col in ((3.4, INK), (1.4, WOOD)):
                 for x in (-9, -3, 3, 9): stroke(c, [(x, -35), (x, -30)], w * .8, col)
                 for y in (-35.5, -30): stroke(c, [(-14, y), (18, y)], w, col)
+        if i == 1: stroke(c, [(1, -24), (5, -44)], 3.2, PAPER); stroke(c, [(1, -24), (5, -44)], 1.3, INK)
         F.fig(c, 0, p)
     for i, p in enumerate(poses):
         add("ICON" if i == 0 else None, 30, 34, 13, 33, icon, p, i)
@@ -408,7 +418,7 @@ def make_props():
         c.scale(.62, .62); v = dict(h2=(0, 0), edge=PAPER)
         pen = F.Pen(c, INK, PAPER)
         if i == 0: pen.line([(-4, 6), (-4, -2), (0, -7), (4, -2), (4, 6)], 2.4)
-        elif i == 1: v["h2"] = (0, 9); F.brolly(0, .8)(pen, v)
+        elif i == 1: v["h2"] = (-2, 3); F.coil(pen, v)
         else: v["h2"] = (-4, 4); F.tool_at(-.8, "pick")(pen, v)
         pen.flush()
     for i in range(3): add("BADGE" if i == 0 else None, 16, 16, 8, 8, mini, i)
@@ -419,6 +429,13 @@ def make_props():
                 stroke(c, pts, 5, INK if on else PAPER); stroke(c, pts, 2.4, F.FIRE2 if on else INK)
         if not on: stroke(c, [(-3, 0), (3, 0)], 1.6, INK); stroke(c, [(0, -3), (0, 3)], 1.6, INK)
     add("CURSOR", 34, 42, 17, 21, cursor, 0); add(None, 34, 42, 17, 21, cursor, 1)
+    def rope(c):
+        c.set_source_rgb(*PAPER); c.rectangle(0, 0, 4, 8); c.fill(); c.set_source_rgb(*INK); c.rectangle(1, 0, 2, 8); c.fill()
+    add("ROPE", 4, 4, 0, 0, rope)
+    def hook(c):                                    # bites the edge; the rope hangs to the right
+        def d(p): p.line([(1, 2), (-2, -3), (-7, -3.5), (-9, 0)], 1.8); p.line([(-4, -3.5), (-6, 1)], 1.6); p.dot(1, 1, 1.7)
+        outlined(c, d)
+    add("HOOK", 18, 14, 13, 8, hook)
     def dot(c): c.arc(0, 0, 2.6, 0, TAU); c.set_source_rgb(*INK); c.fill(); c.arc(0, 0, 1.4, 0, TAU); c.set_source_rgb(*F.FIRE2); c.fill()
     add("DOT", 8, 8, 4, 4, dot)
     def panel(c): 
@@ -439,6 +456,7 @@ def make_props():
     def spark(c, t):
         for i in range(7): a = i * TAU / 7 + t; stroke(c, [(math.cos(a) * 2, math.sin(a) * 2), (math.cos(a) * (5 + i % 3), math.sin(a) * (5 + i % 3))], 1.5, F.FIRE2 if i % 2 else F.FIRE1)
     for t in range(3): add("SPARK" if t == 0 else None, 18, 18, 9, 9, spark, t * .5)
+    for t in range(24): add("SAILS" if t == 0 else None, 50, 50, 25, 25, sails, t / 24)
     # the title: letters made of planks, nailed by somebody in a hurry
     def logo(c):
         q = random.Random(3)
@@ -472,7 +490,7 @@ def main():
     out.append("PROP_COUNT = %d" % len(sh.reg)); out.append("PROPS = { " + ", ".join(str(int(v)) for r in sh.reg for v in r) + " }")
     s, c = surf(1024, 1024)
     for k in range(3): c.save(); c.translate(0, k * 324); background(c, k, random.Random(40 + k)); c.restore()
-    save(s, "backs.png")
+    save(s, "backs.png"); out.append("MILL_X, MILL_Y = %d, %d" % tuple(MILL))
     s, c = surf(1024, 648); c.save(); c.rectangle(0, 0, 1024, 320); c.clip(); earth_tex(c, random.Random(9), 1024, 320, BACK, BACK_HI, (.74, .705, .635), 1000); c.restore()
     c.save(); c.translate(0, 324); c.rectangle(0, 0, 1024, 320); c.clip(); room_tex(c, random.Random(77)); c.restore(); save(s, "backwall.png")
     for t in range((len(LV.L) + 2) // 3):

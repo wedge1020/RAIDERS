@@ -18,7 +18,7 @@ by `make check`, which proves in v32sim that the level can be won.  A step is
 import os, sys
 W, H = 128, 40
 AIR, EARTH, STONE, WOOD, PLANK, MOAT = range(6)
-JOBS = ["climb", "brolly", "shield", "ladder", "bash", "auger", "torch", "fork"]
+JOBS = ["climb", "rappel", "shield", "ladder", "bash", "auger", "torch", "fork"]
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 
 
@@ -154,13 +154,13 @@ l.box(STONE, 37, 30, 39, 39).box(STONE, 85, 30, 87, 39)
 l.rivals = (14, 110, 60)
 l.sol = [("auger", 1, 400, 1), ("shield", 2, 320, 1), ("ladder", 2, 0, 0, 2520), ("fork", 3, 0, 0, 1700)]
 
-# 8 ---------------------------------------------------------------- climb, brolly, keg
-l = level("OVER THE TOP", "THE KEG IS ON THEIR SIDE. THE FIRE IS ON YOURS.", "A ROPE GOES UP. A BROLLY COMES DOWN.",
-          12, 8, 11, climb=1, brolly=1, torch=1, shield=1)
+# 8 ---------------------------------------------------------------- climb, rappel, keg
+l = level("OVER THE TOP", "THE KEG IS ON THEIR SIDE. THE FIRE IS ON YOURS.", "ANYBODY CAN CLIMB UP. BRING A ROPE FOR DOWN.",
+          12, 8, 11, climb=1, rappel=1, torch=1, shield=1)
 l.song = 2
 l.box(EARTH, 0, 30, 127, 39).box(STONE, 56, 30, 76, 32)
 l.box(EARTH, 62, 15, 65, 29).keg(67, 30)
-l.sol = [("climb", 1, 100, 1), ("brolly", 1, 130, 1), ("torch", 1, 160, 1), ("shield", 2, 400, 1), ("shield", 2, 0, 0, 1450)]
+l.sol = [("climb", 1, 100, 1), ("rappel", 1, 130, 1), ("torch", 1, 160, 1), ("shield", 2, 400, 1), ("shield", 2, 0, 0, 1450)]
 
 # ------------------------------------------------------------------ a tower, from the top
 l = level("DOWN THE TOWER", "FOUR FLOORS, NO STAIRS, ONE CRANKY ARCHER.", "TWO HANDS: ONE TORCH, OR ONE PITCHFORK.",
@@ -221,7 +221,7 @@ l.sol = [("aim", 1, 3, 30), ("aim", 1, 1, 690), ("fork", 0, 610, 1, 1000, 150, 2
 
 # 12 --------------------------------------------------------------- finale
 l = level("RAIDERS!", "EVERYTHING THEY HAVE. EVERYTHING YOU HAVE LEFT.", "MIND THE KEG. MIND THE DROP. MIND THE MANNERS.",
-          18, 8, 10, every=60, time=420, torch=2, fork=2, auger=1, shield=1, brolly=1, bg=0)
+          18, 8, 10, every=60, time=420, torch=2, fork=2, auger=1, shield=1, rappel=1, bg=0)
 l.song = 4
 l.home = (64, 112, 1)
 l.back = (428, 192)
