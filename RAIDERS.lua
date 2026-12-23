@@ -1,0 +1,60 @@
+--#title "RAIDERS"
+--#version "1.0"
+--#int
+--#texture T_BLACK  "assets/figures_black.png"
+--#texture T_WHITE  "assets/figures_white.png"
+--#texture T_PROPS  "assets/props.png"
+--#texture T_BACKS  "assets/backs.png"
+--#texture T_WALL   "assets/backwall.png"
+--#texture T_LEV1   "assets/levels1.png"
+--#texture T_LEV2   "assets/levels2.png"
+--#texture T_LEV3   "assets/levels3.png"
+--#texture T_LEV4   "assets/levels4.png"
+--#texture T_LEV5   "assets/levels5.png"
+--#tilemap GRID "assets/levels.csv"
+--#tone tunes "music/raiders.tone"
+
+-- RAIDERS: a puzzle of torches, pitchforks and poor planning, for Vircon32.
+-- Written for v32lua in integer mode (--#int): the simulation is whole numbers
+-- only and uses no random numbers, so a level always plays out the same way.
+--
+--   src/test_cfg.lua   what `make check` changes to play a level by itself
+--   src/art_data.lua   made by tools/gen_art.py: animation and sprite numbers
+--   src/level_data.lua made by tools/levels.py: the levels and their solutions
+--   src/draw.lua       regions, text, sprites
+--   src/ground.lua     the grid: digging, building, fire, and drawing the holes
+--   src/units.lua      raiders and rivals: one state machine for both sides
+--   src/things.lua     catapults, archers, kegs, boulders, arrows, effects
+--   src/play.lua       one level: rules, cursor, HUD
+--   src/screens.lua    title, level list, how to play, results
+--   src/save.lua       stars on the memory card
+
+--#include "src/test_cfg.lua"
+--#include "src/art_data.lua"
+--#include "src/level_data.lua"
+--#include "src/draw.lua"
+--#include "src/ground.lua"
+--#include "src/units.lua"
+--#include "src/things.lua"
+--#include "src/play.lua"
+--#include "src/save.lua"
+--#include "src/screens.lua"
+
+function init()
+    draw_init()
+    ground_init()
+    units_init()
+    things_init()
+    save_load()
+    if TEST_LEVEL > 0 then
+        test_run()
+    elseif TEST_SHOW > 0 then
+        begin_level(TEST_SHOW, 1)
+    else
+        screen_go(SCR_TITLE)
+    end
+end
+
+function game_loop()
+    screen_frame()
+end

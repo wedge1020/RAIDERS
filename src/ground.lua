@@ -1,0 +1,243 @@
+-- ground.lua: the grid of 128 x 40 cells
+--
+-- The level is one painted picture.  Digging never changes the picture: a cell
+-- that is gone is painted over, with the earth behind it (hole 1) or with the sky
+-- (hole 2) or a castle's back wall (hole 3).  Each row keeps a short list of the runs to paint, made again only when
+-- the row changes, so a level full of tunnels stays cheap.
+
+AIR, EARTH, STONE, WOOD, PLANK, MOAT = 0, 1, 2, 3, 4, 5
+
+C = {}                          -- kind of every cell, [r * 128 + c + 1]
+HOLE = {}                       -- 0 untouched, 1 dug earth, 2 burnt wood, 3 either, inside a castle
+BURN = {}                       -- burning now
+RL, RN, RD, RLO, RHI = {}, {}, {}, {}, {}  -- per row: runs, words used, dirty, changed span
+FC, FR, FT = {}, {}, {}         -- fires: column, row, age
+MAXFIRE = 96
+
+function ground_init()
+    for i = 1, 5120 do C[i] = 0; HOLE[i] = 0; BURN[i] = 0 end
+    for r = 1, 40 do RL[r] = {}; RN[r] = 0; RD[r] = 0; RLO[r] = 127; RHI[r] = 0 end
+    for i = 1, MAXFIRE do FC[i] = 0; FR[i] = 0; FT[i] = -1 end
+end
+
+function ground_load(n)
+    ground_top = (n - 1) * 40
+    local i, top = 1, (n - 1) * 40
+    for r = 0, 39 do
+        for c = 0, 127 do
+            C[i] = tilemap.get(GRID, c, top + r) % 10      -- 10 and up: inside a castle
+            HOLE[i] = 0
+            BURN[i] = 0
+            i = i + 1
+        end
+        RN[r + 1] = 0; RD[r + 1] = 0; RLO[r + 1] = 127; RHI[r + 1] = 0
+    end
+    for i = 1, MAXFIRE do FT[i] = -1 end
+    n_fire = 0
+end
+
+function cell(c, r)
+    if c < 0 or c > 127 then return STONE end
+    if r < 0 or r > 39 then return AIR end
+    return C[r * 128 + c + 1]
+end
+
+function solid(c, r)
+    if c < 0 or c > 127 then return true end
+    if r < 0 or r > 39 then return false end
+    local k = C[r * 128 + c + 1]
+    return k > 0 and k < 5
+end
+
+function touch_row(c, r)
+    if r >= 0 and r < 40 then
+        r = r + 1
+        RD[r] = 1
+        if c < RLO[r] then RLO[r] = c end
+        if c > RHI[r] then RHI[r] = c end
+    end
+end
+
+function set_cell(c, r, k)
+    local i = r * 128 + c + 1
+    local old = C[i]
+    if old == k then return end
+    if k == AIR then
+        if old == EARTH then HOLE[i] = 1 end
+        if old == WOOD then HOLE[i] = 2 end
+        if (old == EARTH or old == WOOD) and tilemap.get(GRID, c, ground_top + r) > 9 then HOLE[i] = 3 end
+    end
+    C[i] = k
+    touch_row(c, r); touch_row(c, r - 1); touch_row(c, r + 1)
+end
+
+-- take earth away; true if there was some
+function dig_cell(c, r)
+    if c < 0 or c > 127 or r < 0 or r > 39 then return false end
+    if C[r * 128 + c + 1] ~= EARTH then return false end
+    set_cell(c, r, AIR)
+    return true
+end
+
+function hard(c, r)                    -- earth or stone: something a torn edge can end at
+    if c < 0 or c > 127 or r > 39 then return true end
+    if r < 0 then return false end
+    local k = C[r * 128 + c + 1]
+    return k == EARTH or k == STONE
+end
+
+RUN_TUFT, RUN_ROOM, RUN_EARTH, RUN_SKY, RUN_PLANK = -5, -4, -3, -2, -1     -- 0..15 is an edge mask
+
+function add_run(l, n, k, c, len)
+    l[n + 1] = k; l[n + 2] = c; l[n + 3] = len
+    return n + 3
+end
+
+function rebuild_row(r)
+    local l, n = RL[r + 1], 0
+    local a, b = RLO[r + 1] - 1, RHI[r + 1] + 1
+    if a < 0 then a = 0 end
+    if b > 127 then b = 127 end
+    local base = r * 128 + 1
+    local k0, c0 = 0, 0
+    for c = a, b do                            -- what fills the cells
+        local i = base + c
+        local k = 0
+        if C[i] == PLANK then k = RUN_PLANK
+        elseif HOLE[i] == 1 then k = RUN_EARTH
+        elseif HOLE[i] == 2 then k = RUN_SKY
+        elseif HOLE[i] == 3 then k = RUN_ROOM end
+        if k ~= k0 then
+            if k0 ~= 0 then n = add_run(l, n, k0, c0, c - c0) end
+            k0 = k; c0 = c
+        end
+    end
+    if k0 ~= 0 then n = add_run(l, n, k0, c0, b + 1 - c0) end
+    if r > 0 then                              -- grass that has lost its ground
+        k0 = 0
+        for c = a, b do
+            local k, i = 0, base + c
+            if HOLE[i] == 1 and HOLE[i - 128] == 0 and C[i - 128] == AIR then k = RUN_TUFT end
+            if k ~= k0 then
+                if k0 ~= 0 then n = add_run(l, n, k0, c0, c - c0) end
+                k0 = k; c0 = c
+            end
+        end
+        if k0 ~= 0 then n = add_run(l, n, k0, c0, b + 1 - c0) end
+    end
+    k0 = 0
+    for c = a, b do                            -- torn edges
+        local k = 0
+        if HOLE[base + c] == 1 and C[base + c] == AIR then
+            if hard(c, r - 1) then k = 1 end
+            if hard(c, r + 1) then k = k + 2 end
+            if hard(c - 1, r) then k = k + 4 end
+            if hard(c + 1, r) then k = k + 8 end
+        end
+        if k ~= k0 or k > 3 or c - c0 >= 16 then
+            if k0 ~= 0 then n = add_run(l, n, k0, c0, c - c0) end
+            k0 = k; c0 = c
+        end
+    end
+    if k0 ~= 0 then n = add_run(l, n, k0, c0, b + 1 - c0) end
+    RN[r + 1] = n
+    RD[r + 1] = 0
+end
+
+function ground_update_rows()                  -- at most three rows a frame
+    local left = 3
+    for r = 1, 40 do
+        if RD[r] == 1 then
+            rebuild_row(r - 1)
+            left = left - 1
+            if left == 0 then return end
+        end
+    end
+end
+
+function draw_ground(level, cam, bgy, bgx)
+    local lt, ly = T_LEV1 + (level - 1) // 3, ((level - 1) % 3) * 324
+    blit(lt, cam, ly, 640, 320, 0, 0)
+    local ey = PROPS[P_EDGE * 6 + 2]
+    for r = 1, 40 do
+        local n = RN[r]
+        if n > 0 then
+            local l, y, i = RL[r], (r - 1) * 8, 1
+            while i < n do
+                local x, w = l[i + 1] * 8 - cam, l[i + 2] * 8
+                if x < 640 and x + w > 0 then
+                    local k = l[i]
+                    if k >= 0 then
+                        blit(T_PROPS, PROPS[k * 6 + 1], PROPS[k * 6 + 2], w, 8, x, y)
+                    elseif k == RUN_EARTH then
+                        blit(T_WALL, x + cam, y, w, 8, x, y)
+                    elseif k == RUN_TUFT then
+                        blit(T_BACKS, x + bgx, bgy + y - 7, w, 7, x, y - 7)
+                    elseif k == RUN_ROOM then
+                        blit(T_WALL, x + cam, 324 + y, w, 8, x, y)
+                    elseif k == RUN_SKY then
+                        blit(T_BACKS, x + bgx, bgy + y, w, 8, x, y)
+                    else
+                        if w > 128 then w = 128 end
+                        blit(T_PROPS, PROPS[P_PLANK * 6 + 1], PROPS[P_PLANK * 6 + 2], w, 8, x, y)
+                    end
+                end
+                i = i + 3
+            end
+        end
+    end
+end
+
+-- fire ------------------------------------------------------------------------
+function ignite(c, r)
+    local k = cell(c, r)
+    if k ~= WOOD and k ~= PLANK then return false end
+    local i = r * 128 + c + 1
+    if BURN[i] == 1 then return false end
+    for f = 1, MAXFIRE do
+        if FT[f] < 0 then
+            FC[f] = c; FR[f] = r; FT[f] = 0
+            BURN[i] = 1
+            n_fire = n_fire + 1
+            if n_fire == 1 then synth.sfx(tunes.ignite) end
+            return true
+        end
+    end
+    return false
+end
+
+function fire_tick()
+    if n_fire == 0 then return end
+    for f = 1, MAXFIRE do
+        local t = FT[f]
+        if t >= 0 then
+            t = t + 1
+            FT[f] = t
+            if t == 14 then
+                local c, r = FC[f], FR[f]
+                ignite(c - 1, r); ignite(c + 1, r); ignite(c, r - 1); ignite(c, r + 1)
+                ignite(c - 1, r - 1); ignite(c + 1, r - 1); ignite(c - 1, r + 1); ignite(c + 1, r + 1)
+                keg_near(c * 8 + 4, r * 8 + 8)
+            elseif t >= 64 then
+                local c, r = FC[f], FR[f]
+                BURN[r * 128 + c + 1] = 0
+                set_cell(c, r, AIR)
+                FT[f] = -1
+                n_fire = n_fire - 1
+                if (c + r) % 3 == 0 then fx_add(P_PUFF, 6, 4, c * 8 + 4, r * 8 + 6, 0, -8) end
+            end
+        end
+    end
+end
+
+function draw_fire(cam)
+    if n_fire == 0 then return end
+    ioports.gpu.texture = T_PROPS
+    for f = 1, MAXFIRE do
+        local t = FT[f]
+        if t >= 0 then
+            local x = FC[f] * 8 + 4 - cam
+            if x > -12 and x < 652 then put(P_FLAME + (t // 4 + f) % 8, x, FR[f] * 8 + 9) end
+        end
+    end
+end

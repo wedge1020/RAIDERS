@@ -1,0 +1,199 @@
+# raiders.tone -- all the music and noises of RAIDERS, for V32SYNTH.
+# Fife, krumhorn, lute, bass and a drum that somebody found.  D dorian, mostly.
+tempo 132
+
+instrument fife   wave=flute    vol=0.46 adsr=2,6,0.75,7 vibrato=0.16,6,16
+instrument krum   wave=reed     vol=0.34 adsr=1,8,0.65,6 vibrato=0.10,5,18
+instrument lute   wave=marimba  vol=0.50 adsr=0,16,0.15,8
+instrument harp   wave=triangle vol=0.36 adsr=0,14,0.2,8
+instrument bass   wave=nestri   vol=0.56 adsr=0,8,0.65,5
+instrument tuba   wave=brass    vol=0.40 adsr=2,6,0.7,6
+instrument drone  wave=strings  vol=0.17 adsr=20,10,0.8,24
+instrument choir  wave=choir    vol=0.22 adsr=14,10,0.8,20
+instrument tabor  wave=sine     vol=0.72 adsr=0,9,0,0 slide=-1.4 pitch=d3
+instrument tom    wave=sine     vol=0.60 adsr=0,11,0,0 slide=-0.9 pitch=a3
+instrument snare  wave=noise    vol=0.26 adsr=0,7,0,0 pitch=c6
+instrument tamb   wave=noise    vol=0.12 adsr=0,4,0,0 pitch=c8
+
+# noises only
+instrument blip   wave=triangle vol=0.55 adsr=0,5,0.3,4
+instrument bell   wave=epiano   vol=0.60 adsr=0,20,0.1,14
+instrument spring wave=pulse12  vol=0.42 adsr=0,16,0,4 vibrato=1.6,17 slide=-0.35
+instrument rasp   wave=saw      vol=0.20 adsr=1,9,0.2,4 vibrato=0.9,23
+instrument thump  wave=sine     vol=0.95 adsr=0,12,0,0 slide=-1.8
+instrument crash  wave=noise    vol=0.62 adsr=0,46,0,0 slide=-0.35
+instrument hiss   wave=noise    vol=0.20 adsr=4,30,0.4,20
+instrument chop   wave=noise    vol=0.40 adsr=0,6,0,0 slide=-0.8
+instrument iron   wave=pnoise   vol=0.34 adsr=0,16,0,4
+instrument yell   wave=reed     vol=0.62 adsr=1,6,0.8,8 slide=-0.55 vibrato=0.6,11
+instrument trump  wave=brass    vol=0.60 adsr=3,8,0.75,12 vibrato=0.12,5,16
+instrument sad    wave=brass    vol=0.56 adsr=3,8,0.8,12 vibrato=0.5,6,10
+
+# the title: a proud little march for people with farm tools
+song title loop tempo=126
+1: @krum o4 l8 [d4 a4 g f e d | c4 g4 e4 c4 | d4 a4 >c< b a g | a2. r4]2
+1: @fife o5 l8 d4. e f4 e d | c4. d e4 c4 | <b4 >c< b a4 g4 | a2. r4
+1: @fife o5 l8 d4. e f4 g a | g4 f e d4 c4 | d e f d e4 c+4 | d2. r4
+2: @lute o4 l8 [[d a f a]2 [c g e g]2 [d a f a]2 [c+ a e a]2]2
+2: @lute o4 l8 [d a f a]2 [c g e g]2 [<g> d <b> d]2 [c+ a e a]2
+2: @lute o4 l8 [d a f a]2 [c g e g]2 <b-> f d f c+ a e a [d a f a]2
+3: @bass o2 l4 [d a d a | c g c g | d a d a | <a> e <a> e]2
+3: @bass o2 l4 d a d a | c g c g | <g> d <g> d | <a> e <a> e
+3: @bass o2 l4 d a d a | c g c g | <b-> f <a> e | d a d r
+4: @tabor l4 [c r c c8 c8]16
+5: @snare l8 [r r c r r r c c]16
+6: @tamb l8 [c c c c]32
+7: @drone o3 l1 [d c d c+]2 d c <b> c+ d c <b- > d
+end
+
+# 1: open country
+song march loop tempo=138
+1: @fife o5 l8 [d e f d a4 f4 | g f e g f4 d4 | c d e c g4 e4 | f e d c+ d4 r4]2
+1: @krum o4 l8 a4 >d4 c4 <a4 | b- a g f g4 d4 | g4 >c4< b-4 g4 | a g f e f4 r4
+1: @krum o4 l8 a4 >d4 e4 f4 | e d c d <b-4 g4 | a b- >c< a >d4 c+4 | d2. r4
+2: @harp o4 l8 r1 r1 r1 r1 f a >d< a f a >d< a | g b- >d< b- g b- >d< b- | e g >c< g e g >c< g | f a >d< a f a d r
+2: @harp o4 l8 f a >d< a f a >d< a | g b- >d< b- g b- >d< b- | e g >c< g e g >c< g | f a >d< a f4 r4
+2: @harp o4 l8 f a >d< a f a >d< a | g b- >d< b- g b- >d< b- | f a >d< a e a >c+< a | f4 d4 r2
+3: @bass o2 l8 [d r a r d r a r | <g> r >d< r <g> r >d< r | c r g r c r g r | d r <a> r d4 r4]3
+3: @bass o2 l8 d r a r d r a r | <g> r >d< r <g> r >d< r | f r d r <a> r <a> r | d4 <a4> d4 r4
+4: @tabor l8 [c r r c c r r r]16
+5: @tamb l8 [r c c r c c c r]16
+6: @snare l8 [[r r r r c r r r]3 r r r r c c c c]4
+end
+
+# 2: tiptoe
+song sneak loop tempo=108
+1: @lute o4 l8 [d r f r e r c+ r | d f a f g+ a r4 | b- r g r a r f r | e g c+ e d4 r4]2
+1: @krum o4 l8 r4 d e f4. d | e4. c <a4 r4> | r4 g a b-4. g | a2. r4
+1: @krum o4 l8 r4 d e f4. a | g4. e c4 r4 | r4 b- a g f e c+ | d2. r4
+2: @bass o2 l4 [d r a r | d r a r | <g> r <a> r | <a> r d r]4
+3: @tom l8 [r r r r c r c r | r r r r c r r r]8
+4: @tamb l8 [c r r r c r r r]16
+5: @drone o3 l1 [d d <b-> <a>]4
+6: @harp o5 l8 r1 r1 r1 r1 r2 r4 a g+ | r1 | r2 r4 d c+ | r1
+6: @harp o5 l8 r2 r4 a e | r1 | r2 r4 f d | r1 | r2 r4 a f | r1 | r2 r4 e c+ | d r r2.
+end
+
+# 3: indoors, wiping no feet
+song castle loop tempo=116
+1: @harp o4 l8 [a >d f a< a >d f a< | b- >d g b-< b- >d g b-< | g >c e g< g >c e g< | a >c+ e a< a >c+ e a<]2
+1: @fife o5 l8 a4. g f4 e4 | d4. e f4 g4 | e4. f g4 e4 | c+2. r4
+1: @fife o5 l8 a4. b- a4 g4 | f4. e d4 b-4 | a g f e f4 e4 | d2. r4
+2: @choir o3 l1 [d <g> c <a>]4
+3: @choir o3 l1 [a >d< g e]4
+4: @bass o2 l4 [d r d a | <g> r <g> r | c r c g | <a> r <a> r]4
+5: @tabor l4 [c r r c8 c8 | c r r r]8
+6: @tamb l8 [r r c r r r c c]16
+7: @lute o4 l8 r1 r1 r1 r1 r2 r a f d | r1 | r2 r g e c | r1
+7: @lute o4 l8 [r f a f r f a f | r g b- g r g b- g | r e g e r e g e | r e a e c+4 r4]2
+end
+
+# 4: company is coming
+song battle loop tempo=152
+1: @krum o4 l8 [d d a d >c< d b- a | g a b- g a4 d4 | c c g c b- c a g | f g a e d4 r4]2
+1: @fife o5 l8 d4 f e d4 c < b- | a4 >d4 f4 e4 | c4 e d c4 <b- a | g a b- >c+ d4 r4
+1: @fife o5 l8 a4 g f g4 f e | f4 d4 a4 f4 | g4 f e f e d c+ | d2. r4
+2: @tuba o2 l8 [d r d r a r d r | <g> r <g> r > d r d r< | c r c r g r c r | <f> r <a> r d4 r4]4
+3: @bass o2 l8 [d d d d d d d d | <g g g g> d d d d | c c c c c c c c | <f f a a> d d d r]4
+4: @tabor l8 [c r c c c r c r]16
+5: @snare l8 [r r c r r r c r | r r c r c r c c]8
+6: @tamb l16 [c r c c]64
+7: @harp o4 l8 r1 r1 r1 r1 r1 r1 r1 r1 [a f d f a f d f | b- g d g a f d f | g e c e g e c e | f c a c+ d4 r4]2
+end
+
+song win tempo=140
+1: @fife o5 l8 d d d4 f4 a4 | g f g a >d2
+2: @krum o4 l8 a a a4 >d4 f4 | d d d e f+2
+3: @tuba o2 l4 d d a d | <g a> d2
+4: @tabor l8 c c c r c r c r | c r c c c2
+5: @snare l8 r r r c c c c c | c c c c c4 r4
+end
+
+song lose tempo=92
+1: @sad o4 l4 d c+ c < b2..  r8
+2: @tuba o2 l4 d c+ c < b2.. r8
+3: @tom l4 r r r c c8 c8 c4 r4
+end
+
+# ---------------------------------------------------------------- noises
+sfx pick
+1: @blip o5 l32 a
+end
+sfx assign
+1: @blip o5 l32 d a >d
+end
+sfx nope
+1: @krum o3 l16 c+ c8
+end
+sfx horn
+1: @trump o3 l8 a >d4.
+2: @trump o3 l8 d a4.
+end
+sfx inkeep
+1: @bell o5 l16 d a >d8
+end
+sfx alarm
+1: @trump o4 l16 b- e b- e
+end
+sfx knock
+1: @chop o5 l32 c
+2: @thump o4 l32 g
+end
+sfx tink
+1: @bell o6 l16 e
+end
+sfx dig
+1: @chop o4 l16 g
+end
+sfx clang
+1: @iron o6 l8 c
+2: @bell o6 l8 c+
+end
+sfx gate
+1: @iron o4 l16 c d e f g a b >c8
+2: @rasp o3 l16 c d e f g a b >c8
+end
+sfx plink
+1: @bell o7 l32 c g
+end
+sfx thud
+1: @thump o3 l8 c
+2: @chop o3 l8 c
+end
+sfx boom
+1: @crash o4 l1 c
+2: @thump o2 l2 g
+end
+sfx ignite
+1: @hiss o7 l2 c
+2: @chop o6 l8 c
+end
+sfx fuse
+1: @hiss o8 l1 c
+end
+sfx splash
+1: @crash o6 l2 c
+2: @blip o4 l32 c e g >c e g
+end
+sfx creak
+1: @rasp o3 l16 e g
+end
+sfx twang
+1: @spring o4 l4 e
+end
+sfx arrow
+1: @spring o6 l16 c
+2: @chop o7 l32 c
+end
+sfx yow
+1: @yell o5 l8 c r
+end
+sfx biff
+1: @chop o4 l32 c r r e r c r r g r c
+2: @thump o3 l16 c r a r e
+end
+sfx pow
+1: @thump o4 l16 e
+2: @chop o5 l16 c
+3: @yell o5 l8 e
+end

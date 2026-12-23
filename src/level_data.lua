@@ -1,0 +1,92 @@
+-- made by tools/levels.py: do not edit
+LEVELS = {}
+LEVELS[1] = { name = "KNOCK KNOCK", hint1 = "SOMEBODY LEFT A HILL IN THE WAY.", hint2 = "GIVE A RAIDER THE PICK. HE KNOWS WHAT TO DO.", n = 10, quota = 6, gold = 10, every = 70, time = 300, bg = 0,
+  jobs = { 0, 0, 0, 0, 2, 0, 0, 0 }, hx = 64, hy = 240, hd = 1, kx = 960, ky = 240, kd = -1,
+  rn = 0, revery = 0, rfirst = 0, rlimit = 0,
+  hf = 91, kf = 91, moat = 0, moatx = 0, moatw = 0, song = 1, px = 460, py = 130,
+  obj = {  },
+  sol = { 5, 1, 200, 1, 0, 0, 999 } }
+LEVELS[2] = { name = "MIND THE GAP", hint1 = "THE MOAT IS COLD AND FULL OF OPINIONS.", hint2 = "BUILD FROM THE EDGE. SHIELDS HOLD A CROWD BACK.", n = 12, quota = 8, gold = 12, every = 70, time = 300, bg = 0,
+  jobs = { 0, 0, 1, 2, 0, 0, 0, 0 }, hx = 64, hy = 240, hd = 1, kx = 960, ky = 240, kd = -1,
+  rn = 0, revery = 0, rfirst = 0, rlimit = 0,
+  hf = 91, kf = 91, moat = 288, moatx = 384, moatw = 14, song = 1, px = 460, py = 130,
+  obj = {  },
+  sol = { 3, 2, 300, 1, 0, 0, 999, 4, 1, 376, 1, 0, 0, 999, 3, 2, 0, 0, 900, 0, 999 } }
+LEVELS[3] = { name = "TORCHES, PLEASE", hint1 = "WOOD BURNS. BRIDGES ARE ALSO WOOD.", hint2 = "FIRE IS NOT A PICKY EATER.", n = 12, quota = 8, gold = 10, every = 70, time = 300, bg = 1,
+  jobs = { 0, 0, 2, 1, 0, 0, 2, 0 }, hx = 64, hy = 240, hd = 1, kx = 960, ky = 240, kd = -1,
+  rn = 0, revery = 0, rfirst = 0, rlimit = 0,
+  hf = 91, kf = 91, moat = 288, moatx = 480, moatw = 14, song = 2, px = 460, py = 130,
+  obj = {  },
+  sol = { 7, 1, 120, 1, 0, 0, 999, 7, 2, 400, 1, 0, 0, 999, 3, 3, 440, 1, 0, 0, 999, 3, 4, 380, 1, 0, 0, 999, 4, 3, 0, 0, 1450, 0, 999, 3, 4, 0, 0, 1820, 0, 999 } }
+LEVELS[4] = { name = "THE LONG WAY DOWN", hint1 = "THEIR KEEP IS DOWNSTAIRS. NOBODY BUILT STAIRS.", hint2 = "A SHORT DROP IS FINE. A LONG ONE IS A LESSON.", n = 12, quota = 8, gold = 11, every = 70, time = 300, bg = 0,
+  jobs = { 0, 0, 1, 0, 1, 2, 0, 0 }, hx = 64, hy = 96, hd = 1, kx = 960, ky = 256, kd = -1,
+  rn = 0, revery = 0, rfirst = 0, rlimit = 0,
+  hf = 14, kf = 107, moat = 0, moatx = 0, moatw = 0, song = 2, px = 460, py = 130,
+  obj = {  },
+  sol = { 6, 1, 492, 1, 0, 0, 999, 6, 2, 600, 1, 0, 150, 190, 5, 3, 640, 1, 0, 220, 260 } }
+LEVELS[5] = { name = "RETURN TO SENDER", hint1 = "POINT AT A CATAPULT AND PRESS A TO SET ITS RANGE.", hint2 = "THE RAIDERS DID NOT READ THE WAIVER.", n = 12, quota = 8, gold = 12, every = 80, time = 300, bg = 2,
+  jobs = { 0, 0, 0, 0, 0, 0, 0, 0 }, hx = 64, hy = 240, hd = 1, kx = 960, ky = 240, kd = -1,
+  rn = 0, revery = 0, rfirst = 0, rlimit = 0,
+  hf = 91, kf = 91, moat = 288, moatx = 328, moatw = 48, song = 1, px = 460, py = 130,
+  obj = { 1, 292, 240, 1, 1, 0, 0, 1, 484, 240, 1, 1, 0, 0 },
+  sol = { 9, 1, 2, 0, 60, 0, 999, 9, 2, 3, 0, 120, 0, 999 } }
+LEVELS[6] = { name = "HOME INVASION", hint1 = "NOBODY ANSWERS THE DOOR. TRY THE ROOF.", hint2 = "THE HATCH IS WOOD. THE LEVER IS HONEST.", n = 12, quota = 7, gold = 10, every = 70, time = 300, bg = 0,
+  jobs = { 0, 0, 0, 0, 1, 0, 1, 0 }, hx = 64, hy = 144, hd = 1, kx = 356, ky = 248, kd = 1,
+  rn = 0, revery = 0, rfirst = 0, rlimit = 0,
+  hf = 14, kf = 0, moat = 288, moatx = 184, moatw = 11, song = 3, px = 400, py = 120,
+  obj = { 1, 132, 144, 1, 1, 0, 0, 5, 364, 168, 1, 78, 13, 8 },
+  sol = { 9, 1, 3, 0, 60, 0, 999, 7, 1, 90, 1, 0, 0, 999, 5, 2, 700, -1, 0, 230, 260, 5, 3, 700, -1, 0, 230, 260 } }
+LEVELS[7] = { name = "POINTY END FIRST", hint1 = "ONE ARCHER. MANY BOTTOMS.", hint2 = "A SHIELD STOPS ARROWS. IT ALSO STOPS RAIDERS.", n = 12, quota = 8, gold = 11, every = 70, time = 300, bg = 1,
+  jobs = { 0, 0, 1, 0, 0, 1, 0, 0 }, hx = 64, hy = 144, hd = 1, kx = 960, ky = 224, kd = -1,
+  rn = 0, revery = 0, rfirst = 0, rlimit = 0,
+  hf = 14, kf = 75, moat = 0, moatx = 0, moatw = 0, song = 2, px = 460, py = 130,
+  obj = { 2, 764, 144, -1, 0, 0, 0 },
+  sol = { 3, 1, 616, 1, 0, 0, 999, 6, 2, 586, 1, 0, 0, 999 } }
+LEVELS[8] = { name = "UNINVITED GUESTS", hint1 = "THEY HAVE A LEVEL TO WIN TOO. YOURS.", hint2 = "A PITCHFORK WINS THREE ARGUMENTS, THEN IT BENDS.", n = 14, quota = 7, gold = 9, every = 60, time = 300, bg = 0,
+  jobs = { 0, 0, 1, 1, 0, 1, 0, 1 }, hx = 64, hy = 240, hd = 1, kx = 960, ky = 240, kd = -1,
+  rn = 10, revery = 150, rfirst = 60, rlimit = 3,
+  hf = 91, kf = 91, moat = 296, moatx = 320, moatw = 45, song = 4, px = 460, py = 130,
+  obj = {  },
+  sol = { 6, 1, 400, 1, 0, 0, 999, 3, 2, 320, 1, 0, 0, 999, 3, 2, 0, 0, 1500, 0, 999, 4, 0, 383, 1, 1500, 0, 999, 8, 0, 470, 1, 1500, 0, 999 } }
+LEVELS[9] = { name = "OVER THE TOP", hint1 = "THE KEG IS ON THEIR SIDE. THE FIRE IS ON YOURS.", hint2 = "A ROPE GOES UP. A BROLLY COMES DOWN.", n = 12, quota = 8, gold = 11, every = 70, time = 300, bg = 0,
+  jobs = { 1, 1, 1, 0, 0, 0, 1, 0 }, hx = 64, hy = 240, hd = 1, kx = 960, ky = 240, kd = -1,
+  rn = 0, revery = 0, rfirst = 0, rlimit = 0,
+  hf = 91, kf = 91, moat = 0, moatx = 0, moatw = 0, song = 2, px = 460, py = 130,
+  obj = { 3, 540, 240, 1, 0, 0, 0 },
+  sol = { 1, 1, 100, 1, 0, 0, 999, 2, 1, 130, 1, 0, 0, 999, 7, 1, 160, 1, 0, 0, 999, 3, 2, 400, 1, 0, 0, 999, 3, 2, 0, 0, 1450, 0, 999 } }
+LEVELS[10] = { name = "DOWN THE TOWER", hint1 = "FOUR FLOORS, NO STAIRS, ONE CRANKY ARCHER.", hint2 = "TWO HANDS: ONE TORCH, OR ONE PITCHFORK.", n = 14, quota = 7, gold = 9, every = 60, time = 300, bg = 1,
+  jobs = { 0, 0, 1, 0, 0, 0, 1, 1 }, hx = 64, hy = 136, hd = 1, kx = 644, ky = 288, kd = -1,
+  rn = 0, revery = 0, rfirst = 0, rlimit = 0,
+  hf = 14, kf = 0, moat = 0, moatx = 0, moatw = 0, song = 3, px = 420, py = 90,
+  obj = { 2, 380, 200, 1, 0, 0, 0 },
+  sol = { 8, 3, 200, 1, 0, 0, 999, 7, 0, 330, 1, 0, 270, 300 } }
+LEVELS[11] = { name = "SPECIAL DELIVERY", hint1 = "THEY KEEP THROWING ROCKS AT THEIR OWN WALL.", hint2 = "IT WOULD BE RUDE TO INTERRUPT.", n = 14, quota = 10, gold = 12, every = 60, time = 300, bg = 2,
+  jobs = { 0, 0, 1, 0, 0, 0, 0, 2 }, hx = 64, hy = 240, hd = 1, kx = 960, ky = 240, kd = -1,
+  rn = 0, revery = 0, rfirst = 0, rlimit = 0,
+  hf = 91, kf = 91, moat = 0, moatx = 0, moatw = 0, song = 1, px = 460, py = 130,
+  obj = { 4, 836, 240, -1, -64, -126, 130 },
+  sol = { 8, 1, 200, 1, 0, 0, 999, 8, 2, 200, 1, 0, 0, 999, 3, 3, 400, 1, 0, 0, 999, 3, 3, 0, 0, 1500, 0, 999 } }
+LEVELS[12] = { name = "BURNING BRIDGES", hint1 = "THEY FOUND THE BRIDGE. HOW NICE FOR THEM.", hint2 = "A CATAPULT WILL THROW A MAN WITH A TORCH.", n = 14, quota = 8, gold = 10, every = 70, time = 300, bg = 1,
+  jobs = { 0, 0, 0, 0, 0, 0, 1, 2 }, hx = 64, hy = 240, hd = 1, kx = 960, ky = 240, kd = -1,
+  rn = 10, revery = 170, rfirst = 60, rlimit = 4,
+  hf = 91, kf = 91, moat = 288, moatx = 384, moatw = 21, song = 4, px = 460, py = 130,
+  obj = { 1, 324, 240, 1, 1, 0, 0 },
+  sol = { 7, 1, 120, 1, 0, 0, 999, 9, 1, 3, 0, 500, 0, 999, 8, 2, 140, 1, 0, 0, 999, 8, 3, 140, 1, 0, 0, 999 } }
+LEVELS[13] = { name = "TUG OF WAR", hint1 = "A GATE, A MOAT, A HILL AND AN ARCHER.", hint2 = "ONE THING AT A TIME. PREFERABLY IN THAT ORDER.", n = 16, quota = 8, gold = 11, every = 60, time = 360, bg = 2,
+  jobs = { 0, 0, 2, 1, 1, 0, 1, 2 }, hx = 64, hy = 240, hd = 1, kx = 960, ky = 240, kd = -1,
+  rn = 4, revery = 300, rfirst = 900, rlimit = 3,
+  hf = 91, kf = 91, moat = 288, moatx = 368, moatw = 12, song = 4, px = 460, py = 130,
+  obj = { 2, 700, 224, -1, 0, 0, 0 },
+  sol = { 7, 1, 100, 1, 0, 0, 999, 3, 3, 330, 1, 0, 0, 999, 3, 4, 290, 1, 0, 0, 999, 4, 3, 0, 0, 800, 0, 999, 3, 4, 0, 0, 1130, 0, 999, 5, 0, 480, 1, 0, 0, 999, 8, 1, 0, 0, 700, 0, 999, 8, 0, 500, 1, 1300, 0, 999 } }
+LEVELS[14] = { name = "TWO HOUSES", hint1 = "THEIR GATE IS SHUT. SO ARE THEY, BEHIND IT.", hint2 = "THE LEVER IS ON THEIR ROOF. SO IS THE BAD IDEA.", n = 16, quota = 8, gold = 11, every = 60, time = 360, bg = 2,
+  jobs = { 0, 0, 1, 0, 0, 0, 0, 2 }, hx = 76, hy = 208, hd = 1, kx = 948, ky = 208, kd = -1,
+  rn = 8, revery = 140, rfirst = 60, rlimit = 4,
+  hf = 0, kf = 0, moat = 288, moatx = 320, moatw = 44, song = 4, px = 640, py = 100,
+  obj = { 1, 468, 208, 1, 1, 0, 0, 5, 836, 120, 1, 85, 22, 4 },
+  sol = { 9, 1, 3, 0, 30, 0, 999, 9, 1, 1, 0, 690, 0, 999, 8, 0, 610, 1, 1000, 150, 210, 8, 0, 610, 1, 1090, 150, 210 } }
+LEVELS[15] = { name = "RAIDERS!", hint1 = "EVERYTHING THEY HAVE. EVERYTHING YOU HAVE LEFT.", hint2 = "MIND THE KEG. MIND THE DROP. MIND THE MANNERS.", n = 18, quota = 9, gold = 11, every = 60, time = 420, bg = 0,
+  jobs = { 0, 1, 1, 0, 0, 1, 2, 2 }, hx = 64, hy = 112, hd = 1, kx = 960, ky = 240, kd = -1,
+  rn = 8, revery = 240, rfirst = 600, rlimit = 4,
+  hf = 14, kf = 91, moat = 288, moatx = 248, moatw = 15, song = 4, px = 460, py = 130,
+  obj = { 1, 196, 112, 1, 1, 0, 0, 3, 460, 112, 1, 0, 0, 0, 4, 860, 240, -1, -48, -110, 300 },
+  sol = { 9, 1, 3, 0, 30, 0, 999, 7, 1, 100, 1, 0, 0, 999, 7, 2, 100, 1, 0, 0, 999, 8, 3, 100, 1, 0, 0, 999, 8, 4, 100, 1, 0, 0, 999 } }

@@ -1,0 +1,455 @@
+#!/usr/bin/env python3
+"""Paints every texture of RAIDERS with cairo and writes src/art_data.lua."""
+import math, os, random, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import cairocffi as cairo
+import figures as F
+import levels as LV
+from strokefont import text, text_width
+
+ROOT = LV.ROOT
+INK, PAPER = F.INK, F.PAPER
+SKY, FAR, MID = (.885, .86, .80), (.82, .79, .725), (.755, .72, .65)
+EARTH, EARTH_HI, EARTH_LO = (.37, .345, .31), (.55, .52, .465), (.235, .215, .19)
+BACK, BACK_HI = (.665, .63, .56), (.60, .565, .50)
+STONE, STONE_LO = (.72, .70, .655), (.50, .48, .44)
+WOOD, WOOD_LO = (.80, .755, .66), (.33, .29, .24)
+WATER, WATER_HI = (.20, .20, .205), (.62, .62, .61)
+TAU = 2 * math.pi
+
+
+def surf(w, h):
+    s = cairo.ImageSurface(cairo.FORMAT_ARGB32, w, h); c = cairo.Context(s); c.set_line_cap(1); c.set_line_join(1); return s, c
+
+def save(s, name):
+    s.write_to_png(os.path.join(ROOT, "assets", name)); print("  assets/" + name, s.get_width(), "x", s.get_height())
+
+def stroke(c, pts, w, col, a=1):
+    c.new_path(); c.move_to(*pts[0])
+    for p in pts[1:]: c.line_to(*p)
+    c.set_line_width(w); c.set_source_rgba(*col, a); c.stroke()
+
+def fill(c, pts, col, line=None, w=1.6):
+    c.new_path(); c.move_to(*pts[0])
+    for p in pts[1:]: c.line_to(*p)
+    c.close_path(); c.set_source_rgb(*col)
+    if line: c.fill_preserve(); c.set_source_rgb(*line); c.set_line_width(w); c.stroke()
+    else: c.fill()
+
+def rnd_line(R, x0, y0, x1, y1, amp=.7, step=9):
+    n = max(1, int(math.hypot(x1 - x0, y1 - y0) / step))
+    return [(x0 + (x1 - x0) * i / n + R.uniform(-amp, amp) * (0 < i < n), y0 + (y1 - y0) * i / n + R.uniform(-amp, amp) * (0 < i < n)) for i in range(n + 1)]
+
+
+# ------------------------------------------------------------------ keeps (painted into the levels)
+def keep(c, R, x, y, d, ours):
+    """a castle front with its door at x, floor y; d = the way its door faces"""
+    body, lo, line, win = ((.20, .19, .175), (.33, .315, .29), PAPER, (.93, .75, .42)) if ours else (PAPER, (.80, .775, .72), INK, INK)
+    c.save(); c.translate(x, y)
+    def tower(x0, x1, top, body=body):
+        n = max(3, int((x1 - x0) / 9) | 1); w = (x1 - x0 + 6) / n
+        pts = [(x0, 0), (x0, -top + 5), (x0 - 3, -top)]
+        for i in range(n):
+            a = x0 - 3 + i * w; h = -top - (15 if i % 2 == 0 else 8); pts += [(a, h), (a + w, h)]
+        pts += [(x1 + 3, -top), (x1, -top + 5), (x1, 0)]
+        fill(c, pts, INK, INK, 4); fill(c, pts, body)
+        c.save(); c.new_path(); c.rectangle(x0, -top + 5, x1 - x0, top - 5); c.clip()
+        for r in range(int(top / 8)):
+            yy = -6 - r * 8
+            for i in range(int((x1 - x0) / 14) + 2):
+                if R.random() < .42: xx = x0 + i * 14 + (r % 2) * 7 - 6; stroke(c, [(xx, yy), (xx + R.uniform(5, 11), yy)], 1.2, lo); 
+        for i in range(8): stroke(c, [(x1 - 2 - i * .2, -8 - i * top / 9), (x1 - 9, -2 - i * top / 9)], 1, lo)
+        c.restore(); stroke(c, [(x0 - 1, -top + 5), (x1 + 1, -top + 5)], 1.4, line if ours else INK)
+    tower(-14, 14, 118); tower(-46, 46, 70); tower(-56, -32, 96); tower(32, 56, 96)
+    for wx, wy in ((-44, -72), (44, -72), (0, -102), (-24, -48), (24, -48)):
+        c.new_path(); c.move_to(wx - 3, wy + 6); c.line_to(wx - 3, wy - 2); c.arc(wx, wy - 2, 3, math.pi, 0); c.line_to(wx + 3, wy + 6); c.close_path(); c.set_source_rgb(*win); c.fill()
+    for g, col in ((4, line if ours else INK), (0, (.05, .045, .04))):
+        c.new_path(); w = 14 + g; c.move_to(-w, 0); c.line_to(-w, -24); c.arc(0, -24, w, math.pi, 0); c.line_to(w, 0); c.close_path(); c.set_source_rgb(*col); c.fill()
+    for i in range(-1, 2): stroke(c, [(i * 7, -36 + abs(i) * 3), (i * 7, -29)], 1.6, (.55, .52, .47))
+    stroke(c, [(0, -133), (0, -162)], 2, INK)
+    c.restore()
+
+
+def door(c, R, x, y, d, ours):
+    """a strongroom door, inside a castle"""
+    c.save(); c.translate(x, y)
+    def arch(w, col):
+        c.new_path(); c.move_to(-w, 0); c.line_to(-w, -24); c.arc(0, -24, w, math.pi, 0); c.line_to(w, 0); c.close_path(); c.set_source_rgb(*col); c.fill()
+    arch(24, INK); arch(22, (.20, .19, .175) if ours else PAPER)
+    for i in range(9): a = math.pi + i * math.pi / 8; stroke(c, [(math.cos(a) * 15, -24 + math.sin(a) * 15), (math.cos(a) * 22, -24 + math.sin(a) * 22)], 1.4, PAPER if ours else INK)
+    arch(15, INK); arch(13, (.05, .045, .04))
+    if not ours:                                    # loot, glinting
+        for i, (px, py, r) in enumerate(((-6, -3, 3), (0, -3, 3.4), (6, -3, 3), (-3, -8, 3), (3, -8, 3), (0, -12, 2.6))):
+            c.new_path(); c.arc(px, py, r, 0, TAU); c.set_source_rgb(*F.FIRE2); c.fill_preserve(); c.set_source_rgb(*INK); c.set_line_width(1); c.stroke()
+    fill(c, [(-9, -46), (-9, -56), (-4, -51), (0, -58), (4, -51), (9, -56), (9, -46)], PAPER if not ours else (.2, .19, .175), INK, 2)
+    c.restore()
+
+def room_tex(c, R):
+    c.set_source_rgb(.60, .57, .51); c.paint()
+    for r in range(40):
+        for k in range(-1, 52):
+            x = k * 20 + (r % 2) * 10; q = R.random()
+            if q < .16: c.set_source_rgba(.52, .49, .44, .8); c.rectangle(x, r * 8, 20, 8); c.fill()
+            elif q > .9: c.set_source_rgba(.66, .63, .57, .8); c.rectangle(x, r * 8, 20, 8); c.fill()
+            if R.random() < .5: stroke(c, [(x, r * 8 + 1), (x, r * 8 + 7)], 1, (.49, .46, .41), .8)
+        stroke(c, [(0, r * 8), (1024, r * 8)], 1, (.49, .46, .41), .55)
+
+def room_things(c, R, l):
+    """windows, banners and torches on the back walls, one every few cells of open wall"""
+    n = 0
+    for r in range(2, 34):
+        for k in range(3, 124):
+            top = l.inside[r][k] and l.g[r][k] == 0 and not (l.inside[r - 1][k] and l.g[r - 1][k] == 0)
+            if not top or k % 9 != 4: continue
+            h = 0
+            while r + h < 40 and l.inside[r + h][k] and l.g[r + h][k] == 0: h += 1
+            if h < 6 or any(l.g[r + 3][k + j] or not l.inside[r + 3][k + j] for j in (-2, 2)): continue
+            x, y = k * 8 + 4, r * 8 + 8
+            if any(abs(p[0] - x) < 40 and abs(p[1] - 8 * (r + h)) < 12 for p, st in ((l.home, l.style[0]), (l.keep, l.style[1])) if st == "door"): continue
+            if n % 3 == 0:                          # a window with the sky in it
+                for g, col in ((3, INK), (0, SKY)):
+                    c.new_path(); c.move_to(x - 6 - g, y + 26 + g); c.line_to(x - 6 - g, y + 6); c.arc(x, y + 6, 6 + g, math.pi, 0); c.line_to(x + 6 + g, y + 26 + g); c.close_path(); c.set_source_rgb(*col); c.fill()
+                stroke(c, [(x, y), (x, y + 26)], 1.6, INK); stroke(c, [(x - 6, y + 13), (x + 6, y + 13)], 1.6, INK)
+            elif n % 3 == 1:                        # a banner
+                fill(c, [(x - 9, y - 2), (x + 9, y - 2), (x + 9, y + 26), (x, y + 19), (x - 9, y + 26)], PAPER, INK, 1.8)
+                stroke(c, [(x - 4, y + 4), (x + 4, y + 13)], 1.8, INK); stroke(c, [(x + 4, y + 4), (x - 4, y + 13)], 1.8, INK); stroke(c, [(x - 12, y - 2), (x + 12, y - 2)], 2.4, INK)
+            else:                                   # shields and swords
+                stroke(c, [(x - 11, y + 22), (x + 11, y + 2)], 2.2, INK); stroke(c, [(x + 11, y + 22), (x - 11, y + 2)], 2.2, INK)
+                fill(c, [(x - 7, y + 4), (x, y + 2), (x + 7, y + 4), (x + 6, y + 14), (x, y + 21), (x - 6, y + 14)], STONE, INK, 1.8)
+            n += 1
+
+
+# ------------------------------------------------------------------ terrain
+def cells_path(c, g, kinds):
+    c.new_path()
+    for r in range(LV.H):
+        k = 0
+        while k < LV.W:
+            if g[r][k] in kinds:
+                k0 = k
+                while k < LV.W and g[r][k] in kinds: k += 1
+                c.rectangle(k0 * 8, r * 8, (k - k0) * 8, 8)
+            else: k += 1
+
+def edges(g, kinds, solid):
+    """boundary runs of the cells of `kinds`: (side, x0, y0, x1, y1)"""
+    G = lambda r, k: g[r][k] if 0 <= r < LV.H and 0 <= k < LV.W else LV.STONE
+    out = []
+    for side, dr, dk in (("t", -1, 0), ("b", 1, 0), ("l", 0, -1), ("r", 0, 1)):
+        for a in range(LV.H if dr else LV.W):
+            b0 = None
+            for b in range((LV.W if dr else LV.H) + 1):
+                r, k = (a, b) if dr else (b, a)
+                on = b < (LV.W if dr else LV.H) and G(r, k) in kinds and G(r + dr, k + dk) not in solid
+                if on and b0 is None: b0 = b
+                if not on and b0 is not None:
+                    e = a + (1 if dr + dk > 0 else 0)
+                    out.append((side,) + ((b0 * 8, e * 8, b * 8, e * 8) if dr else (e * 8, b0 * 8, e * 8, b * 8))); b0 = None
+    return out
+
+def earth_tex(c, R, w, h, base, hi, lo, n):
+    c.set_source_rgb(*base); c.paint()
+    for _ in range(n):
+        x, y, l = R.uniform(0, w), R.uniform(0, h), R.uniform(3, 11)
+        for i in range(R.randint(1, 4)): stroke(c, [(x + i * 3, y), (x + i * 3 - l * .5, y + l)], 1.1, hi if R.random() < .55 else lo, .75)
+    for _ in range(n // 6):
+        x, y, r = R.uniform(0, w), R.uniform(0, h), R.uniform(1.5, 3.6)
+        c.new_path(); c.arc(x, y, r, 0, TAU); c.set_source_rgba(*hi, .8); c.set_line_width(1.1); c.stroke()
+
+def paint_level(c, i, l):
+    R = random.Random(100 + i); g = l.g
+    if any(map(any, l.inside)):
+        c.save(); cells_path(c, l.inside, (1,)); c.clip(); room_tex(c, random.Random(77)); room_things(c, R, l); c.restore()
+    for p, st, ours in ((l.home, l.style[0], True), (l.keep, l.style[1], False)): (keep if st == "front" else door)(c, R, p[0], p[1], p[2], ours)
+    # moat
+    c.save(); cells_path(c, g, (LV.MOAT,)); c.clip(); c.set_source_rgb(*WATER); c.paint()
+    for _ in range(420):
+        x, y = R.uniform(0, 1024), R.uniform(290, 320); stroke(c, [(x, y), (x + 4, y - 1.4), (x + 8, y)], 1, WATER_HI, .5)
+    c.restore()
+    solid = (LV.EARTH, LV.STONE, LV.WOOD)
+    c.save(); cells_path(c, g, (LV.EARTH,)); c.clip(); earth_tex(c, R, 1024, 320, EARTH, EARTH_HI, EARTH_LO, 1500); c.restore()
+    # stone blocks
+    c.save(); cells_path(c, g, (LV.STONE,)); c.clip(); c.set_source_rgb(*STONE); c.paint()
+    for r in range(0, 40, 2):
+        stroke(c, rnd_line(R, 0, r * 8, 1024, r * 8, .5), 1.2, STONE_LO)
+        for k in range(-1, 65):
+            x = k * 16 + (r // 2 % 2) * 8; stroke(c, [(x, r * 8), (x + R.uniform(-.6, .6), r * 8 + 16)], 1.2, STONE_LO)
+            if R.random() < .3: stroke(c, [(x + 4, r * 8 + 12), (x + 9, r * 8 + 7)], 1, STONE_LO, .7)
+    c.restore()
+    # wood: upright stakes, or a deck when it is one cell thick
+    c.save(); cells_path(c, g, (LV.WOOD,)); c.clip()
+    for r in range(40):
+        for k in range(128):
+            if g[r][k] != LV.WOOD: continue
+            up = r > 0 and g[r - 1][k] == LV.WOOD; dn = r < 39 and g[r + 1][k] == LV.WOOD
+            c.set_source_rgb(*WOOD); c.rectangle(k * 8, r * 8, 8, 8); c.fill()
+            if up or dn:
+                stroke(c, [(k * 8 + .6, r * 8), (k * 8 + .6, r * 8 + 8)], 1.3, INK); stroke(c, [(k * 8 + 3 + R.uniform(-1, 2), r * 8 + 1), (k * 8 + 4, r * 8 + 6)], .9, WOOD_LO)
+                if r % 4 == 1: stroke(c, [(k * 8, r * 8 + 4), (k * 8 + 8, r * 8 + 4)], 2, WOOD_LO)
+                if not up:
+                    c.save(); c.set_operator(cairo.OPERATOR_CLEAR)
+                    for p in ([(k * 8 - .1, r * 8 - .1), (k * 8 + 4, r * 8 - .1), (k * 8 - .1, r * 8 + 6)], [(k * 8 + 8.1, r * 8 - .1), (k * 8 + 4, r * 8 - .1), (k * 8 + 8.1, r * 8 + 6)]):
+                        c.new_path(); c.move_to(*p[0]); c.line_to(*p[1]); c.line_to(*p[2]); c.fill()
+                    c.restore(); stroke(c, [(k * 8 + .3, r * 8 + 6), (k * 8 + 4, r * 8 + .4), (k * 8 + 7.7, r * 8 + 6)], 1.4, INK)
+            else:
+                stroke(c, [(k * 8, r * 8 + 1), (k * 8 + 8, r * 8 + 1)], 2, INK); stroke(c, [(k * 8, r * 8 + 7), (k * 8 + 8, r * 8 + 7)], 1.4, INK); stroke(c, [(k * 8 + 4, r * 8 + 2), (k * 8 + 4, r * 8 + 6)], 1, WOOD_LO)
+    c.restore()
+    for side, x0, y0, x1, y1 in edges(g, (LV.WOOD,), solid):
+        x0 += {"l": 1, "r": -1}.get(side, 0); x1 = x0 if side in "lr" else x1
+        if side in "lr": stroke(c, [(x0, y0 + (6 if y1 - y0 > 8 else 0)), (x1, y1)], 1.8, INK)
+    for kinds in ((LV.EARTH,), (LV.STONE,)):
+        for side, x0, y0, x1, y1 in edges(g, kinds, solid):
+            ox, oy = {"l": (1.1, 0), "r": (-1.1, 0), "t": (0, 1.1), "b": (0, -1.1)}[side]
+            if side == "t" and kinds[0] == LV.EARTH:
+                stroke(c, rnd_line(R, x0, y0 + 2.4, x1, y1 + 2.4, .8, 6), 3.4, EARTH_LO)
+            stroke(c, rnd_line(R, x0 + ox, y0 + oy, x1 + ox, y1 + oy, .4), 2.2, INK)
+            if side == "t" and kinds[0] == LV.EARTH:
+                x = x0 + R.uniform(1, 6)
+                while x < x1 - 3:
+                    if R.random() < .5:
+                        for q in range(R.randint(2, 4)): stroke(c, [(x + q * 1.8, y0 + 1), (x + q * 2.2 + R.uniform(-2, 1), y0 - R.uniform(2.5, 5.5))], 1.1, INK)
+                    x += R.uniform(6, 26)
+
+
+# ------------------------------------------------------------------ backgrounds, 832 x 320
+def background(c, kind, R):
+    c.save(); c.rectangle(0, 0, 832, 320); c.clip()
+    top = {0: SKY, 1: (.80, .775, .72), 2: (.86, .85, .83)}[kind]
+    for y in range(0, 320, 4):
+        k = y / 320; c.set_source_rgb(*[a + (b - a) * k for a, b in zip(top, (.93, .91, .86))]); c.rectangle(0, y, 832, 4); c.fill()
+    soft = (.70, .665, .60)
+    if kind == 0:
+        c.new_path(); c.arc(610, 66, 24, 0, TAU); c.set_source_rgb(.95, .935, .89); c.fill_preserve(); c.set_source_rgb(*soft); c.set_line_width(1.6); c.stroke()
+        for i in range(14): a = i * TAU / 14; stroke(c, [(610 + math.cos(a) * 31, 66 + math.sin(a) * 31), (610 + math.cos(a) * (38 + i % 2 * 6), 66 + math.sin(a) * (38 + i % 2 * 6))], 1.6, soft)
+    if kind == 1:
+        c.new_path(); c.arc(250, 60, 26, 0, TAU); c.set_source_rgb(.96, .945, .90); c.fill()
+        for x, y, r in ((242, 52, 5), (258, 66, 7), (256, 48, 3)): c.new_path(); c.arc(x, y, r, 0, TAU); c.set_source_rgb(.90, .88, .83); c.fill()
+        for _ in range(46): x, y = R.uniform(0, 832), R.uniform(4, 150); stroke(c, [(x - 1.6, y), (x + 1.6, y)], 1, (.95, .935, .9)); stroke(c, [(x, y - 1.6), (x, y + 1.6)], 1, (.95, .935, .9))
+    for i in range(6 if kind != 1 else 3):
+        x, y, s = 60 + i * 150 + R.uniform(-30, 30), R.uniform(30, 105), R.uniform(.8, 1.3)
+        for g, col in ((1.6, soft), (0, (.945, .925, .88))):
+            for dx, dy, r in ((-22, 0, 9), (-9, -7, 12), (8, -5, 13), (22, 1, 9)): c.new_path(); c.arc(x + dx * s, y + dy * s, r * s + g, 0, TAU); c.set_source_rgb(*col); c.fill()
+        c.set_source_rgb(.945, .925, .88); c.rectangle(x - 24 * s, y - 2, 48 * s, 9 * s); c.fill(); stroke(c, [(x - 26 * s, y + 8 * s), (x + 27 * s, y + 8 * s)], 1.6, soft)
+    def ridge(base, amp, col, seed, jag):
+        q = random.Random(seed); ph = [q.uniform(0, 6) for _ in range(4)]
+        def f(x):
+            v = math.sin(x / 97 + ph[0]) + .6 * math.sin(x / 41 + ph[1])
+            if jag: v = 1.4 * abs(((x / 74 + ph[2]) % 2) - 1) * 2 - 1.4 + .5 * abs(((x / 23 + ph[3]) % 2) - 1)
+            return base - amp * v
+        pts = [(x, f(x)) for x in range(0, 836, 4)]
+        fill(c, [(0, 330)] + pts + [(832, 330)], col); stroke(c, pts, 1.7, soft)
+        for _ in range(110): x = q.uniform(0, 832); y = f(x) + q.uniform(5, 70); l = q.uniform(4, 13); stroke(c, [(x, y), (x - l * .6, y + l)], 1, soft, .55)
+        return f
+    f = ridge(176, 22 if kind != 2 else 34, FAR, 5 + kind, kind == 2)
+    if kind == 0:                                   # a windmill
+        x, y = 440, f(440); fill(c, [(x - 9, y + 4), (x - 5, y - 26), (x + 5, y - 26), (x + 9, y + 4)], (.90, .875, .82), soft)
+        for i in range(4): a = .5 + i * TAU / 4; stroke(c, [(x, y - 26), (x + math.cos(a) * 21, y - 26 + math.sin(a) * 21)], 2.6, soft)
+    f = ridge(222, 14, MID, 11 + kind, False)
+    for _ in range(34 if kind else 22):             # trees: round, or pines
+        x = R.uniform(0, 832); y = f(x) + R.uniform(-2, 24); h = R.uniform(16, 30)
+        if kind == 0:
+            stroke(c, [(x, y), (x, y - h * .6)], 2, soft); c.new_path(); c.arc(x, y - h * .9, h * .42, 0, TAU); c.set_source_rgb(.79, .755, .69); c.fill_preserve(); c.set_source_rgb(*soft); c.set_line_width(1.5); c.stroke()
+        else:
+            stroke(c, [(x, y), (x, y - h * .4)], 2, soft)
+            for q in range(3): w = h * (.34 - q * .08); fill(c, [(x - w, y - h * (.2 + .27 * q)), (x + w, y - h * (.2 + .27 * q)), (x, y - h * (.62 + .27 * q))], (.70, .665, .60) if kind == 1 else (.80, .775, .72), soft, 1.2)
+    c.restore()
+
+
+# ------------------------------------------------------------------ the prop sheet
+class Sheet:
+    def __init__(s, w, h): s.s, s.c = surf(w, h); s.w = w; s.x = s.y = s.rowh = 0; s.reg = []; s.names = []
+    def add(s, name, w, h, hx, hy, draw, *a):
+        if s.x + w + 2 > s.w: s.x = 0; s.y += s.rowh + 2; s.rowh = 0
+        x, y = s.x + 1, s.y + 1; c = s.c
+        c.save(); c.rectangle(x, y, w, h); c.clip(); c.translate(x + hx, y + hy); draw(c, *a); c.restore()
+        s.x += w + 2; s.rowh = max(s.rowh, h)
+        if name: s.names.append((name, len(s.reg)))
+        s.reg.append((x, y, w, h, x + hx, y + hy))
+
+def outlined(c, draw, ink=INK, edge=PAPER):
+    pen = F.Pen(c, ink, edge); draw(pen); pen.flush()
+
+def make_props():
+    sh = Sheet(1024, 1024); R = random.Random(7); add = sh.add
+    # torn edges of a dug cell, strips of 16 cells: mask 1 above, 2 below, 4 left, 8 right is still solid
+    def strip(c, m):
+        for i in range(16):
+            x = i * 8
+            if m & 1: stroke(c, [(x, .6), (x + 3, 1.6 + R.uniform(-.6, .8)), (x + 6, .8), (x + 8, .6)], 2, INK)
+            if m & 2: stroke(c, [(x, 7.4), (x + 2, 6.6 + R.uniform(-.8, .4)), (x + 5, 7.3), (x + 8, 7.4)], 2.2, INK)
+            if m & 4 and i == 0: stroke(c, [(.6, 0), (1.5, 3), (.7, 5.4), (.6, 8)], 2, INK)
+            if m & 8 and i == 0: stroke(c, [(7.4, 0), (6.6, 3), (7.3, 5.6), (7.4, 8)], 2, INK)
+    for m in range(16): add("EDGE" if m == 0 else None, 128, 8, 0, 0, strip, m)
+    def planks(c):
+        c.set_source_rgb(*WOOD); c.paint(); stroke(c, [(0, 1), (128, 1)], 2, INK); stroke(c, [(0, 7.2), (128, 7.2)], 1.6, INK)
+        for i in range(17): stroke(c, [(i * 8, 0), (i * 8, 8)], 1.1, INK); stroke(c, [(i * 8 + 3, 3.6), (i * 8 + 6, 3.4 + R.uniform(-.5, 1))], .9, WOOD_LO)
+    add("PLANK", 128, 8, 0, 0, planks)
+    def wave(c, t):
+        for i in range(-1, 9): x = i * 16 + t * 4; stroke(c, [(x, 5), (x + 4, 2.4), (x + 8, 5), (x + 12, 3.8), (x + 16, 5)], 2.2, PAPER)
+    for t in range(4): add("WAVE" if t == 0 else None, 128, 8, 0, 4, wave, t)
+    def fire(c, t): p = F.Pen(c, INK, INK); F.flame(p, 0, 0, 13, t); F.flame(p, -4, 0, 7, t + .4); p.flush()
+    for t in range(8): add("FLAME" if t == 0 else None, 20, 26, 10, 23, fire, t / 8)
+    # catapults: frame, arm at 8 angles
+    def cata(c, a, ours):
+        ink, edge = (INK, PAPER) if ours else (PAPER, INK)
+        def d(p):
+            t = math.radians(200 + a * 118); px, py = -2, -14; tip = (px + math.cos(t) * 24, py + math.sin(t) * 24)
+            p.line([(-18, -5), (18, -5)], 3); p.line([(-11, -5), (px, py), (9, -5)], 2.4); p.line([(px - math.cos(t) * 8, py - math.sin(t) * 8), tip], 3)
+            nx, ny = math.sin(t), -math.cos(t); p.line([(tip[0] + nx * 6 - 3 * math.cos(t), tip[1] + ny * 6 - 3 * math.sin(t)), tip, (tip[0] + nx * 6 + 5 * math.cos(t), tip[1] + ny * 6 + 5 * math.sin(t))], 2)
+            p.line([(6, -5), (6, -21)], 2.2); 
+            for x in (-12, 12): p.dot(x, -4, 4.6); p.dot(x, -4, 1.6, edge, False)
+        outlined(c, d, ink, edge)
+    for own in (1, 0):
+        for a in range(8): add(("CATA" if own else "LOBBER") if a == 0 else None, 64, 48, 32, 45, cata, a / 7, own)
+    def rock(c, t):
+        def d(p):
+            p.poly([(math.cos(i * TAU / 9 + t) * (7 + (i * 5 % 3) * .7), math.sin(i * TAU / 9 + t) * (7 + (i * 5 % 3) * .7)) for i in range(9)], STONE)
+            p.line([(math.cos(t) * 3, math.sin(t) * 3), (math.cos(t + .8) * 5, math.sin(t + .8) * 5)], 1, INK, False)
+        outlined(c, d, INK, INK)
+    for t in range(4): add("ROCK" if t == 0 else None, 22, 22, 11, 11, rock, t * TAU / 4 / 1.0)
+    def arrow(c):
+        def d(p): p.line([(-10, 0), (7, 0)], 1.4); p.poly([(5, -2.6), (10, 0), (5, 2.6)]); p.line([(-10, 0), (-13, -2.6)], 1.2); p.line([(-10, 0), (-13, 2.6)], 1.2); p.line([(-7.5, 0), (-10.5, -2.6)], 1.2); p.line([(-7.5, 0), (-10.5, 2.6)], 1.2)
+        outlined(c, d)
+    add("ARROW", 30, 10, 15, 5, arrow)
+    def keg(c):
+        def d(p):
+            p.poly([(-7, 0), (-9, -8), (-7, -16), (7, -16), (9, -8), (7, 0)], WOOD)
+            p.line([(-8.6, -4.5), (8.6, -4.5)], 1.8, INK, False); p.line([(-8.6, -11.5), (8.6, -11.5)], 1.8, INK, False); p.line([(0, -16), (2, -20), (5, -21)], 1.4, INK)
+        outlined(c, d, INK, INK)
+    add("KEG", 24, 28, 12, 25, keg)
+    # dust, blast, scuffle cloud
+    def puff(c, t):
+        r = 3 + 8 * t; 
+        for i in range(5):
+            a = i * TAU / 5 + .4; x, y, q = math.cos(a) * r, math.sin(a) * r * .7 - 4 * t, 5 * (1 - t) + .6
+            for g, col in ((1.5, INK), (0, PAPER)): c.new_path(); c.arc(x, y, q + g * (1 - t * .6), 0, TAU); c.set_source_rgb(*col); c.fill()
+    for t in range(6): add("PUFF" if t == 0 else None, 34, 34, 17, 19, puff, t / 6)
+    def boom(c, t):
+        k = min(1, .45 + t); n = 13
+        for s, col in ((1, INK), (.93, F.FIRE1 if t < .55 else (.45, .42, .38)), (.68, F.FIRE2 if t < .5 else (.62, .59, .53)), (.4, PAPER)):
+            pts = []
+            for i in range(n * 2): a = i * TAU / n / 2 + t; q = 46 * k * s * (1 if i % 2 == 0 else .66 + .1 * (i % 3)); pts.append((math.cos(a) * q, math.sin(a) * q))
+            fill(c, pts, col)
+        if t > .4:
+            c.set_operator(cairo.OPERATOR_CLEAR); c.new_path(); c.arc(0, 0, 46 * (t - .4) * 1.55, 0, TAU); c.fill(); c.set_operator(cairo.OPERATOR_OVER)
+    for t in range(8): add("BOOM" if t == 0 else None, 100, 100, 50, 50, boom, t / 8)
+    def scuffle(c, t):
+        q = random.Random(int(t * 80))
+        for i in range(7):                          # limbs sticking out
+            a = q.uniform(0, TAU); col, ed = (INK, PAPER) if i % 2 else (PAPER, INK); p = F.Pen(c, col, ed)
+            x, y = math.cos(a) * 11, -14 + math.sin(a) * 9; x2, y2 = math.cos(a) * 20, -14 + math.sin(a) * 16
+            p.line([(x, y), (x2, y2), (x2 + q.uniform(-4, 4), y2 + q.uniform(-4, 4))], 2.3); p.flush()
+        blobs = [(math.cos(i * TAU / 8 + t * 2) * 11, -13 + math.sin(i * TAU / 8 + t * 2) * 7, 6 + 1.6 * math.sin(i * 2 + t * TAU)) for i in range(8)] + [(0, -13, 11)]
+        for g, col in ((1.8, INK), (0, PAPER)):
+            for x, y, r in blobs: c.new_path(); c.arc(x, y, r + g, 0, TAU); c.set_source_rgb(*col); c.fill()
+        for i in range(4): a = i * 1.7 + t * TAU; stroke(c, [(math.cos(a) * 5, -13 + math.sin(a) * 4), (math.cos(a + 1) * 9, -13 + math.sin(a + 1) * 6)], 1.2, INK)
+    for t in range(8): add("SCUFFLE" if t == 0 else None, 52, 46, 26, 38, scuffle, t / 8)
+    def flag(c, t, ours):
+        a, b = (INK, PAPER) if ours else (PAPER, INK)
+        top = [(i * 3.6, -9 + math.sin(t * TAU - i * .9) * 2 * i / 7) for i in range(8)]
+        fill(c, top + [(x, y + 16 - i * .9) for i, (x, y) in reversed(list(enumerate(top)))], a, INK if not ours else INK, 1.8)
+        x, y = top[3][0], top[3][1] + 7                        # crest: crossed fork and torch
+        stroke(c, [(x - 4, y + 4), (x + 4, y - 4)], 1.5, b); stroke(c, [(x - 4, y - 4), (x + 4, y + 4)], 1.5, b)
+    for own in (1, 0):
+        for t in range(8): add(("FLAG1" if own else "FLAG2") if t == 0 else None, 32, 26, 2, 13, flag, t / 8, own)
+    def star(c, on):
+        pts = [(math.cos(j * math.pi / 5 - math.pi / 2) * (9.5 if j % 2 == 0 else 4.4), math.sin(j * math.pi / 5 - math.pi / 2) * (9.5 if j % 2 == 0 else 4.4)) for j in range(10)]
+        fill(c, pts, F.FIRE2 if on else (.70, .665, .60), INK if on else (.5, .47, .42), 2)
+    add("STAR", 24, 24, 12, 12, star, 1); add(None, 24, 24, 12, 12, star, 0)
+    def big(c, on): c.scale(2.1, 2.1); star(c, on)
+    add("BSTAR", 50, 50, 25, 25, big, 1); add(None, 50, 50, 25, 25, big, 0)
+    # shouts
+    for i, w in enumerate(["BONK!", "YOW!", "TWANG!", "CLANG!", "SPLOSH!", "BIFF!", "POW!", "OOF!", "BOOM!", "HISS!", "WHEE!", "PLINK!"]):
+        tw = text_width(w, 1.5) + 10
+        def shout(c, w=w, tw=tw):
+            c.rotate(-.06); text(c, w, -tw / 2 + 5, -8, 1.5, PAPER, 5.4); text(c, w, -tw / 2 + 5, -8, 1.5, INK, 2.2)
+        add("SHOUT" if i == 0 else None, int(tw) + 8, 30, int(tw) // 2 + 4, 16, shout)
+    # HUD: cards and icons
+    def card(c, sel, empty=False):
+        base = PAPER if sel else ((.60, .57, .51) if empty else (.80, .775, .715))
+        fill(c, [(2, 3), (40, 2), (41, 35), (1, 36)], base, INK, 2.4)
+        if sel: stroke(c, [(4, 33.4), (38, 32.6)], 2.4, F.FIRE1)
+    for s in range(3): add("CARD" if s == 0 else None, 43, 38, 0, 0, card, s == 1, s == 2)
+    poses = [F.climb(.1), F.float_(.2), F.shield_(.2), F.build(.2), F.bash(.65), F.dig(.75), F.walk_torch(.1), F.walk_fork(.1)]
+    for i, p in enumerate(poses):
+        add("ICON" if i == 0 else None, 30, 34, 13, 33, lambda c, p=p, i=i: (c.scale(.8, .8), F.fig(c, 0, p)))
+    def mini(c, i):                                 # tiny badge over a raider's head
+        c.scale(.62, .62); v = dict(h2=(0, 0), edge=PAPER)
+        pen = F.Pen(c, INK, PAPER)
+        if i == 0: pen.line([(-4, 6), (-4, -2), (0, -7), (4, -2), (4, 6)], 2.4)
+        elif i == 1: v["h2"] = (0, 9); F.brolly(0, .8)(pen, v)
+        else: v["h2"] = (-4, 4); F.tool_at(-.8, "pick")(pen, v)
+        pen.flush()
+    for i in range(3): add("BADGE" if i == 0 else None, 16, 16, 8, 8, mini, i)
+    def cursor(c, on):
+        for sx in (-1, 1):
+            for sy in (-1, 1):
+                pts = [(sx * 13, sy * 9), (sx * 13, sy * 17), (sx * 7, sy * 17)]
+                stroke(c, pts, 5, INK if on else PAPER); stroke(c, pts, 2.4, F.FIRE2 if on else INK)
+        if not on: stroke(c, [(-3, 0), (3, 0)], 1.6, INK); stroke(c, [(0, -3), (0, 3)], 1.6, INK)
+    add("CURSOR", 34, 42, 17, 21, cursor, 0); add(None, 34, 42, 17, 21, cursor, 1)
+    def dot(c): c.arc(0, 0, 2.6, 0, TAU); c.set_source_rgb(*INK); c.fill(); c.arc(0, 0, 1.4, 0, TAU); c.set_source_rgb(*F.FIRE2); c.fill()
+    add("DOT", 8, 8, 4, 4, dot)
+    def panel(c): 
+        c.set_source_rgb(.235, .22, .20); c.paint(); stroke(c, rnd_line(R, 0, 1.4, 640, 1.4, .4, 12), 2.8, INK)
+        for _ in range(170): x, y = R.uniform(0, 640), R.uniform(5, 40); stroke(c, [(x, y), (x - 4, y + 7)], 1, (.30, .285, .26))
+    add("PANEL", 640, 44, 0, 0, panel)
+    def cross(c): stroke(c, [(-5, -5), (5, 5)], 5, INK); stroke(c, [(-5, 5), (5, -5)], 5, INK); stroke(c, [(-5, -5), (5, 5)], 2.6, F.FIRE1); stroke(c, [(-5, 5), (5, -5)], 2.6, F.FIRE1)
+    add("CROSS", 18, 18, 9, 9, cross)
+    def lever(c, on):
+        def d(p): t = -.7 if not on else .7; p.line([(0, -3), (math.sin(t) * 17, -3 - math.cos(t) * 17)], 2.6); p.dot(math.sin(t) * 17, -3 - math.cos(t) * 17, 3, F.FIRE1); p.poly([(-8, 0), (-6, -6), (6, -6), (8, 0)])
+        outlined(c, d)
+    for on in (0, 1): add("LEVER" if on == 0 else None, 34, 28, 17, 26, lever, on)
+    def gate(c):
+        for x in (2.5, 7, 11.5): stroke(c, [(x, 0), (x, 60), (x, 63)], 3, INK)
+        for y in range(4, 60, 8): stroke(c, [(1, y), (13, y)], 2, INK)
+        for x in (2.5, 7, 11.5): stroke(c, [(x, 0), (x, 58)], .9, (.6, .57, .52))
+    add("GATE", 14, 64, 0, 0, gate)
+    def spark(c, t):
+        for i in range(7): a = i * TAU / 7 + t; stroke(c, [(math.cos(a) * 2, math.sin(a) * 2), (math.cos(a) * (5 + i % 3), math.sin(a) * (5 + i % 3))], 1.5, F.FIRE2 if i % 2 else F.FIRE1)
+    for t in range(3): add("SPARK" if t == 0 else None, 18, 18, 9, 9, spark, t * .5)
+    # the title: letters made of planks, nailed by somebody in a hurry
+    def logo(c):
+        q = random.Random(3)
+        text(c, "RAIDERS", 6, 10, 9.6, INK, 27, jitter=q); 
+        text(c, "RAIDERS", 6, 10, 9.6, PAPER, 19, jitter=random.Random(3)); text(c, "RAIDERS", 6, 10, 9.6, WOOD, 15, jitter=random.Random(3))
+        text(c, "RAIDERS", 6, 10, 9.6, WOOD_LO, 1.4, jitter=random.Random(3), nails=True)
+    add("LOGO", 470, 88, 235, 44, lambda c: (c.translate(-235 + 16, -44 + 4), logo(c)))
+    # fonts, glyphs 32..95: small (x1.35) and big (x2.7), each in ink and in paper
+    for name, k, w in (("FONTS", 1.35, 1.9), ("FONTB", 2.7, 3.6)):
+        for col, ed in ((INK, None), (PAPER, None)):
+            for ch in range(32, 96):
+                cw = int(text_width(chr(ch), k) + 2 * w)
+                add((name + ("I" if col is INK else "P")) if ch == 32 else None, max(cw, 4), int(8 * k + 2 * w), 0, 0,
+                    lambda c, ch=ch, col=col, k=k, w=w: text(c, chr(ch), w, w, k, col, w))
+    return sh
+
+
+def main():
+    out = ["-- made by tools/gen_art.py: do not edit"]
+    n = 0
+    for team, name in ((0, "figures_black.png"), (1, "figures_white.png")):
+        s, c = surf(1024, 1024); n = 0
+        for nm, k, f in F.ANIMS:
+            if team == 0: out.append("A_%s = %d" % (nm, n)); out.append("N_%s = %d" % (nm, k))
+            for j in range(k):
+                x, y = n % 21 * 48, n // 21 * 48; c.save(); c.rectangle(x, y, 48, 48); c.clip(); c.translate(x + 24, y + 43); F.fig(c, team, f(j / k)); c.restore(); n += 1
+        save(s, name)
+    out.append("FIG_COUNT = %d" % n)
+    sh = make_props(); assert sh.y + sh.rowh < 1024, sh.y; save(sh.s, "props.png")
+    out += ["P_%s = %d" % p for p in sh.names]
+    out.append("PROP_COUNT = %d" % len(sh.reg)); out.append("PROPS = { " + ", ".join(str(int(v)) for r in sh.reg for v in r) + " }")
+    s, c = surf(1024, 1024)
+    for k in range(3): c.save(); c.translate(0, k * 324); background(c, k, random.Random(40 + k)); c.restore()
+    save(s, "backs.png")
+    s, c = surf(1024, 648); c.save(); c.rectangle(0, 0, 1024, 320); c.clip(); earth_tex(c, random.Random(9), 1024, 320, BACK, BACK_HI, (.74, .705, .635), 1000); c.restore()
+    c.save(); c.translate(0, 324); c.rectangle(0, 0, 1024, 320); c.clip(); room_tex(c, random.Random(77)); c.restore(); save(s, "backwall.png")
+    for t in range((len(LV.L) + 2) // 3):
+        s, c = surf(1024, 1024)
+        for i in range(3):
+            if t * 3 + i < len(LV.L): c.save(); c.translate(0, i * 324); c.rectangle(0, 0, 1024, 320); c.clip(); c.push_group(); paint_level(c, t * 3 + i, LV.L[t * 3 + i]); c.pop_group_to_source(); c.paint(); c.restore()
+        save(s, "levels%d.png" % (t + 1))
+    with open(os.path.join(ROOT, "src", "art_data.lua"), "w") as f: f.write("\n".join(out) + "\n")
+
+
+if __name__ == "__main__": main()

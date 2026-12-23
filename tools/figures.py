@@ -1,0 +1,262 @@
+"""The stick figures: a small skeleton, posed by functions, drawn as ink strokes.
+
+fig(ctx, team, pose) draws one figure with its feet at (0, 0), facing right.
+ANIMS lists every animation: name -> (frame count, pose function of 0..1).
+"""
+import math
+S, C, PI = math.sin, math.cos, math.pi
+TAU = 2 * PI
+INK, PAPER, FIRE1, FIRE2, FIRE3 = (.07, .065, .06), (.985, .97, .935), (.86, .27, .07), (.97, .58, .12), (1, .88, .42)
+LEG, ARM, TORSO, HEAD = 5.9, 4.7, 8.6, 4.1
+
+
+def ik(a, b, l, bend):
+    """joint between a and b for two bones of length l; bend = +1 or -1"""
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    d = math.hypot(dx, dy) or .001
+    if d > 2 * l:
+        k = 2 * l / d; b = (a[0] + dx * k, a[1] + dy * k); dx *= k; dy *= k; d = 2 * l
+    h = math.sqrt(max(0, l * l - d * d / 4))
+    return (a[0] + dx / 2 - dy / d * h * bend, a[1] + dy / 2 + dx / d * h * bend), b
+
+
+class Pen:
+    """collects strokes and fills, then draws them outline first"""
+    def __init__(s, ctx, ink, edge): s.c, s.ink, s.edge, s.ops = ctx, ink, edge, []
+    def line(s, pts, w=2.3, col=None, edge=True): s.ops.append(("l", pts, w, col, edge))
+    def dot(s, x, y, r, col=None, edge=True): s.ops.append(("d", (x, y), r, col, edge))
+    def poly(s, pts, col=None, edge=True): s.ops.append(("p", pts, 0, col, edge))
+    def path(s, o):
+        c = s.c; c.new_path()
+        if o[0] == "d": c.arc(o[1][0], o[1][1], o[2], 0, TAU)
+        else:
+            c.move_to(*o[1][0])
+            for p in o[1][1:]: c.line_to(*p)
+            if o[0] == "p": c.close_path()
+    def flush(s):
+        c = s.c; c.set_line_cap(1); c.set_line_join(1)
+        for o in s.ops:
+            if not o[4]: continue
+            s.path(o); c.set_source_rgb(*s.edge)
+            if o[0] == "l": c.set_line_width(o[2] + 2.4); c.stroke()
+            else: c.set_line_width(2.4); c.stroke_preserve(); c.fill()
+        for o in s.ops:
+            s.path(o); c.set_source_rgb(*(o[3] or s.ink))
+            if o[0] == "l": c.set_line_width(o[2]); c.stroke()
+            else: c.fill()
+
+
+def flame(pen, x, y, k, t):
+    for r, col, dy in ((1, FIRE1, 0), (.68, FIRE2, 1), (.38, FIRE3, 1.6)):
+        h = k * r * (1 + .18 * S(t * TAU * 2 + r * 3)); w = k * .42 * r; sway = S(t * TAU + r) * 1.2
+        pen.poly([(x - w, y - dy * .3), (x - w * 1.05, y - h * .4), (x - w * .3 + sway * .5, y - h * .75), (x + sway, y - h * 1.35),
+                  (x + w * .55 + sway * .4, y - h * .7), (x + w * 1.05, y - h * .35), (x + w, y - dy * .3)], col, r == 1)
+
+
+def fig(ctx, team, p):
+    ctx.save()
+    ink, edge = (INK, PAPER) if team == 0 else (PAPER, INK)
+    pen = Pen(ctx, ink, edge)
+    if "rot" in p:
+        ctx.translate(*p.get("rotc", (0, -14))); ctx.rotate(p["rot"]); a = p.get("rotc", (0, -14)); ctx.translate(-a[0], -a[1])
+    if "sq" in p: ctx.scale(*p["sq"])
+    hip = p.get("hip", (0, -11)); lean = p.get("lean", 0)
+    neck = (hip[0] + S(lean) * TORSO, hip[1] - C(lean) * TORSO)
+    sh = (neck[0] - S(lean) * 1.4, neck[1] + C(lean) * 1.4)
+    ha = lean + p.get("nod", 0)
+    head = (neck[0] + S(ha) * HEAD, neck[1] - C(ha) * HEAD)
+    f1, f2 = p.get("f1", (-2, 0)), p.get("f2", (2, 0)); h1, h2 = p.get("h1", (-3, -11)), p.get("h2", (3, -11))
+    kb, eb = p.get("kb", -1), p.get("eb", 1)
+    if p.get("back"): p["back"](pen, locals())
+    k1, f1 = ik(hip, f1, LEG, p.get("kb1", kb)); e1, h1 = ik(sh, h1, ARM, p.get("eb1", eb))
+    pen.line([hip, k1, f1, (f1[0] + 1.6, f1[1])]); pen.line([sh, e1, h1], 2)
+    pen.line([hip, neck], 2.6); pen.dot(head[0], head[1], HEAD)
+    k2, f2 = ik(hip, f2, LEG, p.get("kb2", kb)); e2, h2 = ik(sh, h2, ARM, p.get("eb2", eb))
+    pen.line([hip, k2, f2, (f2[0] + 1.6, f2[1])])
+    if p.get("mid"): p["mid"](pen, locals())
+    pen.line([sh, e2, h2], 2)
+    # face
+    look = p.get("look", 1.5); face = p.get("face", "o")
+    def at(x, y): return (head[0] + C(ha) * x - S(ha) * y, head[1] + S(ha) * x + C(ha) * y)
+    if face == "x":
+        for ex in (look - 1.2, look + 1.4):
+            pen.line([at(ex - .8, -1.5), at(ex + .8, .1)], .8, edge, False); pen.line([at(ex + .8, -1.5), at(ex - .8, .1)], .8, edge, False)
+    else:
+        e = at(look - 1.1, -.8); pen.dot(e[0], e[1], .75, edge, False); e = at(look + 1.3, -.8); pen.dot(e[0], e[1], .75, edge, False)
+        if face == "!": e = at(look + .1, 1.7); pen.dot(e[0], e[1], 1.15, edge, False)
+        if face == "^": pen.line([at(look - 1, 1.2), at(look, 1.9), at(look + 1.2, 1.2)], .8, edge, False)
+    if p.get("front"): p["front"](pen, locals())
+    pen.flush(); ctx.restore()
+
+
+# ------------------------------------------------------------------ props
+def torch_at(t, key="h2", dx=2, dy=-8):
+    def f(pen, v):
+        h = v[key]; pen.line([(h[0] - dx * .4, h[1] - dy * .4), (h[0] + dx, h[1] + dy)], 2)
+        flame(pen, h[0] + dx, h[1] + dy, 7, t)
+    return f
+
+def fork_at(ang, key="h2", back=9, fwd=12):
+    def f(pen, v):
+        h = v[key]; d = (C(ang), S(ang)); n = (-d[1], d[0])
+        q = lambda a, b: (h[0] + d[0] * a + n[0] * b, h[1] + d[1] * a + n[1] * b)
+        pen.line([q(-back, 0), q(fwd - 5, 0)], 1.5)
+        pen.line([q(fwd - 5, -3), q(fwd - 5, 3)], 1.3)
+        for b in (-3, 0, 3): pen.line([q(fwd - 5, b), q(fwd, b)], 1.2)
+    return f
+
+def tool_at(ang, kind, key="h2"):
+    def f(pen, v):
+        h = v[key]; d = (C(ang), S(ang)); n = (-d[1], d[0])
+        q = lambda a, b: (h[0] + d[0] * a + n[0] * b, h[1] + d[1] * a + n[1] * b)
+        pen.line([q(-3, 0), q(9, 0)], 1.5)
+        if kind == "pick": pen.line([q(7.5, -5.5), q(9.6, -2), q(9.6, 2), q(7.5, 5.5)], 1.9)
+        if kind == "spade": pen.poly([q(8, -2.4), q(12, -2.4), q(14, 0), q(12, 2.4), q(8, 2.4)])
+        if kind == "mallet": pen.poly([q(6.5, -3.6), q(11, -3.6), q(11, 3.6), q(6.5, 3.6)])
+    return f
+
+def shield(x, y, ang=0):
+    def f(pen, v):
+        h = v["h2"]; pts = []
+        for px, py in ((-1.5, -9), (3, -10), (4, 0), (2.5, 7), (0, 10), (-1.5, 7)):
+            pts.append((h[0] + x + px * C(ang) - py * S(ang), h[1] + y + px * S(ang) + py * C(ang)))
+        pen.poly(pts); pen.line([pts[0], pts[4]], 1, v["edge"], False); pen.dot(h[0] + x + 1.4, h[1] + y - 1, 1.4, v["edge"], False)
+    return f
+
+def brolly(t, k=1):
+    def f(pen, v):
+        h = v["h2"]; top = (h[0], h[1] - 13); w = 11 * k
+        pen.line([h, top], 1.3)
+        a = [(top[0] - w, top[1] + 4)]
+        for i in range(9):
+            u = -1 + i / 4; a.append((top[0] + w * u, top[1] + 4 - 8 * k * math.sqrt(max(0, 1 - u * u))))
+        for i in range(4):
+            u = 1 - i / 2; a += [(top[0] + w * u, top[1] + 4), (top[0] + w * (u - .25), top[1] + 2)]
+        pen.poly(a); pen.line([(top[0], top[1] - 4), (top[0], top[1] - 6)], 1.2)
+        for u in (-.5, 0, .5): pen.line([(top[0] + w * u, top[1] + 3), (top[0] + w * u * .4, top[1] - 3)], .7, v["edge"], False)
+    return f
+
+def flag_at(t, key="h2"):
+    def f(pen, v):
+        h = v[key]; pen.line([(h[0], h[1] + 2), (h[0], h[1] - 12)], 1.3)
+        pts = [(h[0] - i * 2.4, h[1] - 12 + S(t * TAU - i * 1.1) * 1.3 * (i > 0)) for i in range(5)]
+        pen.poly(pts + [(x, y + 6) for x, y in reversed(pts)], PAPER)
+    return f
+
+def shorts(pen, v):
+    hip = v["hip"]
+    pen.poly([(hip[0] - 3, hip[1] - 1.5), (hip[0] + 3, hip[1] - 1.5), (hip[0] + 4, hip[1] + 4), (hip[0] + .6, hip[1] + 4), (hip[0], hip[1] + 2.4), (hip[0] - .6, hip[1] + 4), (hip[0] - 4, hip[1] + 4)], PAPER)
+    for x, y in ((-1.7, .4), (1.6, .7), (-2.2, 2.7), (2.4, 2.8)): pen.dot(hip[0] + x, hip[1] + y, .75, INK, False)
+
+def stars(t, n=4):
+    def f(pen, v):
+        for i in range(n):
+            a = t * TAU + i * TAU / n; x, y = v["head"][0] + C(a) * 9, v["head"][1] - 6 + S(a) * 2.6
+            r = 2.4 if S(a) > 0 else 1.7
+            pts = []
+            for j in range(10):
+                b = j * PI / 5 - PI / 2 + t; q = r * (1.25 if j % 2 == 0 else .5); pts.append((x + C(b) * q, y + S(b) * q))
+            pen.poly(pts, PAPER)
+    return f
+
+def both(*fs):
+    def f(pen, v):
+        for g in fs: g(pen, v)
+    return f
+
+
+# ------------------------------------------------------------------ poses, t = 0..1
+def legs(t, stride=6.5, lift=3.6):
+    def foot(u):
+        u %= 1
+        if u < .5: return (stride * (1 - 4 * u), 0)
+        w = (u - .5) * 2; return (-stride + 2 * stride * w, -lift * S(w * PI))
+    return foot(t), foot(t + .5)
+
+def walk(t, **k):
+    f1, f2 = legs(t); s = S(t * TAU + .6)
+    return dict(dict(hip=(0, -11 + .9 * C(2 * t * TAU)), lean=.08 + .03 * S(2 * t * TAU), nod=.08 * S(2 * t * TAU + 1), f1=f1, f2=f2,
+                h1=(-5.5 * s + .5, -11.5 - 1.2 * abs(s)), h2=(5.5 * s + .5, -11.5 - 1.2 * abs(s)), eb=-1), **k)
+
+def walk_torch(t): return walk(t, h2=(6.5, -17 + S(2 * t * TAU)), eb2=-1, mid=torch_at(t))
+def walk_fork(t): return walk(t, h2=(5.5, -13 + .8 * S(2 * t * TAU)), h1=(0, -12), eb=-1, mid=fork_at(-.16 + .05 * S(2 * t * TAU), "h2", 13, 14), look=1.8)
+def climb(t):
+    s = S(t * TAU); q = C(t * TAU)
+    return dict(hip=(-1, -12 - .8 * abs(s)), lean=.12, nod=-.35, f1=(4, -3 - 3.2 * s), f2=(4, -3 + 3.2 * s), h1=(5, -23 + 4 * s), h2=(5, -23 - 4 * s), kb=-1, eb=1,
+                back=lambda pen, v: pen.line([(5.4, 4), (5.2, -14), (5.4, -34)], 1, None))
+def fall(t):
+    s = S(t * TAU)
+    return dict(hip=(0, -12), lean=.1 * s, f1=(-5 + s, -2 - s), f2=(5 + s, -1 + s), h1=(-7, -26 + 3 * s), h2=(7, -26 - 3 * s), eb1=1, eb2=-1, face="!")
+def float_(t):
+    s = S(t * TAU)
+    return dict(hip=(-1 + s, -11), lean=-.08 * s, f1=(-2 + 2.2 * s, -.5), f2=(1.5 + 2.6 * s, 0), h1=(-1, -24), h2=(1, -25), eb1=1, eb2=-1, front=brolly(t), face="^")
+def shield_(t):
+    b = S(t * TAU); peek = 1 if .55 < t < .8 else 0
+    return dict(hip=(-2, -9.6 + .3 * b), lean=.2, nod=-.25 * peek, f1=(-7, 0), f2=(3, 0), h1=(2, -12), h2=(4, -12 + .3 * b), eb=-1, front=shield(2, 0, .04 * b))
+def build(t):
+    u = t * 2 % 1; a = -2.3 + 2.6 * (1 - (1 - min(u / .35, 1)) ** 2) if u < .35 else .3 - 2.6 * ((u - .35) / .65)
+    return dict(hip=(-2, -8), lean=.5, nod=-.2, f1=(-6, 0), f2=(1.5, 0), h1=(6, -5), h2=(2 + 4 * C(a), -13 + 5 * S(a)), eb=-1, front=tool_at(a, "mallet"))
+def bash(t):
+    a = -2.2 + 2.9 * (1 - (1 - min(t / .4, 1)) ** 2) if t < .4 else .7 - 2.9 * ((t - .4) / .6)
+    return dict(hip=(-1.5 + 1.2 * S(a), -10.4), lean=.12 + .28 * (a + 2.2) / 2.9, f1=(-6, 0), f2=(3.5, 0), h1=(1 + 5 * C(a), -15 + 5 * S(a)), h2=(2 + 6 * C(a), -15 + 6 * S(a)), eb=-1,
+                front=tool_at(a, "pick"), face="!" if .25 < t < .5 else "o")
+def dig(t):
+    s = .5 - .5 * C(t * TAU)
+    front = tool_at(1.35 - 1.2 * (t > .5) * S((t - .5) * TAU), "spade")
+    return dict(hip=(0, -10.5 + 2.4 * s), lean=.25 + .35 * s, nod=.1, f1=(-5, 0), f2=(4, 0), h1=(2, -15 + 4 * s), h2=(4, -11 + 4 * s), eb=-1, front=front)
+def splat(t):
+    if t < .25:
+        k = t / .25
+        return dict(sq=(1.5 - .5 * k, .35 + .65 * k), hip=(0, -7 - 2 * k), f1=(-7, 0), f2=(7, 0), h1=(-9, -4), h2=(9, -4), kb1=1, face="x")
+    u = (t - .25) / .75
+    return dict(hip=(-1, -2.4), lean=-.12 + .2 * S(u * TAU), nod=.2 * S(u * TAU + 1), f1=(8, 0), f2=(10, -.6), h1=(-6, -1), h2=(-2, -.5), kb=-1, eb=-1, face="x", front=stars(u))
+def flee(t):
+    f1, f2 = legs(t, 8.5, 6); s = S(t * TAU * 2)
+    return dict(hip=(0, -11.5 + 1.2 * s), lean=.26, nod=-.2, f1=f1, f2=f2, h1=(-5, -26 + 2 * s), h2=(6, -25 - 2 * s), eb1=1, eb2=-1, front=both(shorts, flag_at(t)), face="!")
+def tumble(t):
+    return dict(rot=t * TAU, hip=(-1, -11), lean=.5, nod=.5, f1=(4, -8), f2=(6, -5), h1=(5, -9), h2=(7, -12), kb=-1, eb=-1, face="!" if t < .5 else "^")
+def flail(t):
+    s = S(t * TAU)
+    return dict(rot=.5, hip=(0, -12), lean=0, f1=(-6 + 3 * s, -2), f2=(5 - 3 * s, -1), h1=(-8, -22 - 5 * s), h2=(8, -22 + 5 * s), eb1=1, eb2=-1, face="!")
+def yow(t):
+    s = abs(S(t * TAU)); 
+    def arrow(pen, v):
+        h = v["hip"]; pen.line([(h[0] - 1, h[1] + 1), (h[0] - 13, h[1] - 5)], 1.2)
+        for d in (0, 2.2): pen.line([(h[0] - 13 + d, h[1] - 5 + d * .5), (h[0] - 16 + d, h[1] - 3.4 + d * .5)], 1); pen.line([(h[0] - 13 + d, h[1] - 5 + d * .5), (h[0] - 14 + d, h[1] - 9 + d * .5)], 1)
+    return dict(hip=(1, -11 - 6 * s), lean=.35, nod=-.5, f1=(-3, -5 * s), f2=(5, -7 * s), h1=(-3, -9 - 6 * s), h2=(-1, -10 - 6 * s), eb=-1, back=arrow, face="!")
+def cheer(t):
+    s = abs(S(t * TAU))
+    return dict(hip=(0, -11 - 4 * s), f1=(-3, -4 * s), f2=(3, -4 * s), h1=(-7, -28 - 3 * s), h2=(7, -28 - 3 * s), eb1=1, eb2=-1, face="^")
+def shrug(t):
+    s = min(1, S(t * PI) * 1.6)
+    return dict(hip=(0, -11), lean=0, nod=.25 * s, f1=(-2.5, 0), f2=(2.5, 0), h1=(-4 - 4 * s, -11 - 6 * s), h2=(4 + 4 * s, -11 - 6 * s), eb1=-1, eb2=1, look=0)
+def splash(t):
+    s = S(t * TAU)
+    return dict(hip=(0, -5 + s), lean=.15 * s, f1=(-3, 2), f2=(3, 2), h1=(-7 - s, -20 + 4 * s), h2=(7 - s, -20 - 4 * s), eb1=1, eb2=-1, face="!")
+def squash(t):
+    if t < .5: return dict(sq=(1.9, .16), hip=(0, -11), f1=(-5, 0), f2=(5, 0), h1=(-8, -18), h2=(8, -18), eb1=1, eb2=-1, face="x")
+    k = (t - .5) * 2; w = S(k * TAU * 1.5) * (1 - k) * .3
+    return dict(sq=(1.9 - .9 * k - w, .16 + .84 * k + w), hip=(0, -11), f1=(-4, 0), f2=(4, 0), h1=(-7, -14), h2=(7, -14), eb1=1, eb2=-1, face="x")
+def bow(k, t=0):
+    def f(pen, v):
+        h = v["h2"]; pen.line([(h[0] - 3, h[1] - 9), (h[0] + .6, h[1] - 5), (h[0] + 1.2, h[1]), (h[0] + .6, h[1] + 5), (h[0] - 3, h[1] + 9)], 1.5)
+        pen.line([(h[0] - 3, h[1] - 9), v["h1"] if k else (h[0] - 3, h[1]), (h[0] - 3, h[1] + 9)], .7)
+        if k: pen.line([v["h1"], (h[0] + 5, h[1])], 1.1)
+    return f
+def archer_idle(t):
+    s = S(t * TAU)
+    return dict(hip=(0, -10.8 + .3 * s), lean=.03, nod=.06 * s, f1=(-4, 0), f2=(3, 0), h1=(-2, -11), h2=(5, -12 + .3 * s), eb=-1, front=bow(0))
+def archer_draw(t):
+    k = min(1, t * 1.3)
+    return dict(hip=(0, -10.6), lean=-.06 * k, f1=(-5, 0), f2=(4, 0), h1=(6 - 9 * k, -18), h2=(8, -18), eb=-1, eb1=-1, front=bow(1))
+def lever(t):
+    a = -1.4 + 1.6 * t
+    return dict(hip=(-1, -10.5), lean=.1 + .3 * t, f1=(-5, 0), f2=(3, 0), h1=(3 + 3 * C(a), -13 + 5 * S(a)), h2=(4 + 3 * C(a), -13 + 5 * S(a)), eb=-1, face="^")
+def idle(t):
+    s = S(t * TAU)
+    return dict(hip=(0, -11 + .3 * s), nod=.08 * s, f1=(-2.5, 0), f2=(2.5, 0), h1=(-3.6, -11), h2=(3.6, -11), eb1=-1, eb2=1)
+
+ANIMS = [("WALK", 12, walk), ("WTORCH", 12, walk_torch), ("WFORK", 12, walk_fork), ("CLIMB", 8, climb), ("FALL", 6, fall), ("FLOAT", 8, float_),
+         ("SHIELD", 10, shield_), ("BUILD", 14, build), ("BASH", 10, bash), ("DIG", 10, dig), ("SPLAT", 16, splat), ("FLEE", 10, flee),
+         ("TUMBLE", 12, tumble), ("FLAIL", 6, flail), ("YOW", 10, yow), ("CHEER", 8, cheer), ("SHRUG", 10, shrug), ("SPLASH", 8, splash),
+         ("SQUASH", 12, squash), ("AIDLE", 6, archer_idle), ("ADRAW", 6, archer_draw), ("LEVER", 6, lever), ("IDLE", 8, idle)]
