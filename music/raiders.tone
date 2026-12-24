@@ -101,6 +101,73 @@ song battle loop tempo=152
 7: @harp o4 l8 r1 r1 r1 r1 r1 r1 r1 r1 [a f d f a f d f | b- g d g a f d f | g e c e g e c e | f c a c+ d4 r4]2
 end
 
+# 5: a fair day for it (a jig, six eighths to the bar)
+song fair loop tempo=172
+1: @fife o5 l8 [d f+ a >d< a f+ | g b >d< b g e | a f+ d e f+ g | f+ e d e4. | d f+ a >d< a f+ | g b >d< b g e | a4 g f+ e c+ | d4. d4.]2
+1: @krum o4 l8 [b4 b b a g | a4 f+ d4. | g4 g g f+ e | f+4 d <a4.> | b4 b b a g | a4 f+ a4 >d< | b g e c+ e a | d4. d4.]2
+2: @lute o4 l8 [r a f+ r a f+ | r b g r b g | r a f+ r a f+ | r e c+ r e c+ | r a f+ r a f+ | r b g r b g | r e c+ r e c+ | r a f+ r4.]2
+2: @lute o4 l8 [r b g r b g | r a f+ r a f+ | r e c+ r e c+ | r a f+ r a f+ | r b g r b g | r a f+ r a f+ | r b g r e c+ | r a f+ r4.]2
+3: @bass o2 l4. [d d | <g> <g> | d d | <a> <a> | d d | <g> <g> | <a> <a> | d d]2
+3: @bass o2 l4. [<g> <g> | d d | <a> <a> | d d | <g> <g> | d d | <g> <a> | d d]2
+4: @tabor l8 [c r c c r r]32
+5: @tamb l8 [r r c r c c]32
+6: @harp o5 l4. r1. r1. r1. r1. r1. r1. | [r1. | r1. | r1. | r2. d8 <a8 f+8> d4.]2 r1. r1.
+end
+
+# 6: downstairs, by candle
+song mine loop tempo=88
+1: @krum o3 l8 r1 | r1 | d4. f e4 c+4 | d2. r4 | f4. g a4 g4 | e2. r4 | g4. f e4 d4 | c+2. r4
+1: @krum o3 l8 d4. f a4 g4 | f2. r4 | b-4. a g4 f4 | a2. r4 | a4. g f4 e4 | f4. e d4 c+4 | d1 | r1
+2: @lute o5 l8 [d r r a r r r r | r r f r r r e r | r d r r r r c+ r | r r r r <a> r r r]4
+3: @bass o2 l2 [d d | d <a> | <b-> <b-> | <a> <a>]2
+3: @bass o2 l2 d d | d c | <b-> <b-> | <a> <a> | d d | <b-> <a> | d d | d d
+4: @drone o3 l1 [d | d | <b-> | <a>]4
+5: @tom l8 [c r r r r r c r | r r r r c r r r]8
+6: @tamb l8 [r r r r r r c r | r r r c r r r r]8
+7: @choir o4 l1 r1 | r1 | r1 | r1 | d | <a> | d | e | f | f | d | e | f | d | d | r1
+end
+
+# 7: something heavy is being rolled into place
+song siege loop tempo=104
+1: @tuba o2 l8 [d4 d d e-4 d4 | d4 d d c4 d4]2 [<g4> <g> <g> <b-4> <a4> | d4 d d e-4 d4]2
+1: @tuba o2 l8 [d4 d d e-4 d4 | d4 d d f4 e-4]2 [<b-4> <b-> <b-> c4 c4 | <a4> <a> <a> d4 d4]2
+2: @krum o4 l4 r1 | r1 | r1 | r1 | b-2 b-4 g4 | a2 f4 d4 | b-2 >c4< a4 | a1
+2: @krum o4 l4 d2 e-4 f4 | g2 f4 e-4 | d2 e-4 f4 | a2 g4 f4 | f2 g2 | a2 f4 d4 | f2 e-2 | d1
+3: @bass o1 l8 [d4 d d d4 d4]4 [g4 g g g4 a4 | d4 d d d4 d4]2 [d4 d d d4 d4]4 [b-4 b- b- >c4 c4< | a4 a a >d4 d4<]2
+4: @tabor l8 [c r c c c r c r]16
+5: @snare l16 [r8 r8 c8 r8 r8 r8 c8 r8 | r8 r8 c8 r8 r8 c c c8 c8]8
+6: @choir o3 l1 [d | d]2 [g | a]2 [d | e-]2 [f | f+]2
+7: @fife o5 l8 r1 | r1 | r1 | r1 | r1 | r1 | r1 | r1 | r4 d e- d4 <a4> | r1 | r4 d e- f4 d4 | r1 | r4 f g f4 d4 | r1 | r4 f e- d4 c4 | d1
+end
+
+# 8: two places at once (seven to the bar, so nobody gets comfortable)
+song fronts loop tempo=196
+1: @fife o5 l8 [d4 f4 a g f | e4 g4 e d c | d4 f4 a >c< a | g4 e4 d4. | d4 f4 a g f | g4 b-4 a g f | e4 c+4 e g e | d4 d4 d4.]2
+1: @krum o4 l8 [a4 a4 b- a g | a4 f4 d4. | g4 g4 a g f | g4 e4 c4. | f4 a4 >c< b- a | b-4 g4 a b- g | a4 e4 c+ e g | d4 d4 d4.]2
+2: @harp o4 l8 [d a f a f a f | c g e g e g e | d a f a f a f | c g e g e g e | d a f a f a f | <g> d <b-> d <b-> d <b-> | c+ a e a e a e | d a f a f a f]4
+3: @bass o2 l8 [d4 d4 d r d | c4 c4 c r c | d4 d4 d r d | c4 c4 c r c | d4 d4 d r d | <g4> <g4> <g> r <g> | <a4> <a4> <a> r <a> | d4 d4 d4.]4
+4: @tabor l8 [c r c r c r r]32
+5: @snare l8 [r r c r r c c]32
+6: @tamb l8 [c c c c c c c]32
+end
+
+# 9: everybody, all together, and mind the door
+song finale loop tempo=148
+1: @trump o4 l8 d4. e f4 g4 | a4 >d2< a4 | b-4. a g4 f4 | e2. r4 | f4. g a4 b-4 | >c4 d2< a4 | g4 f4 e4 d4 | e2. r4
+1: @fife o5 l8 [d d a a g f e d | c d e g e4 c4 | <b-> d f d g f e d | c+ e a e c+4 <a4>]2
+1: @trump o4 l8 a4. b- >c4< a4 | b-4. a g4 b-4 | a4. g f4 e4 | f4 g4 a2 | >d4. c< b-4 a4 | b-4 g4 >c4< b-4 | a4 g4 e4 c+4 | d2. r4
+2: @krum o4 l8 [d f a f d f a f | d f b- f d f a f | d g b- g d g b- g | c+ e a e c+ e a e]2
+2: @krum o4 l4 [d f a f | c e g e | <b-> d f d | c+ e a e]2
+2: @krum o4 l8 f4 f f f4 f4 | g4 g g g4 g4 | f4 f f d4 d4 | d4 e4 f2 | f4 f f g4 f4 | g4 g g g4 g4 | e4 e e c+4 c+4 | d2. r4
+3: @bass o2 l8 [d d d d d d d d | <b-> <b-> <b-> <b-> d d d d | <g> <g> <g> <g> <g> <g> <g> <g> | <a> <a> <a> <a> <a> <a> <a> <a>]2
+3: @bass o2 l8 [d d d d d d d d | c c c c c c c c | <b-> <b-> <b-> <b-> <b-> <b-> <b-> <b-> | <a> <a> <a> <a> <a> <a> <a> <a>]2
+3: @bass o2 l8 f f f f f f f f | <g> <g> <g> <g> <g> <g> <g> <g> | d d d d d d d d | <b-> <b-> c c d d d d | <b-> <b-> <b-> <b-> <b-> <b-> d d | <g> <g> <g> <g> c c c c | <a> <a> <a> <a> <a> <a> <a> <a> | d4 <a4> d4 r4
+4: @tabor l8 [c r c c c r c r]24
+5: @snare l8 [r r c r r r c r | r r c r r c c c]12
+6: @tamb l16 [c r c c]96
+7: @drone o3 l1 [d | d | <g> | <a>]2 [d | c | <b-> | <a>]2 f | g | d | d | <b-> | c | <a> | d
+end
+
 song win tempo=140
 1: @fife o5 l8 d d d4 f4 a4 | g f g a >d2
 2: @krum o4 l8 a a a4 >d4 f4 | d d d e f+2

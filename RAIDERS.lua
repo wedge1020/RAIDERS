@@ -1,5 +1,5 @@
 --#title "RAIDERS"
---#version "1.0"
+--#version "1.1"
 --#int
 --#texture T_BLACK  "assets/figures_black.png"
 --#texture T_WHITE  "assets/figures_white.png"
@@ -11,6 +11,12 @@
 --#texture T_LEV3   "assets/levels3.png"
 --#texture T_LEV4   "assets/levels4.png"
 --#texture T_LEV5   "assets/levels5.png"
+--#texture T_LEV6    "assets/levels6.png"
+--#texture T_LEV7    "assets/levels7.png"
+--#texture T_LEV8    "assets/levels8.png"
+--#texture T_LEV9    "assets/levels9.png"
+--#texture T_LEV10   "assets/levels10.png"
+--#texture T_LEV11   "assets/levels11.png"
 --#tilemap GRID "assets/levels.csv"
 --#tone tunes "music/raiders.tone"
 

@@ -44,7 +44,7 @@ WANT = [("a rival takes our flag and turns for home", {12}), ("he is stopped and
         ("a flag in the moat reaches a bank", {372, 492}), ("a rival takes theirs back towards their keep", {10}), ("their flag at our door wins", {1}), ("our flag at their door loses", {21})]
 d = tempfile.mkdtemp(prefix="flags_")
 try:
-    cart = check.build(d, "TEST_LEVEL = 1\nTEST_PLAIN = 1\nTEST_SHOW = 0\n",
+    cart = check.build(d, "TEST_LEVEL = 1\nTEST_PLAIN = 1\nTEST_SHOW = 0\nTEST_TRACE = 0\n",
                        main=lambda t: t.replace("function init()", LUA + "\nfunction init()").replace("        test_run()", "        flag_tests()"))
     names = ["T%d" % i for i in range(1, 11)]
     cmd = ["v32sim"] + (["-B", check.BIOS] if check.BIOS else []) + ["-r", "-q", "--turbo", "--max-frames=20000"] + ["--dump=1@0x%x" % check.addr(d, v) for v in names] + [cart]

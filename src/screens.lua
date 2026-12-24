@@ -10,10 +10,16 @@ function screen_go(s)
 end
 
 function song_for(n)
-    if LEVELS[n].song == 1 then synth.play(tunes.march)
-    elseif LEVELS[n].song == 2 then synth.play(tunes.sneak)
-    elseif LEVELS[n].song == 3 then synth.play(tunes.castle)
-    else synth.play(tunes.battle) end
+    local s = LEVELS[n].song
+    if s == 1 then synth.play(tunes.march)
+    elseif s == 2 then synth.play(tunes.sneak)
+    elseif s == 3 then synth.play(tunes.castle)
+    elseif s == 4 then synth.play(tunes.battle)
+    elseif s == 5 then synth.play(tunes.fair)
+    elseif s == 6 then synth.play(tunes.mine)
+    elseif s == 7 then synth.play(tunes.siege)
+    elseif s == 8 then synth.play(tunes.fronts)
+    else synth.play(tunes.finale) end
 end
 
 function begin_level(n, demo)
@@ -115,7 +121,7 @@ function unlocked(n)                           -- two past the last one won
     return n <= best + 2
 end
 
-function thumb(tex, sx, sy, w, h, x, y)        -- a picture shrunk to 106 x 38
+function thumb(tex, sx, sy, w, h, x, y)        -- a picture shrunk to 67 x 32
     ioports.gpu.texture = tex
     ioports.gpu.region = DYN
     ioports.gpu.minX = sx
@@ -124,65 +130,73 @@ function thumb(tex, sx, sy, w, h, x, y)        -- a picture shrunk to 106 x 38
     ioports.gpu.maxY = sy + h - 1
     ioports.gpu.x = x
     ioports.gpu.y = y
-    ioports.gpu.scaleX = 106.0 / float(w)
-    ioports.gpu.scaleY = 38.0 / float(h)
+    ioports.gpu.scaleX = 67.0 / float(w)
+    ioports.gpu.scaleY = 32.0 / float(h)
     ioports.gpu.draw("zoom")
 end
 
 function levels_frame()
     backdrop(2, 90, st_t)
-    rectfill(0, 320, 639, 359, rgba(60, 56, 51))
+    rectfill(0, 321, 639, 359, rgba(60, 56, 51))
     text_c(P_FONTBI, 320, 8, TX[X_WHERE])
     for i = 1, NLEV do
-        local c, r = (i - 1) % 5, (i - 1) // 5
-        local x, y = 13 + c * 124, 46 + r * 90
-        if i == sel then rectfill(x - 4, y - 4, x + 122, y + 84, rgba(220, 70, 20)) end
-        sheet(x, y, 114, 76)
-        -- the level itself, small
+        local c, r = (i - 1) % 8, (i - 1) // 8
+        local x, y = 10 + c * 78, 44 + r * 69
+        if i == sel then rectfill(x - 3, y - 3, x + 76, y + 63, rgba(220, 70, 20)) end
+        rectfill(x, y, x + 72, y + 59, rgba(18, 17, 15))
+        rectfill(x + 2, y + 2, x + 70, y + 57, rgba(246, 241, 230))
         local lv = LEVELS[i]
-        thumb(T_BACKS, 0, lv.bg * 324, 832, 296, x + 4, y + 4)
-        thumb(T_LEV1 + (i - 1) // 3, 0, ((i - 1) % 3) * 324 + 24, 1024, 296, x + 4, y + 4)
+        thumb(T_BACKS, 0, lv.bg * 324, 832, 296, x + 3, y + 3)
+        thumb(T_LEV1 + (i - 1) // 3, 0, ((i - 1) % 3) * 324 + 24, 1024, 296, x + 3, y + 3)
         if unlocked(i) then
+            number(P_FONTSI, x + 5, y + 39, i)
             for s = 1, 3 do
-                local g = P_STAR + 1
-                if s <= STARS[i] then g = P_STAR end
-                prop(g, x + 38 + s * 21, y + 59)
+                local g = P_SSTAR + 1
+                if s <= STARS[i] then g = P_SSTAR end
+                prop(g, x + 19 + s * 13, y + 47)
             end
-            number(P_FONTBI, x + 8, y + 46, i)
         else
-            rectfill(x + 4, y + 4, x + 109, y + 41, rgba(60, 56, 51, 170))
-            text(P_FONTSI, x + 10, y + 53, TX[X_NOT_YET])
+            rectfill(x + 3, y + 3, x + 69, y + 57, rgba(60, 56, 51, 170))
+            number(P_FONTSP, x + 5, y + 39, i)
         end
     end
-    text_c(P_FONTSP, 320, 322, TX[X_LEVEL + sel * 3 - 3])
+    if unlocked(sel) then text_c(P_FONTSP, 320, 322, TX[X_LEVEL + sel * 3 - 3]) else text_c(P_FONTSP, 320, 322, TX[X_NOT_YET]) end
     text_c(P_FONTSP, 320, 341, TX[X_LIST_KEYS])
     if btnp(0) and sel > 1 then sel = sel - 1; synth.sfx(tunes.pick) end
     if btnp(1) and sel < NLEV then sel = sel + 1; synth.sfx(tunes.pick) end
-    if btnp(2) and sel > 5 then sel = sel - 5; synth.sfx(tunes.pick) end
-    if btnp(3) and sel < NLEV - 4 then sel = sel + 5; synth.sfx(tunes.pick) end
+    if btnp(2) and sel > 8 then sel = sel - 8; synth.sfx(tunes.pick) end
+    if btnp(3) and sel <= NLEV - 8 then sel = sel + 8; synth.sfx(tunes.pick) end
     if btnp(6) then screen_go(SCR_TITLE)
     elseif btnp(5) then
         if unlocked(sel) then begin_level(sel, 0) else synth.sfx(tunes.nope) end
     end
 end
 
-function how_frame()
+function how_frame()                           -- sel is the page: 1 the rules, 2 the jobs
     backdrop(1, 60, st_t)
     rectfill(0, 320, 639, 359, rgba(60, 56, 51))
-    sheet(14, 8, 610, 306)
-    text(P_FONTSI, 30, 18, TX[X_RULES])
-    text(P_FONTSI, 30, 34, TX[X_RULES + 1])
-    for j = 1, 8 do
-        local y = 33 + j * 25
-        prop(P_ICON + j - 1, 46, y + (j == J_LADDER and 23 or 18))
-        text(P_FONTSI, 66, y, TX[X_JOB + j - 1])
-        text(P_FONTSI, 178, y, TX[X_HELP + j - 1])
+    sheet(14, 6, 610, 310)
+    if sel == 1 then
+        text_c(P_FONTBI, 320, 18, TX[X_HOW])
+        for i = 0, 2 do text(P_FONTSI, 30, 58 + i * 20, TX[X_RULES + i]) end
+        for i = 3, 8 do text(P_FONTSI, 30, 82 + i * 22, TX[X_RULES + i]) end
+        ioports.gpu.texture = T_BLACK
+        put(A_WTORCH + (st_t // 4) % 12, 510, 210)
+        put(A_WSHIELD + (st_t // 4) % 12, 546, 210)
+        put(A_HALT + (st_t // 6) % N_HALT, 582, 210)
+        text_c(P_FONTSP, 320, 334, TX[X_MORE])
+    else
+        for j = 1, NJOB do
+            local y = j * 27 - 9
+            prop(P_ICON + j - 1, 46, y + (j == J_LADDER and 23 or 19))
+            text(P_FONTSI, 68, y, TX[X_JOB + j - 1])
+            text(P_FONTSI, 178, y, TX[X_HELP + j - 1])
+        end
+        text_c(P_FONTSP, 320, 334, TX[X_BACK])
     end
-    text(P_FONTSI, 30, 262, TX[X_RULES + 2])
-    text(P_FONTSI, 30, 278, TX[X_RULES + 3])
-    text(P_FONTSI, 30, 294, TX[X_RULES + 4])
-    text_c(P_FONTSP, 320, 334, TX[X_BACK])
-    if btnp(5) or btnp(6) then synth.sfx(tunes.pick); screen_go(SCR_TITLE) end
+    local go = btnp(5)                         -- btnp says yes once a press: ask once
+    if btnp(6) or (go and sel == 2) then synth.sfx(tunes.pick); screen_go(SCR_TITLE)
+    elseif go then synth.sfx(tunes.pick); sel = 2 end
 end
 
 function intro_frame()                         -- look from their keep back to ours
@@ -203,7 +217,7 @@ function intro_frame()                         -- look from their keep back to o
     local x = 320 - (number_w(P_FONTSI, LV.n) + text_w(P_FONTSI, TX[X_BRING])) // 2
     x = number(P_FONTSI, x, 164, LV.n)
     text(P_FONTSI, x, 164, TX[X_BRING])
-    if back_x ~= home_x or back_y ~= home_y then text_c(P_FONTSI, 320, 180, TX[X_OTHER_DOOR])
+    if (back_x ~= home_x or back_y ~= home_y) and (LV.h2n == 0 or LV.rn == 0) then text_c(P_FONTSI, 320, 180, TX[X_OTHER_DOOR])
     elseif LV.rn > 0 then text_c(P_FONTSI, 320, 180, TX[X_COMING]) end
     draw_hud()
     tag(P_FONTSI, 320, 210 + (st_t // 20) % 2, TX[X_BEGIN])
@@ -324,10 +338,26 @@ function test_run()
     level_start(TEST_LEVEL, 1 - TEST_PLAIN)
     while over == 0 do
         sim_tick()
+        if TEST_TRACE == 1 and gt % 12 == 0 then trace() end
         if gt % 4 == 0 then system.wait() end
     end
     R_IN = n_in; R_LOST = n_lost; R_RIVALS = grabbed; R_OVER = over; R_TICKS = gt; R_WHY = why
     test_end()
+end
+
+function trace()                               -- for tools/trace.py: where everybody is
+    if trace_n == nil then trace_n = 0 end
+    for i = 1, MAXU do
+        local u = U[i]
+        if u.on == 1 then
+            local y = u.y
+            if y < 0 then y = 0 end
+            memcard.save(gt, trace_n)
+            memcard.save(u.st * 1000 + u.team * 100000 + u.n * 1000000 + carries(u) * 100 + (u.guard + 1) * 10 + u.i % 10, trace_n + 1)
+            memcard.save(u.x * 1000 + y, trace_n + 2)
+            trace_n = trace_n + 3
+        end
+    end
 end
 
 function test_end()

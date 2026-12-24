@@ -22,7 +22,7 @@ ARCHDATE   ?= $(shell date '+%Y%m%d')
 ARCHIVE    ?= ../$(GAME)-project-$(ARCHDATE).zip
 
 SOURCES := RAIDERS.lua $(wildcard src/*.lua) assets/levels.csv music/raiders.tone
-PNGS    := figures_black figures_white props backs backwall levels1 levels2 levels3 levels4 levels5
+PNGS    := figures_black figures_white props backs backwall levels1 levels2 levels3 levels4 levels5 levels6 levels7 levels8 levels9 levels10 levels11
 VTEX    := $(PNGS:%=obj/%.vtex)
 HAVE_OPT := $(shell command -v $(V32OPT) 2>/dev/null)
 
@@ -59,6 +59,7 @@ music: | obj
 check: $(VTEX)
 	$(PYTHON) tools/check.py
 	$(PYTHON) tools/check_flags.py
+	$(PYTHON) tools/check_jobs.py
 
 clean:
 	rm -rf obj bin

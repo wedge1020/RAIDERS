@@ -5,7 +5,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import cairocffi as cairo
 import figures as F
 import levels as LV
-from strokefont import text, text_width, EXTRA, RISE
+from strokefont import G, text, text_width, EXTRA, RISE
 from strings import SHOUTS
 
 ROOT = LV.ROOT
@@ -71,7 +71,12 @@ def keep(c, R, x, y, d, ours):
     c.restore()
 
 
-def door(c, R, x, y, d, ours):
+def plinth(c, x, y):
+    """where our flag stands when it is not at the door"""
+    fill(c, [(x - 13, y), (x - 11, y - 5), (x + 11, y - 5), (x + 13, y)], (.2, .19, .175), INK, 2); fill(c, [(x - 8, y - 5), (x - 7, y - 10), (x + 7, y - 10), (x + 8, y - 5)], (.33, .315, .29), INK, 2)
+    stroke(c, [(x - 5, y - 2.4), (x + 5, y - 2.4)], 1.2, PAPER)
+
+def door(c, R, x, y, d, ours, loot=True):
     """a strongroom door, inside a castle"""
     c.save(); c.translate(x, y)
     def arch(w, col):
@@ -79,7 +84,7 @@ def door(c, R, x, y, d, ours):
     arch(24, INK); arch(22, (.20, .19, .175) if ours else PAPER)
     for i in range(9): a = math.pi + i * math.pi / 8; stroke(c, [(math.cos(a) * 15, -24 + math.sin(a) * 15), (math.cos(a) * 22, -24 + math.sin(a) * 22)], 1.4, PAPER if ours else INK)
     arch(15, INK); arch(13, (.05, .045, .04))
-    if not ours:                                    # loot, glinting
+    if not ours and loot:                           # loot, glinting
         for i, (px, py, r) in enumerate(((-6, -3, 3), (0, -3, 3.4), (6, -3, 3), (-3, -8, 3), (3, -8, 3), (0, -12, 2.6))):
             c.new_path(); c.arc(px, py, r, 0, TAU); c.set_source_rgb(*F.FIRE2); c.fill_preserve(); c.set_source_rgb(*INK); c.set_line_width(1); c.stroke()
     fill(c, [(-9, -46), (-9, -56), (-4, -51), (0, -58), (4, -51), (9, -56), (9, -46)], PAPER if not ours else (.2, .19, .175), INK, 2)
@@ -162,7 +167,11 @@ def paint_level(c, i, l):
     if any(map(any, l.inside)):
         c.save(); cells_path(c, l.inside, (1,)); c.clip(); room_tex(c, random.Random(77)); room_things(c, R, l); c.restore()
     for p, st, ours in ((l.home, l.style[0], True), (l.keep, l.style[1], False)): (keep if st == "front" else door)(c, R, p[0], p[1], p[2], ours)
-    if l.back != l.home[:2]: door(c, R, l.back[0], l.back[1], 1, True)
+    if l.sally[:2] != l.keep[:2]: door(c, R, l.sally[0], l.sally[1], 1, False, loot=False)
+    if l.home2: door(c, R, l.home2[0], l.home2[1], 1, True)
+    if l.sally2: door(c, R, l.sally2[0], l.sally2[1], 1, False, loot=False)
+    if l.post != l.home[:2]: plinth(c, *l.post)
+    if l.back != l.home[:2] and not (l.home2 and l.back == l.home2[:2]): door(c, R, l.back[0], l.back[1], 1, True)
     # moat
     c.save(); cells_path(c, g, (LV.MOAT,)); c.clip(); c.set_source_rgb(*WATER); c.paint()
     for _ in range(420):
@@ -301,6 +310,11 @@ def make_props():
             stroke(c, [(1.8, 4), (6.2, 4)], w * .8, col)
             for x in (1.4, 6.6): stroke(c, [(x, -4), (x, 12)], w * .8, col)
     add("RUNGS", 8, 8, 0, 0, upright)
+    def fence(c):                                   # one cell of a barricade, seen on edge
+        c.set_source_rgb(*WOOD); c.rectangle(0, 0, 8, 8); c.fill()
+        for x in (.9, 7.1): stroke(c, [(x, -1), (x, 9)], 1.9, INK)
+        stroke(c, [(0, 1.4), (8, 5.6)], 1.9, INK); stroke(c, [(4, -1), (4, 9)], .8, WOOD_LO)
+    add("FENCE", 8, 8, 0, 0, fence)
     def bit(c, t):                                  # the auger in its hole
         c.set_source_rgb(.10, .09, .08); c.rectangle(1, 0, 12, 60); c.fill(); fill(c, [(1, 60), (13, 60), (7, 64)], (.10, .09, .08))
         stroke(c, [(7, 0), (7, 61)], 2.2, PAPER)
@@ -392,6 +406,8 @@ def make_props():
     add("STAR", 24, 24, 12, 12, star, 1); add(None, 24, 24, 12, 12, star, 0)
     def big(c, on): c.scale(2.1, 2.1); star(c, on)
     add("BSTAR", 50, 50, 25, 25, big, 1); add(None, 50, 50, 25, 25, big, 0)
+    def small(c, on): c.scale(.56, .56); star(c, on)
+    add("SSTAR", 14, 14, 7, 7, small, 1); add(None, 14, 14, 7, 7, small, 0)
     # shouts
     for i, w in enumerate(row[l] for l in range(3) for row in SHOUTS):
         tw = text_width(w, 1.5) + 10
@@ -404,7 +420,7 @@ def make_props():
         fill(c, [(2, 3), (40, 2), (41, 35), (1, 36)], base, INK, 2.4)
         if sel: stroke(c, [(4, 33.4), (38, 32.6)], 2.4, F.FIRE1)
     for s in range(3): add("CARD" if s == 0 else None, 43, 38, 0, 0, card, s == 1, s == 2)
-    poses = [F.climb(.1), F.rappel(.2), F.shield_(.2), F.walk_ladder(.1), F.bash(.65), F.auger(.03), F.walk_torch(.1), F.walk_fork(.1)]
+    poses = [F.climb(.1), F.rappel(.2), F.walk_shield(.1), F.walk_ladder(.1), F.bash(.65), F.auger(.03), F.walk_torch(.1), F.walk_fork(.1), F.halt(.1), F.archer_draw(.9), F.nail(.35)]
     def icon(c, p, i):
         c.scale(.8, .8)
         if i == 3:                                  # a short one, to fit the card
@@ -461,9 +477,11 @@ def make_props():
     # the title: letters made of planks, nailed by somebody in a hurry
     def logo(c):
         q = random.Random(3)
+        plain = G["A"]; G["A"] = (5, ["0,6 1.5,0 3.5,0 5,6", "0.4,4.5 4.6,4.5"])   # wide enough for a hole in it
         text(c, "RAIDERS", 6, 10, 9.6, INK, 27, jitter=q); 
         text(c, "RAIDERS", 6, 10, 9.6, PAPER, 19, jitter=random.Random(3)); text(c, "RAIDERS", 6, 10, 9.6, WOOD, 15, jitter=random.Random(3))
         text(c, "RAIDERS", 6, 10, 9.6, WOOD_LO, 1.4, jitter=random.Random(3), nails=True)
+        G["A"] = plain
     add("LOGO", 470, 88, 235, 44, lambda c: (c.translate(-235 + 16, -44 + 4), logo(c)))
     # fonts, glyphs 32..96 and then the accented letters: small (x1.35) and big (x2.7), each in ink and in paper
     for name, k, w in (("FONTS", 1.35, 1.9), ("FONTB", 2.7, 3.6)):

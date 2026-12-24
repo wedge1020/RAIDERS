@@ -4,14 +4,14 @@ K_CATA, K_ARCHER, K_KEG, K_LOBBER, K_LEVER = 1, 2, 3, 4, 5
 RANGE_VX = { 32, 48, 64 }       -- 1/16 pixel a tick
 RANGE_VY = { -84, -90, -96 }    -- about 14, 23 and 33 cells
 
-MAXO, MAXF, MAXB, MAXA, MAXS = 10, 48, 6, 8, 8
+MAXO, MAXF, MAXB, MAXA, MAXS = 14, 48, 6, 12, 8
 O, F, B, A, W = {}, {}, {}, {}, {}
 
 function things_init()
     for i = 1, MAXO do O[i] = { k = 0, x = 0, y = 0, d = 1, a = 0, b = 0, c = 0, st = 0, t = 0, u = 0 } end
     for i = 1, MAXF do F[i] = { on = 0, g = 0, n = 0, sp = 1, t = 0, px = 0, py = 0, vx = 0, vy = 0 } end
     for i = 1, MAXB do B[i] = { on = 0, px = 0, py = 0, vx = 0, vy = 0, t = 0 } end
-    for i = 1, MAXA do A[i] = { on = 0, x = 0, y = 0, d = 1 } end
+    for i = 1, MAXA do A[i] = { on = 0, team = 1, air = 0, px = 0, py = 0, vx = 0, vy = 0, d = 1 } end
     for i = 1, MAXS do W[i] = { on = 0, w = 0, x = 0, y = 0, t = 0 } end
 end
 
@@ -86,7 +86,7 @@ function crater(x, y, rad, everything)         -- rad in pixels
             local dx, dy = c * 8 + 4 - x, r * 8 + 4 - y
             if dx * dx + dy * dy <= rr then
                 local k = C[r * 128 + c + 1]
-                if k == EARTH or ((k == WOOD or k == PLANK or k == LADDER) and BURN[r * 128 + c + 1] == 0) then set_cell(c, r, AIR) end
+                if k == EARTH or ((k == WOOD or k == PLANK or k == LADDER or k == FENCE) and BURN[r * 128 + c + 1] == 0) then set_cell(c, r, AIR) end
             end
         end
     end
@@ -194,85 +194,162 @@ function cata_tick(o)
     elseif o.t > 22 then o.st = 0; o.t = 0 end
 end
 
-function sees(o, u)                            -- an archer and a raider, level with each other
-    local dx = (u.x - o.x) * o.d
-    if dx < 6 or dx > 184 then return false end
-    local dy = u.y - o.y
-    if dy < -12 or dy > 12 then return false end
-    local r, c, e = (o.y - 14) >> 3, o.x >> 3, u.x >> 3
-    while c ~= e do
-        if solid(c, r) then return false end
-        c = c + o.d
+-- arrows: flat ones, and ones shot high to come down on somebody ----------------------------
+function loft_speed(x, y, tx, ty, lead)        -- sets loft_vx, loft_vy; false if something is in the way
+    local dx = tx - x
+    if dx < 0 then dx = -dx end
+    local t = 38 + dx // 7
+    tx = tx + lead * 2 * t // 3                -- where he will be by then
+    loft_vx = (tx - x) * 16 // t
+    loft_vy = (ty - 22 - (y - 20)) * 16 // t - 3 * t // 2
+    local px, py = x * 16, (y - 20) * 16
+    for i = 3, t - 5, 3 do                     -- where the arrow will be after i ticks
+        if solid((px + loft_vx * i) // 128, (py + loft_vy * i + 3 * i * (i + 1) // 2) // 128) then return false end
     end
     return true
 end
 
-function archer_tick(o)                        -- st 0 ready, 1 drawing, 2 resting, 9 leaving
+function flat_line(x, y, tx, ty, d)            -- level with each other and nothing between
+    local dx = (tx - x) * d
+    if dx < 6 or dx > 184 then return false end
+    if ty - y < -12 or ty - y > 12 then return false end
+    local r, c, e = (y - 14) >> 3, x >> 3, tx >> 3
+    while c ~= e do
+        if solid(c, r) then return false end
+        c = c + d
+    end
+    return true
+end
+
+-- the nearest thing for the archer at x, y of this team to shoot at.  d = 0 lets him turn
+-- round.  Sets shot_x, and shot_air, shot_vx, shot_vy when it has to go over the top
+function find_shot(x, y, team, d, loft)
+    local best = 201
+    local them, n = LU, nu
+    if team == 0 then them = LR; n = nr end
+    for j = 1, n + MAXO do
+        local tx, ty, lead, ok = 0, 0, 0, false
+        if j <= n then
+            local u = them[j]
+            if u.on == 1 and u.st < S_LOST and u.st ~= S_LOADED and u.st ~= S_TUSSLE and u.st ~= S_FLUNG then
+                ok = true; tx = u.x; ty = u.y
+                if u.st == S_WALK then lead = u.d end
+            end
+        elseif team == 0 then
+            local o = O[j - n]
+            if (o.k == K_ARCHER or o.k == K_LOBBER) and o.st < 9 then ok = true; tx = o.x; ty = o.y end
+        end
+        if ok then
+            local dx, s = tx - x, 1
+            if dx < 0 then dx = -dx; s = -1 end
+            if dx < best and s * d >= 0 then
+                if flat_line(x, y, tx, ty, s) then shot_x = tx; shot_air = 0; best = dx
+                elseif loft and dx > 20 and ty - y > -56 then
+                    if loft_speed(x, y, tx + s * 5, ty, lead) then      -- a little long: he may be up against a barricade
+                        shot_x = tx; shot_air = 1; best = dx
+                        shot_vx = loft_vx; shot_vy = loft_vy
+                    end
+                end
+            end
+        end
+    end
+    return best < 201
+end
+
+function loose(x, y, d, team)                  -- let go, at what find_shot() found
+    for i = 1, MAXA do
+        local a = A[i]
+        if a.on == 0 then
+            a.on = 1; a.team = team; a.d = d; a.air = shot_air
+            if shot_air == 1 then
+                a.px = x * 16; a.py = (y - 20) * 16; a.vx = shot_vx; a.vy = shot_vy
+            else
+                a.px = (x + d * 14) * 16; a.py = (y - 17) * 16; a.vx = d * 80; a.vy = 0
+            end
+            break
+        end
+    end
+    synth.sfx(tunes.arrow)
+end
+
+function archer_tick(o)                        -- st 0 ready, 1 drawing, 2 resting, 9 leaving; a = 1: shoots high too
     if o.st < 9 then
-        for j = 1, MAXU do
-            local u = U[j]
-            if u.on == 1 and u.fork > 0 and u.team == 0 and u.x - o.x < 13 and o.x - u.x < 13 and u.y - o.y < 10 and o.y - u.y < 10 and u.st < S_LOADED then
-                o.st = 9; o.t = 0
-                u.fork = u.fork - 1
-                shout(W_POW, o.x, o.y - 36); synth.sfx(tunes.pow)
+        for j = 1, nu do
+            local u = LU[j]
+            if u.on == 1 and u.team == 0 and u.x - o.x < 13 and o.x - u.x < 13 and u.y - o.y < 10 and o.y - u.y < 10 and u.st < S_LOADED
+               and (u.fork > 0 or (u.shield > 0 and u.guard ~= 0)) then
+                if u.fork > 0 then u.fork = u.fork - 1 end
+                archer_out(o)
                 return
             end
         end
     end
     if o.st == 0 then
-        if o.t % 4 == 0 then
-            for j = 1, MAXU do
-                local u = U[j]
-                if u.on == 1 and u.team == 0 and u.st < S_LOST and u.st ~= S_LOADED and sees(o, u) then
-                    o.st = 1; o.t = 0
-                    synth.sfx(tunes.creak)
-                    return
-                end
-            end
+        if o.t % 4 == 0 and find_shot(o.x, o.y, 1, o.d, o.a == 1) then
+            o.st = 1; o.t = 0
+            synth.sfx(tunes.creak)
         end
     elseif o.st == 1 then
         if o.t >= 32 then
             o.st = 2; o.t = 0
-            for i = 1, MAXA do
-                local a = A[i]
-                if a.on == 0 then a.on = 1; a.x = o.x + o.d * 14; a.y = o.y - 17; a.d = o.d; break end
-            end
-            synth.sfx(tunes.arrow)
+            if not find_shot(o.x, o.y, 1, o.d, o.a == 1) then shot_air = 0 end
+            loose(o.x, o.y, o.d, 1)
         end
     elseif o.st == 2 then
         if o.t >= 150 then o.st = 0; o.t = 0 end
     elseif o.t > 60 then o.k = 0 end
 end
 
+function archer_out(o)                         -- an archer or a catapult crew has had enough
+    o.st = 9; o.t = 0
+    shout(W_POW, o.x, o.y - 40); synth.sfx(tunes.pow)
+end
+
+function arrow_hits(a, x, y)
+    for j = 1, na do
+        local u = LA[j]
+        if u.on == 1 and u.team ~= a.team and u.st < S_LOST then
+            local dx, dy = u.x - x, u.y - y
+            if dx > -7 and dx < 7 and dy > 2 and dy < 28 then
+                local from = -a.d
+                if a.air == 1 then from = 0 end
+                if covered(u, from) then
+                    shout(W_PLINK, u.x, u.y - 40); synth.sfx(tunes.plink)
+                    fx_add(P_SPARK, 3, 4, x, y, 0, 0)
+                else
+                    u.d = -a.d
+                    lose(u, S_YOW, W_YOW); synth.sfx(tunes.yow)
+                end
+                return true
+            end
+        end
+    end
+    if a.team == 0 then
+        for j = 1, MAXO do
+            local o = O[j]
+            if (o.k == K_ARCHER or o.k == K_LOBBER) and o.st < 9 then
+                local ox = o.x
+                if o.k == K_LOBBER then ox = ox - o.d * 34 end
+                local dx, dy = ox - x, o.y - y
+                if dx > -8 and dx < 8 and dy > 2 and dy < 28 then archer_out(o); return true end
+            end
+        end
+    end
+    return false
+end
+
 function arrows_tick()
     for i = 1, MAXA do
         local a = A[i]
         if a.on == 1 then
-            local d = a.d
-            a.x = a.x + d * 5
-            local x = a.x
-            if x < 0 or x > 1023 or solid(x >> 3, a.y >> 3) then
+            if a.air == 1 then a.vy = a.vy + 3 end
+            a.px = a.px + a.vx; a.py = a.py + a.vy
+            local x, y = a.px // 16, a.py // 16
+            if x < 0 or x > 1023 or y > 330 then a.on = 0
+            elseif solid(x >> 3, y // 8) then
                 a.on = 0
-                fx_add(P_PUFF, 6, 3, x, a.y + 3, 0, 0)
-            else
-                for j = 1, MAXU do
-                    local u = U[j]
-                    if u.on == 1 and u.team == 0 and u.st < S_LOST then
-                        local dx, dy = u.x - x, u.y - a.y
-                        if dx > -7 and dx < 7 and dy > 2 and dy < 28 then
-                            a.on = 0
-                            if u.st == S_SHIELD then
-                                shout(W_PLINK, u.x, u.y - 36); synth.sfx(tunes.plink)
-                                fx_add(P_SPARK, 3, 4, x, a.y, 0, 0)
-                            else
-                                u.d = -d
-                                lose(u, S_YOW, W_YOW); synth.sfx(tunes.yow)
-                            end
-                            break
-                        end
-                    end
-                end
-            end
+                fx_add(P_PUFF, 6, 3, x, y + 3, 0, 0)
+            elseif arrow_hits(a, x, y) then a.on = 0 end
         end
     end
 end
@@ -281,12 +358,11 @@ function lobber_tick(o)                        -- a, b = speed, c = ticks betwee
     if o.st == 9 then
         return
     end
-    for j = 1, MAXU do
-        local u = U[j]
-        if u.on == 1 and u.fork > 0 and u.team == 0 and u.x - o.x < 20 and o.x - u.x < 20 and u.y - o.y < 10 and o.y - u.y < 10 then
-            o.st = 9; o.t = 0
-            u.fork = u.fork - 1
-            shout(W_POW, o.x, o.y - 50); synth.sfx(tunes.pow)
+    for j = 1, nu do
+        local u = LU[j]
+        if u.on == 1 and u.team == 0 and (u.fork > 0 or (u.shield > 0 and u.guard ~= 0)) and u.x - o.x < 20 and o.x - u.x < 20 and u.y - o.y < 10 and o.y - u.y < 10 then
+            if u.fork > 0 then u.fork = u.fork - 1 end
+            archer_out(o)
             return
         end
     end
@@ -303,15 +379,30 @@ function lobber_tick(o)                        -- a, b = speed, c = ticks betwee
     end
 end
 
+function bounced(b, x, y)                      -- off a shield held overhead
+    if b.vy <= 0 then return false end
+    for j = 1, nu do
+        local u = LU[j]
+        if u.on == 1 and u.shield > 0 and u.team == 0 and u.x - x < 14 and x - u.x < 14 and u.y - y > 18 and u.y - y < 40 and covered(u, 0) then
+            b.vx = -b.vx // 2; b.vy = -70
+            shout(W_CLANG, x, y - 24); synth.sfx(tunes.clang)
+            fx_add(P_SPARK, 3, 4, x, y, 0, 0)
+            return true
+        end
+    end
+    return false
+end
+
 function boulders_tick()
     for i = 1, MAXB do
         local b = B[i]
-        if b.on == 1 then
+        if b.on > 0 then
             b.t = b.t + 1
             b.vy = b.vy + 3
             b.px = b.px + b.vx; b.py = b.py + b.vy
             local x, y = b.px // 16, b.py // 16
             if x < 0 or x > 1023 or y > 330 then b.on = 0
+            elseif b.on == 2 or bounced(b, x, y) then b.on = 2       -- spent: it only has to fall off the screen
             elseif cell(x >> 3, y // 8) == MOAT then
                 b.on = 0
                 shout(W_SPLOSH, x, y - 20); synth.sfx(tunes.splash)
@@ -323,7 +414,7 @@ function boulders_tick()
                 for q = 0, 4 do fx_add(P_PUFF, 6, 5, x + (q - 2) * 8, y - 2, (q - 2) * 9, -10) end
                 for j = 1, MAXU do
                     local u = U[j]
-                    if u.on == 1 and u.st < S_LOST and u.x - x < 17 and x - u.x < 17 and u.y - y < 30 and y - u.y < 14 then
+                    if u.on == 1 and u.st < S_LOST and u.x - x < 17 and x - u.x < 17 and u.y - y < 30 and y - u.y < 14 and not covered(u, 0) then
                         lose(u, S_SQUASH, W_NONE)
                     end
                 end
@@ -334,8 +425,8 @@ end
 
 function lever_tick(o)
     if o.st == 0 then
-        for j = 1, MAXU do
-            local u = U[j]
+        for j = 1, nu do
+            local u = LU[j]
             if u.on == 1 and u.team == 0 and u.st == S_WALK and on_spot(u, o, 3) then
                 o.st = 1; o.t = 0
                 shout(W_CLANG, o.a * 8 + 4, o.b * 8 - 6)
@@ -406,11 +497,14 @@ function draw_flying(cam)
     ioports.gpu.texture = T_PROPS
     for i = 1, MAXB do
         local b = B[i]
-        if b.on == 1 then put(P_ROCK + (b.t // 4) % 4, b.px // 16 - cam, b.py // 16) end
+        if b.on > 0 then put(P_ROCK + (b.t // 4) % 4, b.px // 16 - cam, b.py // 16) end
     end
     for i = 1, MAXA do
         local a = A[i]
-        if a.on == 1 then put_d(P_ARROW, a.x - cam, a.y, a.d) end
+        if a.on == 1 then
+            if a.air == 0 then put_d(P_ARROW, a.px // 16 - cam, a.py // 16, a.d)
+            else spr(P_ARROW, a.px // 16 - cam, a.py // 16, 1, 1, int(math.deg(math.atan2(float(a.vy), float(a.vx))))) end
+        end
     end
     for i = 1, MAXF do
         local f = F[i]

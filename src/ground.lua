@@ -5,7 +5,7 @@
 -- (hole 2) or a castle's back wall (hole 3).  Each row keeps a short list of the runs to paint, made again only when
 -- the row changes, so a level full of tunnels stays cheap.
 
-AIR, EARTH, STONE, WOOD, PLANK, MOAT, LADDER = 0, 1, 2, 3, 4, 5, 6
+AIR, EARTH, STONE, WOOD, PLANK, MOAT, LADDER, FENCE = 0, 1, 2, 3, 4, 5, 6, 7
 -- PLANK is a ladder laid flat: a floor.  LADDER is one standing: air with rungs
 
 C = {}                          -- kind of every cell, [r * 128 + c + 1]
@@ -47,7 +47,7 @@ function solid(c, r)
     if c < 0 or c > 127 then return true end
     if r < 0 or r > 39 then return false end
     local k = C[r * 128 + c + 1]
-    return k > 0 and k < 5
+    return (k > 0 and k < 5) or k == 7
 end
 
 function touch_row(c, r)
@@ -87,7 +87,7 @@ function hard(c, r)                    -- earth or stone: something a torn edge 
     return k == EARTH or k == STONE
 end
 
-RUN_RUNGS, RUN_TUFT, RUN_ROOM, RUN_EARTH, RUN_SKY, RUN_PLANK = -6, -5, -4, -3, -2, -1     -- 0..15 is an edge mask
+RUN_FENCE, RUN_RUNGS, RUN_TUFT, RUN_ROOM, RUN_EARTH, RUN_SKY, RUN_PLANK = -7, -6, -5, -4, -3, -2, -1     -- 0..15 is an edge mask
 
 function add_run(l, n, k, c, len)
     l[n + 1] = k; l[n + 2] = c; l[n + 3] = len
@@ -143,7 +143,7 @@ function rebuild_row(r)
     k0 = 0
     for c = a, b do                            -- ladders, flat and standing
         local k = 0
-        if C[base + c] == PLANK then k = RUN_PLANK elseif C[base + c] == LADDER then k = RUN_RUNGS end
+        if C[base + c] == PLANK then k = RUN_PLANK elseif C[base + c] == LADDER then k = RUN_RUNGS elseif C[base + c] == FENCE then k = RUN_FENCE end
         if k ~= k0 or c - c0 >= 16 then
             if k0 ~= 0 then n = add_run(l, n, k0, c0, c - c0) end
             k0 = k; c0 = c
@@ -190,6 +190,7 @@ function draw_ground(level, cam, bgy, bgx)
                     else
                         local g = P_LADDER * 6
                         if k == RUN_RUNGS then g = P_RUNGS * 6; w = 8 end
+                        if k == RUN_FENCE then g = P_FENCE * 6; w = 8 end
                         blit(T_PROPS, PROPS[g + 1], PROPS[g + 2], w, 8, x, y)
                     end
                 end
@@ -202,7 +203,7 @@ end
 -- fire ------------------------------------------------------------------------
 function ignite(c, r)
     local k = cell(c, r)
-    if k ~= WOOD and k ~= PLANK and k ~= LADDER then return false end
+    if k ~= WOOD and k ~= PLANK and k ~= LADDER and k ~= FENCE then return false end
     local i = r * 128 + c + 1
     if BURN[i] == 1 then return false end
     for f = 1, MAXFIRE do

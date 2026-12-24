@@ -4,7 +4,8 @@
 -- Whoever reaches a lost flag first picks it up: a thief heads for his own door with it,
 -- an owner carries it back to its base, and either can be stopped on the way.  It never
 -- jumps home by itself; one lost in a moat drifts to the bank.  Theirs brought to our way
--- home (back_x, back_y) wins; ours brought to their door loses.
+-- home (back_x, back_y) wins; ours brought to their door (goal_x, goal_y) loses.  Ours
+-- usually stands at our door, but a level can put it anywhere (post_x, post_y).
 
 F_BASE, F_CARRIED, F_LYING = 0, 1, 2
 FL = {}
@@ -16,7 +17,7 @@ end
 function flag_home(i)
     local f = FL[i]
     f.st = F_BASE; f.u = 0
-    if i == 1 then f.x = home_x; f.y = home_y; f.d = home_d else f.x = keep_x; f.y = keep_y; f.d = keep_d end
+    if i == 1 then f.x = post_x; f.y = post_y; f.d = home_d else f.x = keep_x; f.y = keep_y; f.d = keep_d end
 end
 
 function flag_take(i, j)                       -- unit j takes flag i and heads where it should go
@@ -24,8 +25,8 @@ function flag_take(i, j)                       -- unit j takes flag i and heads 
     f.st = F_CARRIED; f.u = j
     local mine = u.team == i - 1
     local goal = back_x
-    if i == 1 then goal = keep_x end
-    if mine and i == 1 then goal = home_x elseif mine then goal = keep_x end
+    if i == 1 then goal = goal_x end
+    if mine and i == 1 then goal = post_x elseif mine then goal = keep_x end
     if goal > u.x then u.d = 1 else u.d = -1 end
     if mine then
         synth.sfx(tunes.assign)
@@ -55,21 +56,21 @@ function at_door(u)                            -- called for walkers, every tick
     if u.team == 0 then
         if near(u, keep_x, keep_y) and u.d == -keep_d then
             if FL[2].st == F_BASE and carries(u) == 0 then flag_take(2, u.i) else u.d = keep_d end
-        elseif FL[1].st == F_CARRIED and FL[1].u == u.i and near(u, home_x, home_y) then
+        elseif FL[1].st == F_CARRIED and FL[1].u == u.i and near(u, post_x, post_y) then
             flag_home(1)                       -- ours is safe again
-            u.d = home_d
+            if post_x == home_x then u.d = home_d end
             synth.sfx(tunes.inkeep)
         elseif FL[2].st == F_CARRIED and FL[2].u == u.i and near(u, back_x, back_y) then
             taken = gt
             flag_home(2)
         end
     else
-        if near(u, home_x, home_y) and u.d == -home_d then
-            if FL[1].st == F_BASE and carries(u) == 0 then flag_take(1, u.i) else u.d = home_d end
+        if near(u, post_x, post_y) and (post_x ~= home_x or u.d == -home_d) then
+            if FL[1].st == F_BASE and carries(u) == 0 then flag_take(1, u.i) elseif post_x == home_x then u.d = home_d end
         elseif FL[2].st == F_CARRIED and FL[2].u == u.i and near(u, keep_x, keep_y) then
             flag_home(2)
             u.d = keep_d
-        elseif FL[1].st == F_CARRIED and FL[1].u == u.i and near(u, keep_x, keep_y) then
+        elseif FL[1].st == F_CARRIED and FL[1].u == u.i and near(u, goal_x, goal_y) then
             stolen = 1
             flag_home(1)
         end
@@ -132,7 +133,24 @@ function draw_flags(cam)                       -- behind the raiders
             x = draw_x(u) - cam - u.d * 4
             y = u.dy - 9 - ((u.x >> 2) & 1)
             if u.st == S_LOADED then x = x - u.d * 24; y = u.by - 9 end
-        elseif f.st == F_BASE then x = x + f.d * 20 end
+        elseif f.st == F_BASE and (i == 2 or post_x == home_x) then x = x + f.d * 20 end
         put_d(g, x, y, -f.d)
+    end
+end
+
+function draw_lost_sight()                     -- a flag on the move out of view: a marker at the edge
+    if (play_t // 10) % 3 == 0 then return end
+    ioports.gpu.texture = T_PROPS
+    for i = 1, 2 do
+        local f = FL[i]
+        if f.st > F_BASE and (f.x < cam - 8 or f.x > cam + 648) then
+            local x, y, d = 22, f.y, 1
+            if f.x > cam then x = 618; d = -1 end
+            if y < 60 then y = 60 end
+            if y > 300 then y = 300 end
+            put_d(P_BANNER1 + (i - 1) * 6 + (play_t // 6) % 6, x, y, d)
+            rectfill(x - 14, y + 2, x + 14, y + 5, rgba(220, 70, 20))
+            ioports.gpu.texture = T_PROPS
+        end
     end
 end

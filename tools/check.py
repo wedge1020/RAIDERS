@@ -43,7 +43,7 @@ def play(a):
     n, plain, opt = a
     d = tempfile.mkdtemp(prefix="raiders%d_" % n)
     try:
-        cart = build(d, "TEST_LEVEL = %d\nTEST_PLAIN = %d\nTEST_SHOW = 0\n" % (n, plain), opt)
+        cart = build(d, "TEST_LEVEL = %d\nTEST_PLAIN = %d\nTEST_SHOW = 0\nTEST_TRACE = 0\n" % (n, plain), opt)
         cmd = ["v32sim"] + (["-B", BIOS] if BIOS else []) + ["-r", "-q", "--turbo", "--max-frames=40000"] + ["--dump=1@0x%x" % addr(d, v) for v in NAMES] + [cart]
         out = run(cmd, stdin=subprocess.DEVNULL)
         v = [int(x) for x in out.split() if x.lstrip("-").isdigit()][-6:]

@@ -3,12 +3,14 @@
 -- Everybody is a table from one pool, made once.  x, y are the feet in level
 -- pixels; dy is the height they are drawn at, which follows y smoothly up steps.
 
-S_WALK, S_FALL, S_ROPE, S_CLIMB, S_SHIELD, S_LADDER, S_BASH, S_AUGER, S_SHRUG, S_DOWN = 1, 2, 3, 4, 5, 6, 7, 8, 9, 10
-S_LOADED, S_FLUNG, S_TUSSLE = 11, 12, 13
-S_LOST = 14                     -- from here on the raider is out of the game
-S_SPLAT, S_YOW, S_SQUASH, S_SPLASH, S_BLOWN, S_FLEE = 14, 15, 16, 17, 18, 19
-J_CLIMB, J_RAPPEL, J_SHIELD, J_LADDER, J_BASH, J_AUGER, J_TORCH, J_FORK = 1, 2, 3, 4, 5, 6, 7, 8
-W_NONE, W_BONK, W_YOW, W_TWANG, W_CLANG, W_SPLOSH, W_BIFF, W_POW, W_OOF, W_BOOM, W_HISS, W_WHEE, W_PLINK, W_SHORT, W_POP, W_OURS, W_THIEF, W_PHEW = -1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16
+S_WALK, S_FALL, S_ROPE, S_CLIMB, S_HALT, S_LADDER, S_BASH, S_AUGER, S_SHRUG, S_DOWN = 1, 2, 3, 4, 5, 6, 7, 8, 9, 10
+S_BOW, S_NAIL, S_CHOP = 11, 12, 13    -- on guard with a bow, building a barricade, hacking at one
+S_LOADED, S_FLUNG, S_TUSSLE = 14, 15, 16
+S_LOST = 17                     -- from here on the raider is out of the game
+S_SPLAT, S_YOW, S_SQUASH, S_SPLASH, S_BLOWN, S_FLEE = 17, 18, 19, 20, 21, 22
+J_CLIMB, J_RAPPEL, J_SHIELD, J_LADDER, J_BASH, J_AUGER, J_TORCH, J_FORK, J_HALT, J_BOW, J_FENCE = 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11
+NJOB = 11
+W_NONE, W_BONK, W_YOW, W_TWANG, W_CLANG, W_SPLOSH, W_BIFF, W_POW, W_OOF, W_BOOM, W_HISS, W_WHEE, W_PLINK, W_SHORT, W_POP, W_OURS, W_THIEF, W_PHEW, W_CRACK = -1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17
 
 MAXU = 40
 LONG = 14                       -- cells a ladder reaches, along or up
@@ -20,12 +22,13 @@ function units_init()
     for i = 1, MAXU do
         U[i] = { i = i, on = 0, team = 0, st = 0, t = 0, x = 0, y = 0, d = 1, dy = 0, sub = 0, fell = 0, soft = 0, n = 0,
                  climb = 0, rope = 0, torch = 0, fork = 0, bash = 0, ladder = 0, span = 0, bricks = 0, px = 0, py = 0, vx = 0, vy = 0, by = 0,
-                 rx = 0, ry = 0, rs = 1 }
+                 rx = 0, ry = 0, rs = 1, shield = 0, guard = 1, gc = 0, bow = 0, aim = 0, at = 0 }
     end
 end
 
 function units_clear()
     for i = 1, MAXU do U[i].on = 0 end
+    na = 0; nu = 0; nr = 0
 end
 
 function unit_new(team, x, y, d, n)
@@ -34,6 +37,7 @@ function unit_new(team, x, y, d, n)
         if u.on == 0 then
             u.on = 1; u.team = team; u.st = S_WALK; u.t = 0; u.x = x; u.y = y; u.dy = y; u.d = d
             u.sub = 0; u.fell = 0; u.soft = 0; u.n = n; u.climb = 0; u.rope = 0; u.torch = 0; u.fork = 0; u.bash = 0; u.ladder = 0; u.span = 0; u.bricks = 0; u.by = 0
+            u.shield = 0; u.guard = d; u.gc = 0; u.bow = 0; u.aim = 0; u.at = 0
             return u
         end
     end
@@ -42,10 +46,14 @@ end
 
 function go(u, st) u.st = st; u.t = 0 end
 
+function drop_hands(u)                         -- one pair of hands: a new thing replaces the old one
+    u.torch = 0; u.fork = 0; u.ladder = 0; u.shield = 0; u.bow = 0
+end
+
 function lose(u, st, word)
     if u.st >= S_LOST then return end
     if u.team == 0 then n_lost = n_lost + 1; n_field = n_field - 1 else n_rivals = n_rivals - 1 end
-    u.torch = 0; u.fork = 0; u.ladder = 0
+    drop_hands(u)
     go(u, st)
     if word >= 0 then shout(word, u.x, u.y - 36) end
 end
@@ -138,7 +146,7 @@ function drop_is_safe(c, r)
     for k = r, r + 10 do
         local q = cell(c, k)
         if q == MOAT then return false end
-        if q > 0 and q < 5 then return true end
+        if (q > 0 and q < 5) or q == FENCE then return true end
     end
     return false
 end
@@ -192,6 +200,10 @@ function meet_wall(u, c, r)
             go(u, S_BASH)
             return
         end
+    end
+    if u.team == 1 and (cell(c, r - 1) == FENCE or cell(c, r - 2) == FENCE) then
+        go(u, S_CHOP)
+        return
     end
     local own = u.x >> 3
     if (u.climb > 0 or cell(own, r - 1) == LADDER) and not solid(own, r - 4) then
@@ -288,7 +300,7 @@ function do_bash(u)
         for k = 1, 4 do
             local kind = cell(c, r - k)
             if kind == EARTH then dig_cell(c, r - k); got = true
-            elseif kind > 1 and kind < 5 and k < 4 then stop = true end
+            elseif ((kind > 1 and kind < 5) or kind == FENCE) and k < 4 then stop = true end
         end
         if stop then
             u.d = -d; go(u, S_WALK); shout(W_CLANG, x, u.y - 36); synth.sfx(tunes.clang)
@@ -410,7 +422,10 @@ function unit_tick(u)
         if u.fell < 8 then do_fall(u, 2) else do_fall(u, 4) end
     elseif st == S_ROPE then do_rope(u)
     elseif st == S_CLIMB then do_climb(u)
-    elseif st == S_SHIELD then if t % 4 == 0 then ground_check(u) end
+    elseif st == S_HALT then if t % 4 == 0 then ground_check(u) end
+    elseif st == S_BOW then if t % 4 ~= 0 or ground_check(u) then do_bow(u) end
+    elseif st == S_NAIL then if t % 4 ~= 0 or ground_check(u) then do_nail(u) end
+    elseif st == S_CHOP then do_chop(u)
     elseif st == S_DOWN then do_down(u)
     elseif st == S_LADDER then
         if t % 4 ~= 1 or ground_check(u) then do_ladder(u) end
@@ -439,6 +454,7 @@ function unit_tick(u)
         u.x = u.px // 16; u.y = u.py // 16; u.dy = u.y
         if u.y > 370 then u.on = 0 end
     end
+    if u.shield > 0 and u.st < S_CHOP then guard_tick(u) end
     local dy = u.dy
     if dy ~= u.y then                          -- ease the drawn height towards the feet
         local e = u.y - dy
@@ -449,45 +465,195 @@ function unit_tick(u)
     end
 end
 
--- meetings: shields turn walkers round, sides that meet have words -------------------
-function meetings()
+-- the shield: guard is 0 held overhead, or 1 / -1 held to that side.  He watches what is in
+-- the air and turns it to whatever lands first, but needs SWING ticks between two moves:
+-- an arrow in front and a rock from above, close together, are one too many
+SWING = 18
+
+function guard_tick(u)
+    local x, y = u.x, u.y
+    local best, want = 34, 9
+    for i = 1, MAXA do
+        local a = A[i]
+        if a.on == 1 and a.team ~= u.team then
+            if a.air == 0 then
+                local dy = y - (a.py >> 4)
+                if dy > 2 and dy < 28 then
+                    local t = (x - (a.px >> 4)) * a.d // 5
+                    if t >= -1 and t < best then best = t; want = -a.d end
+                end
+            elseif a.vy > 0 then
+                local t = (y - 16) * 16 - a.py
+                t = t // a.vy
+                if t >= -1 and t < best then
+                    local dx = (a.px + a.vx * t) // 16 - x
+                    if dx > -16 and dx < 16 then best = t; want = 0 end
+                end
+            end
+        end
+    end
+    if u.team == 0 then
+        for i = 1, MAXB do
+            local b = B[i]
+            if b.on == 1 and b.vy > 0 then
+                local t = ((y - 24) * 16 - b.py) // b.vy
+                if t >= -1 and t < best then
+                    local dx = (b.px + b.vx * t) // 16 - x
+                    if dx > -22 and dx < 22 then best = t; want = 0 end
+                end
+            end
+        end
+    end
+    local since = gt - u.gc
+    if want == 9 then
+        if since > 40 then u.guard = u.d end
+    elseif want ~= u.guard and since >= SWING then
+        u.guard = want
+        u.gc = gt
+    elseif want == u.guard and best < 8 then
+        u.gc = gt - SWING + 8                  -- the blow lands on the shield: a moment to recover
+    end
+end
+
+function covered(u, from)                      -- from: 0 above, 1 / -1 the side it comes from
+    return u.shield > 0 and u.st < S_CHOP and u.guard == from        -- nobody can hack and hide
+end
+
+-- on guard with a bow: aim is 0 watching, 1 drawing, 2 resting -----------------------------
+function do_bow(u)
+    u.at = u.at + 1
+    if u.aim == 0 then
+        if u.at % 6 == 0 and find_shot(u.x, u.y, 0, 0, true) then
+            if shot_x < u.x then u.d = -1 else u.d = 1 end
+            u.aim = 1; u.at = 0
+            synth.sfx(tunes.creak)
+        end
+    elseif u.aim == 1 then
+        if u.at >= 32 then
+            u.aim = 2; u.at = 0
+            if find_shot(u.x, u.y, 0, 0, true) then
+                if shot_x < u.x then u.d = -1 else u.d = 1 end
+                loose(u.x, u.y, u.d, 0)
+            end
+        end
+    elseif u.at >= 95 then u.aim = 0; u.at = 0 end
+end
+
+-- barricades: four cells of planks in front of him.  Rivals have to hack through ------------
+function do_nail(u)
+    if u.t % 16 == 8 then synth.sfx(tunes.knock) end
+    if u.t < 64 then return end
+    local c, r = (u.x >> 3) + u.d, u.y >> 3
+    if solid(c, r) and cell(c, r - 1) == AIR and c > 0 and c < 127 then
+        for k = 1, 4 do if cell(c, r - k) == AIR then set_cell(c, r - k, FENCE) end end
+        for i = 1, MAXU do                     -- nobody is left standing in it
+            local v = U[i]
+            if v.on == 1 and v.x >> 3 == c and v.y <= u.y and v.y > u.y - 32 and v.st < S_LOADED then
+                if v.team == 0 then v.x = c * 8 + 4 - u.d * 8 else v.x = c * 8 + 4 + u.d * 8 end
+            end
+        end
+    else shout(W_BONK, u.x, u.y - 36) end
+    u.d = -u.d
+    go(u, S_WALK)
+end
+
+function do_chop(u)
+    local c, r = (u.x >> 3) + u.d, u.y >> 3
+    if u.t % 20 == 10 then
+        synth.sfx(tunes.knock)
+        fx_add(P_PUFF, 6, 3, u.x + u.d * 8, u.y - 14, -u.d * 6, -6)
+    end
+    local need = 200
+    if u.fork > 0 then need = 110 end
+    if cell(c, r - 1) ~= FENCE and cell(c, r - 2) ~= FENCE then go(u, S_WALK)
+    elseif u.t >= need then
+        for k = 1, 5 do if cell(c, r - k) == FENCE then set_cell(c, r - k, AIR) end end
+        shout(W_CRACK, u.x + u.d * 8, u.y - 40); synth.sfx(tunes.thud)
+        go(u, S_WALK)
+    end
+end
+
+-- meetings: a halt turns friends round, sides that meet have words ---------------------------
+-- who is on the field right now, in order: LA everybody, LU ours, LR theirs.  Made once a
+-- tick; whoever goes off during it still has to be asked for u.on
+LA, LU, LR = {}, {}, {}
+for i = 1, MAXU do LA[i] = 0; LU[i] = 0; LR[i] = 0 end
+na, nu, nr = 0, 0, 0
+
+function roll_call()
+    na = 0; nu = 0; nr = 0
     for i = 1, MAXU do
-        local a = U[i]
+        local u = U[i]
+        if u.on == 1 then
+            na = na + 1; LA[na] = u
+            if u.team == 0 then nu = nu + 1; LU[nu] = u else nr = nr + 1; LR[nr] = u end
+        end
+    end
+end
+
+function can_fight(st) return st == S_WALK or st == S_CHOP or st == S_LADDER end
+
+function clash(a, b)                           -- raider a, rival b; true if a is out of it
+    local fa, fb = a.fork > 0, b.fork > 0
+    local away = 1
+    if b.x < a.x or (b.x == a.x and b.d > 0) then away = -1 end        -- the way from a to b
+    local sa = a.shield > 0 and a.guard == away                        -- a shield is no use from behind
+    local sb = b.shield > 0 and b.guard == -away and b.st ~= S_CHOP
+    if fa and not fb and not sb then
+        a.fork = a.fork - 1
+        b.d = -b.d
+        lose(b, S_YOW, W_POW); synth.sfx(tunes.pow)
+        return false
+    end
+    if fb and not fa and not sa then
+        b.fork = b.fork - 1
+        a.d = -a.d; a.bricks = 0
+        lose(a, S_YOW, W_POW); synth.sfx(tunes.pow)
+        return true
+    end
+    if sa or sb then                           -- nobody gets past a shield held to the front, pitchfork or not
+        if b.d == away or (not sa and a.st ~= S_WALK) then return false end   -- (one who stands still gets him from behind)
+        if fa and sb then a.fork = a.fork - 1 end
+        if fb and sa then b.fork = b.fork - 1 end
+        if sa then b.d = away; if b.st ~= S_WALK then go(b, S_WALK) end end
+        if sb and a.st == S_WALK then a.d = -away end
+        shout(W_CLANG, a.x, a.y - 40); synth.sfx(tunes.clang)
+        return false
+    end
+    go(a, S_TUSSLE); go(b, S_TUSSLE)
+    a.bricks = 0; drop_hands(a); drop_hands(b)
+    b.x = a.x + 1; b.y = a.y
+    shout(W_BIFF, a.x, a.y - 40)
+    synth.sfx(tunes.biff)
+    return true
+end
+
+function meetings()
+    for i = 1, nu do
+        local a = LU[i]
         if a.on == 1 and a.team == 0 then
             local st = a.st
-            if st == S_SHIELD then
+            if st == S_HALT then
                 local ax, ay = a.x, a.y
-                for j = 1, MAXU do
-                    local b = U[j]
-                    if b.on == 1 and b.st == S_WALK then
+                for j = 1, nu do
+                    local b = LU[j]
+                    if b.on == 1 and b.st == S_WALK and b.team == 0 then
                         local dx = (ax - b.x) * b.d
                         if dx > 0 and dx < 11 then
                             local dy = b.y - ay
-                            if dy > -20 and dy < 20 then b.d = -b.d end
+                            if dy > -20 and dy < 20 and carries(b) == 0 then b.d = -b.d end
                         end
                     end
                 end
-            elseif n_rivals > 0 and st < S_LOADED and st ~= S_FALL and st ~= S_ROPE and st ~= S_CLIMB and st ~= S_DOWN then
+            end
+            if n_rivals > 0 and st < S_LOADED and st ~= S_FALL and st ~= S_ROPE and st ~= S_CLIMB and st ~= S_DOWN then
                 local ax, ay = a.x, a.y
-                for j = 1, MAXU do
-                    local b = U[j]
-                    if b.on == 1 and b.team == 1 and b.st == S_WALK then
+                for j = 1, nr do
+                    local b = LR[j]
+                    if b.on == 1 and b.team == 1 and can_fight(b.st) then
                         local dx, dy = b.x - ax, b.y - ay
-                        if dx > -11 and dx < 11 and dy > -14 and dy < 14 then
-                            if a.fork > 0 then
-                                a.fork = a.fork - 1
-                                b.d = -b.d
-                                lose(b, S_YOW, W_POW)
-                                synth.sfx(tunes.pow)
-                            else
-                                a.torch = 0
-                                go(a, S_TUSSLE); go(b, S_TUSSLE)
-                                a.bricks = 0; a.ladder = 0
-                                b.x = ax + 1; b.y = ay
-                                shout(W_BIFF, ax, ay - 40)
-                                synth.sfx(tunes.biff)
-                                break
-                            end
+                        if dx > -11 and dx < 11 and dy > -14 and dy < 14 and (b.st ~= S_CHOP or dx * b.d >= 0) then    -- not through a barricade
+                            if clash(a, b) then break end
                         end
                     end
                 end
@@ -500,35 +666,46 @@ end
 function can_do(u, j)
     local st = u.st
     if u.on == 0 or u.team ~= 0 or st >= S_LOADED then return false end
-    if j == J_CLIMB then return u.climb == 0 and st ~= S_SHIELD end
-    if j == J_RAPPEL then return u.rope == 0 and st ~= S_SHIELD end
-    if j == J_TORCH then return u.torch == 0 and st ~= S_SHIELD end
-    if j == J_FORK then return u.fork == 0 and st ~= S_SHIELD end
+    if j == J_CLIMB then return u.climb == 0 end
+    if j == J_RAPPEL then return u.rope == 0 end
+    if j == J_TORCH then return u.torch == 0 end
+    if j == J_FORK then return u.fork == 0 end
+    if j == J_SHIELD then return u.shield == 0 end
     if j == J_LADDER then return u.ladder == 0 and st ~= S_LADDER end
     if st == S_FALL or st == S_ROPE or st == S_CLIMB or st == S_DOWN or st == S_LADDER then return false end
-    if j == J_SHIELD then return true end      -- again on a shield: at ease
+    if j == J_HALT or j == J_BOW then return true end      -- again: at ease
     if j == J_BASH then return st ~= S_BASH and u.bash == 0 end
     if j == J_AUGER then return st ~= S_AUGER end
+    if j == J_FENCE then return st ~= S_NAIL end
     return false
 end
 
+function at_ease(u, j)                         -- would this job only send him on his way?
+    return (j == J_HALT and u.st == S_HALT) or (j == J_BOW and u.st == S_BOW)
+end
+
+function costs(u, j)                           -- an archer keeps his bow and can be posted again
+    return not at_ease(u, j) and not (j == J_BOW and u.bow > 0)
+end
+
 function give_job(u, j)
-    if u.st == S_SHIELD then
-        go(u, S_WALK)
-        if j == J_SHIELD then synth.sfx(tunes.assign); return true end   -- costs nothing
-    end
-    if j == J_SHIELD or j == J_BASH or j == J_AUGER then u.bricks = 0 end
+    if costs(u, j) then job_left[j] = job_left[j] - 1 end
+    synth.sfx(tunes.assign)
+    if at_ease(u, j) then go(u, S_WALK); return end
+    if (u.st == S_HALT and j > J_LADDER and j < J_TORCH) or j == J_FENCE         -- a halt keeps his post, whatever he is handed;
+       or (u.st == S_BOW and j ~= J_CLIMB and j ~= J_RAPPEL) then go(u, S_WALK) end   -- an archer needs both hands
+    if j == J_HALT or j == J_BASH or j == J_AUGER or j == J_BOW or j == J_FENCE then u.bricks = 0 end
     if j == J_CLIMB then u.climb = 1
     elseif j == J_RAPPEL then u.rope = 1
-    elseif j == J_TORCH then u.torch = 1; u.fork = 0; u.ladder = 0
-    elseif j == J_FORK then u.fork = 3; u.torch = 0; u.ladder = 0
-    elseif j == J_SHIELD then go(u, S_SHIELD)
-    elseif j == J_LADDER then u.ladder = 1; u.torch = 0; u.fork = 0
+    elseif j == J_TORCH then drop_hands(u); u.torch = 1
+    elseif j == J_FORK then drop_hands(u); u.fork = 3
+    elseif j == J_SHIELD then drop_hands(u); u.shield = 1; u.guard = u.d; u.gc = 0
+    elseif j == J_LADDER then drop_hands(u); u.ladder = 1
+    elseif j == J_HALT then go(u, S_HALT)
+    elseif j == J_BOW then drop_hands(u); u.bow = 1; u.aim = 0; u.at = 0; go(u, S_BOW)
+    elseif j == J_FENCE then go(u, S_NAIL)
     elseif j == J_BASH then u.bash = 1; if u.st > S_CLIMB and u.st < S_DOWN then go(u, S_WALK) end
     elseif j == J_AUGER then go(u, S_AUGER) end
-    job_left[j] = job_left[j] - 1
-    synth.sfx(tunes.assign)
-    return true
 end
 
 -- drawing ---------------------------------------------------------------------------
@@ -540,8 +717,19 @@ function unit_frame(u)
         if u.torch > 0 then return A_WTORCH + f end
         if u.fork > 0 then return A_WFORK + f end
         if u.ladder > 0 then return A_WLADDER + f end
+        if u.bow > 0 then return A_WBOW + f end
+        if u.shield > 0 then
+            if u.guard == 0 then return A_WSHUP + f end
+            if u.guard ~= u.d then f = 11 - f end          -- backing away behind it
+            return A_WSHIELD + f
+        end
         return A_WALK + f
-    elseif st == S_SHIELD then return A_SHIELD + (t // 7) % N_SHIELD
+    elseif st == S_HALT then return A_HALT + (t // 6) % N_HALT
+    elseif st == S_NAIL then return A_NAIL + (t // 2) % N_NAIL
+    elseif st == S_CHOP then return A_BASH + (t // 2) % N_BASH
+    elseif st == S_BOW then
+        if u.aim == 1 then return A_ADRAW + (u.at * N_ADRAW) // 33 end
+        return A_AIDLE + (t // 10) % N_AIDLE
     elseif st == S_FALL then return A_FALL + (t // 3) % N_FALL
     elseif st == S_ROPE then
         if not rope_wall(u) then return A_SLIDE + (t // 4) % N_SLIDE end
@@ -574,8 +762,8 @@ end
 
 -- ladders on the move, and augers in the ground: drawn before their raiders
 function draw_tools(cam)
-    for i = 1, MAXU do
-        local u = U[i]
+    for i = 1, na do
+        local u = LA[i]
         if u.on == 1 then
             local st, x = u.st, u.x - cam
             if st == S_LADDER then
@@ -615,8 +803,8 @@ end
 
 function draw_team(team, cam)
     ioports.gpu.texture = T_BLACK + team
-    for i = 1, MAXU do
-        local u = U[i]
+    for i = 1, na do
+        local u = LA[i]
         if u.on == 1 and u.team == team and u.st ~= S_TUSSLE then
             local x = draw_x(u) - cam
             if x > -24 and x < 664 then
@@ -628,7 +816,8 @@ function draw_team(team, cam)
                     if u.t > 50 then alpha(255 - (u.t - 50) * 8) end
                 end
                 local d = u.d
-                if st == S_ROPE then d = -u.rs end      -- he faces the wall
+                if st == S_ROPE then d = -u.rs          -- he faces the wall
+                elseif st == S_WALK and u.shield > 0 and u.guard ~= 0 then d = u.guard end
                 put_d(unit_frame(u), x, y, d)
                 if st == S_FLEE or st == S_SPLASH then opaque() end
             end
@@ -638,8 +827,8 @@ end
 
 function draw_badges(cam)                      -- what a raider can do later, and the scuffles
     ioports.gpu.texture = T_PROPS
-    for i = 1, MAXU do
-        local u = U[i]
+    for i = 1, na do
+        local u = LA[i]
         if u.on == 1 then
             local st, x = u.st, u.x - cam
             if st == S_TUSSLE then

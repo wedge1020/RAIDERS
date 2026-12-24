@@ -190,9 +190,32 @@ def slide(t):
     s = S(t * TAU)
     return dict(hip=(-1, -11.5), lean=.05 * s, nod=.15, f1=(1.5, -2 - s), f2=(2.5, -4 + s), h1=(1, -17 - 1.6 * s), h2=(1, -24 + 1.6 * s), eb=1, kb=-1,
                 back=lambda pen, v: pen.line([(1, -26), (1, -14), (1.4, 6)], 1.1), face="^")
-def shield_(t):
-    b = S(t * TAU); peek = 1 if .55 < t < .8 else 0
-    return dict(hip=(-2, -9.6 + .3 * b), lean=.2, nod=-.25 * peek, f1=(-7, 0), f2=(3, 0), h1=(2, -12), h2=(4, -12 + .3 * b), eb=1, front=shield(2, 0, .04 * b))
+def walk_shield(t):                 # held to the front, eyes over the rim
+    return walk(t, lean=.16, h1=(3, -13), h2=(6, -13 + .5 * S(2 * t * TAU)), front=shield(1.5, 0, .03 * S(2 * t * TAU)))
+def walk_shield_up(t):              # held flat overhead, like a tray
+    b = .6 * S(2 * t * TAU)
+    def lid(pen, v):
+        y = -29.5 + b; pts = [(-11, y + 1), (-9, y - 2.4), (0, y - 4), (9, y - 2.4), (11, y + 1)]
+        pen.poly(pts); pen.line([pts[0], pts[4]], 1, v["edge"], False); pen.dot(0, y - 1.6, 1.4, v["edge"], False)
+    return walk(t, nod=-.3, lean=.03, h1=(-4, -28 + b), h2=(5, -28 + b), eb1=1, eb2=-1, front=lid)
+def walk_bow(t):
+    return walk(t, h2=(6, -12 + .6 * S(2 * t * TAU)), front=bow(0))
+def halt(t):                        # one palm out, a whistle in his teeth
+    s = S(t * TAU); blow = t < .4
+    def whistle(pen, v):
+        x, y = v["head"][0] + 4.2, v["head"][1] + 1.4; pen.line([(x - 1, y), (x + 2.6, y)], 1.7)
+        if blow:
+            for a in (-.5, 0, .5): pen.line([(x + 5 + C(a) * 1, y + S(a) * 3), (x + 5 + C(a) * 4, y + S(a) * 6)], 1)
+    def palm(pen, v):
+        h = v["h2"]; 
+        for a in (-.5, 0, .5): pen.line([h, (h[0] + 3 * S(a) + 1, h[1] - 3.4 * C(a))], 1.3)
+    return dict(hip=(-1, -11 + .2 * s), lean=-.08, f1=(-5, 0), f2=(3.5, 0), h1=(-4, -11), h2=(8.4, -17 + .5 * s), eb1=-1, eb2=1, front=both(palm, whistle), face="o")
+def nail(t):
+    a = -2.2 + 2.3 * (1 - (1 - min(t / .4, 1)) ** 2) if t < .4 else .1 - 2.3 * ((t - .4) / .6)
+    def ham(pen, v):
+        h = v["h2"]; d = (C(a), S(a)); n = (-d[1], d[0]); q = lambda k, b: (h[0] + d[0] * k + n[0] * b, h[1] + d[1] * k + n[1] * b)
+        pen.line([q(-2, 0), q(7, 0)], 1.5); pen.poly([q(5.4, -3.4), q(9, -3.4), q(9, 3.4), q(5.4, 3.4)])
+    return dict(hip=(-2, -9.6), lean=.22, f1=(-6, 0), f2=(3, 0), h1=(7, -10), h2=(2 + 4 * C(a), -15 + 4 * S(a)), eb=1, front=ham)
 def walk_ladder(t):
     return walk(t, h1=(-6, -27 + .6 * S(2 * t * TAU)), h2=(6, -27 + .6 * S(2 * t * TAU)), eb1=1, eb2=-1)
 def rungs(t):                       # seen from behind, hand over hand
@@ -265,6 +288,6 @@ def idle(t):
     return dict(hip=(0, -11 + .3 * s), nod=.08 * s, f1=(-2.5, 0), f2=(2.5, 0), h1=(-3.6, -11), h2=(3.6, -11), eb1=-1, eb2=1)
 
 ANIMS = [("WALK", 12, walk), ("WTORCH", 12, walk_torch), ("WFORK", 12, walk_fork), ("CLIMB", 8, climb), ("FALL", 6, fall), ("RAPPEL", 12, rappel), ("SLIDE", 8, slide),
-         ("SHIELD", 10, shield_), ("WLADDER", 12, walk_ladder), ("RUNGS", 8, rungs), ("HEAVE", 6, heave), ("BASH", 10, bash), ("AUGER", 16, auger), ("SPLAT", 16, splat), ("FLEE", 10, flee),
+         ("WSHIELD", 12, walk_shield), ("WSHUP", 12, walk_shield_up), ("WBOW", 12, walk_bow), ("HALT", 8, halt), ("NAIL", 8, nail), ("WLADDER", 12, walk_ladder), ("RUNGS", 8, rungs), ("HEAVE", 6, heave), ("BASH", 10, bash), ("AUGER", 16, auger), ("SPLAT", 16, splat), ("FLEE", 10, flee),
          ("TUMBLE", 12, tumble), ("FLAIL", 6, flail), ("YOW", 10, yow), ("CHEER", 8, cheer), ("SHRUG", 10, shrug), ("SPLASH", 8, splash),
          ("SQUASH", 12, squash), ("AIDLE", 6, archer_idle), ("ADRAW", 6, archer_draw), ("LEVER", 6, lever), ("IDLE", 8, idle)]
