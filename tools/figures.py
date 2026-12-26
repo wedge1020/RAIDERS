@@ -6,7 +6,7 @@ ANIMS lists every animation: name -> (frame count, pose function of 0..1).
 import math
 S, C, PI = math.sin, math.cos, math.pi
 TAU = 2 * PI
-INK, PAPER, FIRE1, FIRE2, FIRE3 = (.07, .065, .06), (.985, .97, .935), (.86, .27, .07), (.97, .58, .12), (1, .88, .42)
+INK, PAPER, FIRE1, FIRE2, FIRE3, WATER = (.07, .065, .06), (.985, .97, .935), (.86, .27, .07), (.97, .58, .12), (1, .88, .42), (.42, .66, .80)
 LEG, ARM, TORSO, HEAD = 5.9, 4.7, 8.6, 4.1
 
 
@@ -100,21 +100,27 @@ def torch_at(t, key="h2", dx=2, dy=-8):
         flame(pen, h[0] + dx, h[1] + dy, 7, t)
     return f
 
-def fork_at(ang, key="h2", back=9, fwd=12):
-    def f(pen, v):
-        h = v[key]; d = (C(ang), S(ang)); n = (-d[1], d[0])
-        q = lambda a, b: (h[0] + d[0] * a + n[0] * b, h[1] + d[1] * a + n[1] * b)
-        pen.line([q(-back, 0), q(fwd - 5, 0)], 1.5)
-        pen.line([q(fwd - 5, -3), q(fwd - 5, 3)], 1.3)
-        for b in (-3, 0, 3): pen.line([q(fwd - 5, b), q(fwd, b)], 1.2)
-    return f
-
 def tool_at(ang, kind, key="h2"):
     def f(pen, v):
         h = v[key]; d = (C(ang), S(ang)); n = (-d[1], d[0])
         q = lambda a, b: (h[0] + d[0] * a + n[0] * b, h[1] + d[1] * a + n[1] * b)
         pen.line([q(-3, 0), q(9, 0)], 1.5)
         if kind == "pick": pen.line([q(7.5, -5.5), q(9.6, -2), q(9.6, 2), q(7.5, 5.5)], 1.9)
+    return f
+
+def balloon(pen, x, y, r=4, q=0):   # full of water, and not quite round
+    pen.line([(x, y - r - 1.4), (x, y - r)], 2.2); pen.poly([(x + C(a * TAU / 14) * r * (1 + q), y + S(a * TAU / 14) * r * (1.06 - q) + (.8 if S(a * TAU / 14) > .3 else 0)) for a in range(14)], WATER)
+    pen.dot(x - r * .35, y - r * .4, r * .24, PAPER, False)
+def ball_at(key="h2", dx=1, dy=-4.4, q=0):
+    def f(pen, v): h = v[key]; balloon(pen, h[0] + dx, h[1] + dy, 4, q)
+    return f
+def ropes(k=0):                     # round and round him, arms and all
+    def f(pen, v):
+        a, b = v["hip"], v["neck"]
+        for i in range(3):
+            u = .3 + i * .22; x, y = a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u
+            pen.line([(x - 4.4, y + .5 + k), (x + 4.4, y - .5 + k)], 1.7, FIRE2)
+        x, y = a[0] + (b[0] - a[0]) * .5, a[1] + (b[1] - a[1]) * .5; pen.line([(x - 4.4, y), (x - 7, y - 2.4)], 1.4, FIRE2); pen.line([(x - 4.4, y), (x - 7.4, y + 1.6)], 1.4, FIRE2)
     return f
 
 def shield(x, y, ang=0):
@@ -174,7 +180,6 @@ def walk(t, **k):
                 h1=(1.4 - 5.6 * s, up(-s)), h2=(1.4 + 5.6 * s, up(s)), eb=1), **k)
 
 def walk_torch(t): return walk(t, h2=(6.5, -17 + S(2 * t * TAU)), mid=torch_at(t))
-def walk_fork(t): return walk(t, h2=(6, -13 + .8 * S(2 * t * TAU)), h1=(1, -12), mid=fork_at(-.16 + .05 * S(2 * t * TAU), "h2", 13, 14), look=1.8)
 def climb(t):
     s = S(t * TAU); q = C(t * TAU)
     return dict(hip=(-1, -12 - .8 * abs(s)), lean=.12, nod=-.35, f1=(4, -3 - 3.2 * s), f2=(4, -3 + 3.2 * s), h1=(5, -23 + 4 * s), h2=(5, -23 - 4 * s), kb=-1, eb=1)
@@ -203,16 +208,6 @@ def walk_shield_up(t):              # held flat overhead, like a tray
     return walk(t, nod=-.3, lean=.03, h1=(-4, -28 + b), h2=(5, -28 + b), eb1=1, eb2=-1, front=lid)
 def walk_bow(t):
     return walk(t, h2=(6, -12 + .6 * S(2 * t * TAU)), front=bow(0))
-def halt(t):                        # one palm out, a whistle in his teeth
-    s = S(t * TAU); blow = t < .4
-    def whistle(pen, v):
-        x, y = v["head"][0] + 4.2, v["head"][1] + 1.4; pen.line([(x - 1, y), (x + 2.6, y)], 1.7)
-        if blow:
-            for a in (-.5, 0, .5): pen.line([(x + 5 + C(a) * 1, y + S(a) * 3), (x + 5 + C(a) * 4, y + S(a) * 6)], 1)
-    def palm(pen, v):
-        h = v["h2"]; 
-        for a in (-.5, 0, .5): pen.line([h, (h[0] + 3 * S(a) + 1, h[1] - 3.4 * C(a))], 1.3)
-    return dict(hip=(-1, -11 + .2 * s), lean=-.08, f1=(-5, 0), f2=(3.5, 0), h1=(-4, -11), h2=(8.4, -17 + .5 * s), eb1=-1, eb2=1, front=both(palm, whistle), face="o")
 def nail(t):
     a = -2.2 + 2.3 * (1 - (1 - min(t / .4, 1)) ** 2) if t < .4 else .1 - 2.3 * ((t - .4) / .6)
     def ham(pen, v):
@@ -249,21 +244,9 @@ def flee(t):
     return dict(hip=(0, -11.5 + 1.2 * s), lean=.26, nod=-.2, f1=f1, f2=f2, h1=(-5, -26 + 2 * s), h2=(6, -25 - 2 * s), eb1=1, eb2=-1, front=both(shorts, flag_at(t)), face="!")
 def tumble(t):
     return dict(rot=t * TAU, hip=(-1, -11), lean=.5, nod=.5, f1=(4, -8), f2=(6, -5), h1=(5, -9), h2=(7, -12), kb=-1, eb=1, face="!" if t < .5 else "^")
-def flail(t):
-    s = S(t * TAU)
-    return dict(rot=.5, hip=(0, -12), lean=0, f1=(-6 + 3 * s, -2), f2=(5 - 3 * s, -1), h1=(-8, -22 - 5 * s), h2=(8, -22 + 5 * s), eb1=1, eb2=-1, face="!")
-def yow(t):
-    s = abs(S(t * TAU)); 
-    def arrow(pen, v):
-        h = v["hip"]; pen.line([(h[0] - 1, h[1] + 1), (h[0] - 13, h[1] - 5)], 1.2)
-        for d in (0, 2.2): pen.line([(h[0] - 13 + d, h[1] - 5 + d * .5), (h[0] - 16 + d, h[1] - 3.4 + d * .5)], 1); pen.line([(h[0] - 13 + d, h[1] - 5 + d * .5), (h[0] - 14 + d, h[1] - 9 + d * .5)], 1)
-    return dict(hip=(1, -11 - 6 * s), lean=.35, nod=-.5, f1=(-3, -5 * s), f2=(5, -7 * s), h1=(-3, -9 - 6 * s), h2=(-1, -10 - 6 * s), eb=-1, back=arrow, face="!")
 def cheer(t):
     s = abs(S(t * TAU))
     return dict(hip=(0, -11 - 4 * s), f1=(-3, -4 * s), f2=(3, -4 * s), h1=(-7, -28 - 3 * s), h2=(7, -28 - 3 * s), eb1=1, eb2=-1, face="^")
-def shrug(t):
-    s = min(1, S(t * PI) * 1.6)
-    return dict(hip=(0, -11), lean=0, nod=.25 * s, f1=(-2.5, 0), f2=(2.5, 0), h1=(-4 - 4 * s, -11 - 6 * s), h2=(4 + 4 * s, -11 - 6 * s), eb1=-1, eb2=1, look=0)
 def splash(t):
     s = S(t * TAU)
     return dict(hip=(0, -5 + s), lean=.15 * s, f1=(-3, 2), f2=(3, 2), h1=(-7 - s, -20 + 4 * s), h2=(7 - s, -20 - 4 * s), eb1=1, eb2=-1, face="!")
@@ -271,11 +254,13 @@ def squash(t):
     if t < .5: return dict(sq=(1.9, .16), hip=(0, -11), f1=(-5, 0), f2=(5, 0), h1=(-8, -18), h2=(8, -18), eb1=1, eb2=-1, face="x")
     k = (t - .5) * 2; w = S(k * TAU * 1.5) * (1 - k) * .3
     return dict(sq=(1.9 - .9 * k - w, .16 + .84 * k + w), hip=(0, -11), f1=(-4, 0), f2=(4, 0), h1=(-7, -14), h2=(7, -14), eb1=1, eb2=-1, face="x")
-def bow(k, t=0):
+def bow(k, t=0):                    # a slingshot, big enough for a water balloon; k: drawn
     def f(pen, v):
-        h = v["h2"]; pen.line([(h[0] - 3, h[1] - 9), (h[0] + .6, h[1] - 5), (h[0] + 1.2, h[1]), (h[0] + .6, h[1] + 5), (h[0] - 3, h[1] + 9)], 1.5)
-        pen.line([(h[0] - 3, h[1] - 9), v["h1"] if k else (h[0] - 3, h[1]), (h[0] - 3, h[1] + 9)], .7)
-        if k: pen.line([v["h1"], (h[0] + 5, h[1])], 1.1)
+        h = v["h2"]; pen.line([(h[0], h[1] + 3), (h[0], h[1] - 3)], 2)
+        pen.line([(h[0] - 1.4, h[1] - 10), (h[0], h[1] - 3), (h[0] + 3.4, h[1] - 9)], 1.9)
+        p = (v["h1"][0], v["h1"][1] - 5) if k else (h[0] - 1.6, h[1] - 5)
+        for e in ((h[0] - 1.4, h[1] - 9.6), (h[0] + 3.4, h[1] - 8.6)): pen.line([e, p], .9)
+        if k: balloon(pen, p[0] + 1, p[1], 3.8)
     return f
 def archer_idle(t):
     s = S(t * TAU)
@@ -306,45 +291,80 @@ def swing(t):                       # a hook on a rope, round and round overhead
         g = v["h1"]
         for r in (3.4, 1.8): pen.line([(g[0] + C(b * TAU / 10) * r, g[1] + 2 + S(b * TAU / 10) * r) for b in range(11)], 1.2)
     return dict(hip=(-.5 + .6 * C(a), -11), lean=-.12 + .05 * S(a), nod=-.3, f1=(-5, 0), f2=(4, 0), h1=(-5, -10), h2=(4 + C(a), -26 + .7 * S(a)), eb1=-1, eb2=-1, front=f)
-def guard(t):                       # leaning on nothing, looking about
-    s = S(t * TAU)
-    return dict(hip=(0, -11 + .3 * s), nod=.06 * s, look=1.5 + .8 * s, f1=(-3.4, 0), f2=(3.4, 0), h1=(-3.6, -11), h2=(5.4, -14 + .3 * s), eb1=-1, eb2=1, mid=fork_at(-1.5 + .02 * s, "h2", 14, 14))
 def scoop(t):
     k = S(t * PI)
     return dict(hip=(-2.5, -9.5 + 2 * k), lean=.35 + .75 * k, nod=-.25 * k, f1=(-5, 0), f2=(2.5, 0), h1=(6, -9 + 6 * k), h2=(8, -8 + 5 * k), eb=1)
 def sit(t):                         # on the ground, hands to the fire
     s = S(t * TAU)
     return dict(hip=(-2, -2.6), lean=.14 + .03 * s, nod=.05 * s, f1=(4.4, 0), f2=(6.4, 0), h1=(5.4, -7.6 + .5 * s), h2=(7, -8.4 - .5 * s), kb=-1, eb=1, face="^" if t < .5 else "o")
+def low(p, dy):                     # the whole pose this much further down
+    q = dict(p)
+    for k in ("hip", "f1", "f2", "h1", "h2"): q[k] = (p[k][0], p[k][1] + dy)
+    return q
 def nap(t):                         # flat out, one z at a time
     s = S(t * TAU)
-    return dict(rot=-1.42, rotc=(0, -4), hip=(2, -10 + .3 * s), lean=0, f1=(1, 1), f2=(3.4, .4), h1=(3.5, -14), h2=(5 + .4 * s, -13), kb=-1, eb=1, look=0, zed=t)
-
-def run(t, **k):                    # flat out: long stride, both feet off the ground, arms pumping
-    f1, f2 = legs(t, 9.5, 6.5); s = C(t * TAU)
-    return dict(dict(hip=(0, -11.6 - 1.5 * abs(S(2 * t * TAU))), lean=.36, nod=-.16, f1=f1, f2=f2,
-                h1=(3 - 6.5 * s, -14 - 3 * max(0, -s)), h2=(3 + 6.5 * s, -14 - 3 * max(0, s)), eb=1), **k)
-def run_fork(t): return run(t, h2=(7, -13 + S(2 * t * TAU)), h1=(1.5, -12.5), mid=fork_at(-.1 + .06 * S(2 * t * TAU), "h2", 13, 14))
-def run_torch(t): return run(t, h2=(8, -18 + S(2 * t * TAU)), mid=torch_at(t, dx=-1, dy=-8))
-def run_bow(t): return run(t, h2=(7.5, -13 + S(2 * t * TAU)), front=bow(0))
-def run_shield(t): return run(t, lean=.28, h1=(4, -13), h2=(7, -13 + S(2 * t * TAU)), front=shield(1.5, 0, .05 * S(2 * t * TAU)))
-def run_hook(t):                    # the coil over one arm
-    def f(pen, v): w = dict(v); w["h2"] = (v["h2"][0], v["h2"][1] + 2); coil(pen, w)
-    return run(t, h2=(6, -13 + S(2 * t * TAU)), front=f)
-def look(t):                        # flat on his stomach, binoculars up
+    return dict(hip=(1, -1.2 + .2 * s), lean=-1.5, nod=-.05, f1=(11.5, .4), f2=(12.6, .6), h1=(-2, -3.4 + .4 * s), h2=(0, -3.2 + .4 * s), kb=1, eb=-1, look=0, zed=t)
+def guard(t):                       # tossing one up and catching it
+    s = S(t * TAU); up = max(0, S(t * TAU)) * 9
+    def f(pen, v): h = v["h2"]; balloon(pen, h[0] + .6, h[1] - 4.4 - up, 4, .12 * C(t * TAU * 2))
+    return dict(hip=(0, -11 + .3 * s), nod=-.1 * max(0, s), look=1.5, f1=(-3.4, 0), f2=(3.4, 0), h1=(-3.6, -11), h2=(6.4, -13 - .8 * s), eb1=-1, eb2=1, front=f)
+def walk_ball(t): return walk(t, h2=(7.5, -13.5 + .8 * S(2 * t * TAU)), h1=(-1, -12), front=ball_at(), look=1.8)
+def run_ball(t): return run(t, h2=(9, -14.5 + S(2 * t * TAU)), front=ball_at(dx=.8))
+def throw(t):                       # wind up, let go (a third of the way through), follow through
+    if t < .32:
+        k = t / .32; return dict(hip=(-1 - 1.4 * k, -10.6), lean=-.1 - .22 * k, nod=.1, f1=(-6, 0), f2=(4, -2.4 * k), h1=(6, -15), h2=(-2 - 5 * k, -21 - 2 * k), eb1=1, eb2=-1, front=ball_at(dx=-.6, dy=-4))
+    k = min(1, (t - .32) / .3); r = max(0, (t - .7) / .3)
+    return dict(hip=(-2 + 3.4 * k - 1.4 * r, -10.4), lean=-.3 + .75 * k - .4 * r, nod=-.1, f1=(-6, 0), f2=(4.5, 0), h1=(-1, -11), h2=(-4 + 12 * k - 4 * r, -24 + 9 * k + 2 * r), eb1=-1, eb2=1, face="!" if k < 1 else "^")
+def drops(t, n=7, wide=9):
+    def f(pen, v):
+        for i in range(n):
+            q = (t + i * .37) % 1; pen.dot(-wide + (i * 5.3) % (2 * wide), -25 + (i * 3.1) % 7 + q * 22, 1.1, WATER, False)
+        pen.poly([(-9, .4), (-4, -1.2), (5, -1), (10, .6), (3, 1.4), (-5, 1.4)], WATER, False)
+    return f
+def soaked(t):                      # wet through, holding his arms away from himself
+    s = S(t * TAU * 2)
+    return dict(hip=(0, -10.6), lean=.05, nod=.18 + .12 * s, f1=(-3.4, 0), f2=(3.4, 0), h1=(-7.4, -12 + .5 * s), h2=(7.4, -12 - .5 * s), eb1=-1, eb2=1, face="!", back=drops(t), look=.6)
+def hop(t):                         # tied up, off to join the others
+    s = S(t * PI)
+    return dict(hip=(0, -10.4 - 5.5 * s), lean=.1 + .1 * s, nod=.1, f1=(-1 - 2 * s, -4.5 * s), f2=(1.4 - 2 * s, -4.5 * s), h1=(-1.6, -13 - 5 * s), h2=(1.6, -13 - 5 * s), eb1=-1, eb2=1, front=ropes(), face="!")
+def tied(t):                        # on the ground, going nowhere
+    s = S(t * TAU)
+    return dict(hip=(-1, -1.2), lean=-.05 + .1 * s, nod=.16 - .1 * s, f1=(7.6, .4), f2=(9.4, .5), h1=(-2.4, -4.6), h2=(1.2, -4.4), kb=-1, eb1=-1, eb2=1, front=ropes(), look=1.4 * C(t * TAU), face="o")
+def rope_up(t):                     # hand over hand, walking up the wall
+    s = S(t * TAU)
+    return dict(hip=(-3.4, -9.5 - .5 * abs(s)), lean=-.34 + .04 * s, nod=-.1, f1=(5.4, -5 - 2.6 * s), f2=(5.4, -5 + 2.6 * s), h1=(0, -20 + 4 * s), h2=(0, -20 - 4 * s), eb1=1, eb2=1, kb=-1,
+                back=lambda pen, v: pen.line([(0, -27), (0, -12), (-1.4, -2), (-1, 4)], 1.1), face="!" if t < .5 else "o")
+def lying(k):                       # flat on his stomach, propped on his elbows
+    return dict(hip=(-7, -.9), lean=1.22, nod=-.98 + k, f1=(-18.4, .5), f2=(-17.6, 1), h1=(5, -5.6), h2=(6.4, -5.2), kb=1, eb1=-1, eb2=-1)
+def look(t):                        # binoculars up
     a = .22 * S(t * TAU)
     def eyes(pen, v):
         x, y = v["head"][0] + 3, v["head"][1] - .8; dx, dy = C(a), S(a) * .6
         pen.line([(x + .6, y), (x + 3, y)], 1.6)
         for q in (-1.7, 1.7): pen.line([(x + 2.6, y + q), (x + 2.6 + 6 * dx, y + q + 6 * dy)], 2.7)
         for q in (-1.7, 1.7): pen.dot(x + 2.8 + 6.4 * dx, y + q + 6.4 * dy, 1.3, FIRE3)
-    return dict(hip=(-7, -2.7), lean=1.22, nod=-.98 + a * .3, f1=(-18.4, -.8), f2=(-17.6, 0), h1=(5, -8.6), h2=(6.4, -8), kb=1, eb1=-1, eb2=-1, front=eyes, look=6)
+    return dict(lying(a * .3), front=eyes, look=6)
+def wait(t):                        # nothing to look through: he watches the other one, and waggles a foot
+    s = S(t * TAU)
+    return dict(lying(.12 * s), f2=(-17, .8 - 3.4 * max(0, s)), h1=(4, .6), h2=(6.6, .8))
 def signal(t):                      # up on one knee, beckoning behind him
     s = S(t * TAU)
-    return dict(hip=(-1, -7), lean=-.08, nod=-.05, look=-1.2, f1=(-7, 0), f2=(4, 0), h1=(-6.5 - 3 * s, -20 - 2.4 * C(t * TAU)), h2=(4.4, -8.4), kb=-1, eb1=1, eb2=1, face="^")
+    return dict(hip=(-1, -6.2), lean=-.08, nod=-.05, look=-1.2, f1=(-7, .4), f2=(4, .2), h1=(-6.5 - 3 * s, -19.2 - 2.4 * C(t * TAU)), h2=(4.4, -7.6), kb=-1, eb1=1, eb2=1, face="^")
 
-ANIMS = [("WALK", 12, walk), ("WTORCH", 12, walk_torch), ("WFORK", 12, walk_fork), ("CLIMB", 8, climb), ("FALL", 6, fall), ("RAPPEL", 12, rappel), ("SLIDE", 8, slide),
-         ("WSHIELD", 12, walk_shield), ("WSHUP", 12, walk_shield_up), ("WBOW", 12, walk_bow), ("HALT", 8, halt), ("NAIL", 8, nail), ("WLADDER", 12, walk_ladder), ("RUNGS", 8, rungs), ("HEAVE", 6, heave), ("BASH", 10, bash), ("AUGER", 16, auger), ("SPLAT", 16, splat), ("FLEE", 10, flee),
-         ("TUMBLE", 12, tumble), ("FLAIL", 6, flail), ("YOW", 10, yow), ("CHEER", 8, cheer), ("SHRUG", 10, shrug), ("SPLASH", 8, splash),
+def run(t, **k):                    # flat out: long stride, both feet off the ground, arms pumping
+    f1, f2 = legs(t, 9.5, 6.5); s = C(t * TAU)
+    return dict(dict(hip=(0, -11.6 - 1.5 * abs(S(2 * t * TAU))), lean=.36, nod=-.16, f1=f1, f2=f2,
+                h1=(3 - 6.5 * s, -14 - 3 * max(0, -s)), h2=(3 + 6.5 * s, -14 - 3 * max(0, s)), eb=1), **k)
+def run_torch(t): return run(t, h2=(8, -18 + S(2 * t * TAU)), mid=torch_at(t, dx=-1, dy=-8))
+def run_bow(t): return run(t, h2=(7.5, -13 + S(2 * t * TAU)), front=bow(0))
+def run_shield(t): return run(t, lean=.28, h1=(4, -13), h2=(7, -13 + S(2 * t * TAU)), front=shield(1.5, 0, .05 * S(2 * t * TAU)))
+def run_hook(t):                    # the coil over one arm
+    def f(pen, v): w = dict(v); w["h2"] = (v["h2"][0], v["h2"][1] + 2); coil(pen, w)
+    return run(t, h2=(6, -13 + S(2 * t * TAU)), front=f)
+ANIMS = [("WALK", 12, walk), ("WTORCH", 12, walk_torch), ("WBALL", 12, walk_ball), ("CLIMB", 8, climb), ("FALL", 6, fall), ("RAPPEL", 12, rappel), ("SLIDE", 8, slide),
+         ("WSHIELD", 12, walk_shield), ("WSHUP", 12, walk_shield_up), ("WBOW", 12, walk_bow), ("NAIL", 8, nail), ("WLADDER", 12, walk_ladder), ("RUNGS", 8, rungs), ("HEAVE", 6, heave), ("BASH", 10, bash), ("AUGER", 16, auger), ("SPLAT", 16, splat), ("FLEE", 10, flee),
+         ("TUMBLE", 12, tumble), ("SOAKED", 10, soaked), ("CHEER", 8, cheer), ("SPLASH", 8, splash),
          ("SQUASH", 12, squash), ("AIDLE", 6, archer_idle), ("ADRAW", 6, archer_draw), ("LEVER", 6, lever), ("IDLE", 8, idle),
          ("WSACK", 12, walk_sack), ("SWING", 8, swing), ("GUARD", 8, guard), ("SCOOP", 8, scoop), ("SIT", 8, sit), ("NAP", 8, nap),
-         ("RUN", 10, run), ("RFORK", 10, run_fork), ("RTORCH", 10, run_torch), ("RBOW", 10, run_bow), ("RSHIELD", 10, run_shield), ("RHOOK", 10, run_hook), ("LOOK", 10, look), ("SIGNAL", 8, signal)]
+         ("RUN", 10, run), ("RBALL", 10, run_ball), ("RTORCH", 10, run_torch), ("RBOW", 10, run_bow), ("RSHIELD", 10, run_shield), ("RHOOK", 10, run_hook), ("LOOK", 10, look), ("SIGNAL", 8, signal),
+         ("THROW", 8, throw), ("HOP", 10, hop), ("TIED", 8, tied), ("ROPEUP", 8, rope_up), ("WAIT", 8, wait)]

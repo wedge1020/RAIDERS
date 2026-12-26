@@ -39,7 +39,7 @@ end
 function menu_item(i, x, y, s)
     if i == sel then
         ioports.gpu.texture = T_BLACK
-        put(A_WFORK + (st_t // 4) % 12, x - text_w(P_FONTBI, s) // 2 - 26, y + 24)
+        put(A_WBALL + (st_t // 4) % 12, x - text_w(P_FONTBI, s) // 2 - 26, y + 24)
         text_c(P_FONTBI, x, y, s)
     else
         alpha(130)
@@ -74,7 +74,7 @@ function title_frame()
         ioports.gpu.texture = T_BLACK
         for i = 0, 7 do
             local g = A_WALK
-            if i % 3 == 0 then g = A_WTORCH elseif i % 3 == 1 then g = A_WFORK end
+            if i % 3 == 0 then g = A_WTORCH elseif i % 3 == 1 then g = A_WBALL end
             put(g + (st_t // 3 + i * 5) % 12, p * 2 - 180 - i * 30, 280)
         end
     else
@@ -82,7 +82,7 @@ function title_frame()
         ioports.gpu.texture = T_BLACK
         for i = 0, 5 do put_d(A_FLEE + (st_t // 3 + i * 3) % N_FLEE, 640 - p * 2 + i * 32, 280, -1) end
         ioports.gpu.texture = T_WHITE
-        for i = 0, 9 do put_d(A_WFORK + (st_t // 3 + i * 5) % 12, 880 - p * 2 + i * 28, 280, -1) end
+        for i = 0, 9 do put_d(A_WBALL + (st_t // 3 + i * 5) % 12, 880 - p * 2 + i * 28, 280, -1) end
     end
     local y = 66
     if st_t < 40 then y = 66 - (40 - st_t) * (40 - st_t) // 8 end
@@ -178,12 +178,14 @@ function how_frame()                           -- sel is the page: 1 the rules, 
     sheet(14, 6, 610, 310)
     if sel == 1 then
         text_c(P_FONTBI, 320, 18, TX[X_HOW])
-        for i = 0, 2 do text(P_FONTSI, 30, 58 + i * 20, TX[X_RULES + i]) end
-        for i = 3, 8 do text(P_FONTSI, 30, 82 + i * 22, TX[X_RULES + i]) end
+        for i = 0, 4 do text(P_FONTSI, 30, 54 + i * 19, TX[X_RULES + i]) end
+        for i = 5, 10 do text(P_FONTSI, 30, 60 + i * 21, TX[X_RULES + i]) end
         ioports.gpu.texture = T_BLACK
         put(A_WSACK + (st_t // 4) % 12, 510, 210)
         put(A_SWING + (st_t // 2) % N_SWING, 546, 210)
         put(A_SIT + (st_t // 9) % N_SIT, 582, 210)
+        put(A_GUARD + (st_t // 6) % N_GUARD, 510, 262)
+        put_d(A_TIED + (st_t // 8) % N_TIED, 564, 262, -1)
         text_c(P_FONTSP, 320, 334, TX[X_MORE])
     else
         for j = 1, NJOB do
@@ -311,7 +313,7 @@ function result_frame()
     else
         text_c(P_FONTBI, 320, y + 14, TX[X_LOST])
         ioports.gpu.texture = T_BLACK
-        for i = 0, 3 do put_d(A_FLEE + (play_t // 3 + i * 3) % N_FLEE, 494 - (play_t * 2 + i * 40) % 350, y + 98, -1) end
+        for i = 0, 5 do put_d(A_TIED + (play_t // 8 + i * 3) % N_TIED, 248 + i * 29, y + 98, 1 - i % 2 * 2) end
         text_c(P_FONTSI, 320, y + 116, TX[X_LOSE_LINE + why - 1])
     end
     local x = 320 - (number_w(P_FONTSI, n_in) + number_w(P_FONTSI, LV.n) + text_w(P_FONTSI, TX[X_OF]) + text_w(P_FONTSI, TX[X_STANDING])) // 2

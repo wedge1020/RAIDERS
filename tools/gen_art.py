@@ -61,13 +61,14 @@ def keep(c, R, x, y, d, ours):
                 if R.random() < .42: xx = x0 + i * 14 + (r % 2) * 7 - 6; stroke(c, [(xx, yy), (xx + R.uniform(5, 11), yy)], 1.2, lo); 
         for i in range(8): stroke(c, [(x1 - 2 - i * .2, -8 - i * top / 9), (x1 - 9, -2 - i * top / 9)], 1, lo)
         c.restore(); stroke(c, [(x0 - 1, -top + 5), (x1 + 1, -top + 5)], 1.4, line if ours else INK)
-    tower(-14, 14, 118); tower(-46, 46, 70); tower(-56, -32, 96); tower(32, 56, 96)
-    for wx, wy in ((-44, -72), (44, -72), (0, -102), (-24, -48), (24, -48)):
+    top, side, mid = LV.front(y)                    # lower where there is little sky, so that the roof shows
+    tower(-14, 14, top); tower(-46, 46, mid); tower(-56, -32, side); tower(32, 56, side)
+    for wx, wy in [(-44, 24 - side), (44, 24 - side), (-24, 22 - mid), (24, 22 - mid)] + [(0, 16 - top)] * (top > 70):
         c.new_path(); c.move_to(wx - 3, wy + 6); c.line_to(wx - 3, wy - 2); c.arc(wx, wy - 2, 3, math.pi, 0); c.line_to(wx + 3, wy + 6); c.close_path(); c.set_source_rgb(*win); c.fill()
     for g, col in ((4, line if ours else INK), (0, (.05, .045, .04))):
         c.new_path(); w = 14 + g; c.move_to(-w, 0); c.line_to(-w, -24); c.arc(0, -24, w, math.pi, 0); c.line_to(w, 0); c.close_path(); c.set_source_rgb(*col); c.fill()
     for i in range(-1, 2): stroke(c, [(i * 7, -36 + abs(i) * 3), (i * 7, -29)], 1.6, (.55, .52, .47))
-    stroke(c, [(0, -133), (0, -162)], 2, INK)
+    stroke(c, [(0, -top - 15), (0, -top - 44)], 2, INK)
     c.restore()
 
 
@@ -119,8 +120,7 @@ def room_things(c, R, l):
             elif n % 3 == 1:                        # a banner
                 fill(c, [(x - 9, y - 2), (x + 9, y - 2), (x + 9, y + 26), (x, y + 19), (x - 9, y + 26)], PAPER, INK, 1.8)
                 stroke(c, [(x - 4, y + 4), (x + 4, y + 13)], 1.8, INK); stroke(c, [(x + 4, y + 4), (x - 4, y + 13)], 1.8, INK); stroke(c, [(x - 12, y - 2), (x + 12, y - 2)], 2.4, INK)
-            else:                                   # shields and swords
-                stroke(c, [(x - 11, y + 22), (x + 11, y + 2)], 2.2, INK); stroke(c, [(x + 11, y + 22), (x - 11, y + 2)], 2.2, INK)
+            else:                                   # a shield
                 fill(c, [(x - 7, y + 4), (x, y + 2), (x + 7, y + 4), (x + 6, y + 14), (x, y + 21), (x - 6, y + 14)], STONE, INK, 1.8)
             n += 1
 
@@ -170,7 +170,7 @@ def paint_level(c, i, l):
     if l.sally[:2] != l.keep[:2]: door(c, R, l.sally[0], l.sally[1], 1, False, loot=False)
     if l.home2: door(c, R, l.home2[0], l.home2[1], 1, True)
     if l.sally2: door(c, R, l.sally2[0], l.sally2[1], 1, False, loot=False)
-    if l.post != l.home[:2]: plinth(c, *l.post)
+    if l.phys: plinth(c, *l.post)
     if l.back != l.home[:2] and not (l.home2 and l.back == l.home2[:2]): door(c, R, l.back[0], l.back[1], 1, True)
     # moat
     c.save(); cells_path(c, g, (LV.MOAT,)); c.clip(); c.set_source_rgb(*WATER); c.paint()
@@ -360,10 +360,21 @@ def make_props():
             p.line([(math.cos(t) * 3, math.sin(t) * 3), (math.cos(t + .8) * 5, math.sin(t + .8) * 5)], 1, INK, False)
         outlined(c, d, INK, INK)
     for t in range(4): add("ROCK" if t == 0 else None, 22, 22, 11, 11, rock, t * TAU / 4 / 1.0)
-    def arrow(c):
-        def d(p): p.line([(-10, 0), (7, 0)], 1.4); p.poly([(5, -2.6), (10, 0), (5, 2.6)]); p.line([(-10, 0), (-13, -2.6)], 1.2); p.line([(-10, 0), (-13, 2.6)], 1.2); p.line([(-7.5, 0), (-10.5, -2.6)], 1.2); p.line([(-7.5, 0), (-10.5, 2.6)], 1.2)
-        outlined(c, d)
-    add("ARROW", 30, 10, 15, 5, arrow)
+    def ball(c, t, k=1): p = F.Pen(c, INK, INK); c.scale(k, k); F.balloon(p, 0, 0, 4.6, .16 * math.sin(t * TAU)); p.flush()
+    for t in range(4): add("BALLOON" if t == 0 else None, 18, 20, 9, 11, ball, t / 4)
+    add("DROP", 10, 11, 5, 6, ball, 0, .5)
+    def wet(c, t):                                  # a balloon has burst: drops fly, and fall
+        for i in range(13):
+            a = -math.pi * (i + .5) / 13; q = 5 + 17 * t * (.7 + .3 * (i * 7 % 5) / 4); x, y = math.cos(a) * q, math.sin(a) * q + 16 * t * t; z = (3.1 - i % 3 * .5) * (1 - t * .65)
+            for g_, col in ((1.2, INK), (0, F.WATER)): c.new_path(); c.arc(x, y, z + g_ * (1 - t * .5), 0, TAU); c.set_source_rgb(*col); c.fill()
+        if t < .3:
+            for g_, col in ((1.4, INK), (0, PAPER)): c.new_path(); c.arc(0, 0, 6.4 - 9 * t + g_, 0, TAU); c.set_source_rgb(*col); c.fill()
+    for t in range(6): add("WET" if t == 0 else None, 52, 46, 26, 27, wet, t / 6)
+    def stake(c):                                   # where prisoners are kept
+        for w, col in ((6, INK), (3, WOOD)): stroke(c, [(0, 1), (0, -24)], w, col)
+        for y in (-19, -16.4, -13.8): stroke(c, [(-3.6, y), (3.6, y - 1)], 3.6, INK); stroke(c, [(-3.4, y), (3.4, y - 1)], 1.7, F.FIRE2)
+        for w, col in ((3.4, INK), (1.6, F.FIRE2)): stroke(c, [(3, -15), (6.4, -9), (5, -4)], w, col)
+    add("STAKE", 18, 30, 8, 27, stake)
     def keg(c):
         def d(p):
             p.poly([(-7, 0), (-9, -8), (-7, -16), (7, -16), (9, -8), (7, 0)], WOOD)
@@ -386,22 +397,11 @@ def make_props():
         if t > .4:
             c.set_operator(cairo.OPERATOR_CLEAR); c.new_path(); c.arc(0, 0, 46 * (t - .4) * 1.55, 0, TAU); c.fill(); c.set_operator(cairo.OPERATOR_OVER)
     for t in range(8): add("BOOM" if t == 0 else None, 100, 100, 50, 50, boom, t / 8)
-    def scuffle(c, t):
-        q = random.Random(int(t * 80))
-        for i in range(7):                          # limbs sticking out
-            a = q.uniform(0, TAU); col, ed = (INK, PAPER) if i % 2 else (PAPER, INK); p = F.Pen(c, col, ed)
-            x, y = math.cos(a) * 11, -14 + math.sin(a) * 9; x2, y2 = math.cos(a) * 20, -14 + math.sin(a) * 16
-            p.line([(x, y), (x2, y2), (x2 + q.uniform(-4, 4), y2 + q.uniform(-4, 4))], 2.3); p.flush()
-        blobs = [(math.cos(i * TAU / 8 + t * 2) * 11, -13 + math.sin(i * TAU / 8 + t * 2) * 7, 6 + 1.6 * math.sin(i * 2 + t * TAU)) for i in range(8)] + [(0, -13, 11)]
-        for g, col in ((1.8, INK), (0, PAPER)):
-            for x, y, r in blobs: c.new_path(); c.arc(x, y, r + g, 0, TAU); c.set_source_rgb(*col); c.fill()
-        for i in range(4): a = i * 1.7 + t * TAU; stroke(c, [(math.cos(a) * 5, -13 + math.sin(a) * 4), (math.cos(a + 1) * 9, -13 + math.sin(a + 1) * 6)], 1.2, INK)
-    for t in range(8): add("SCUFFLE" if t == 0 else None, 52, 46, 26, 38, scuffle, t / 8)
     def flag(c, t, ours):
         a, b = (INK, PAPER) if ours else (PAPER, INK)
         top = [(i * 3.6, -9 + math.sin(t * TAU - i * .9) * 2 * i / 7) for i in range(8)]
         fill(c, top + [(x, y + 16 - i * .9) for i, (x, y) in reversed(list(enumerate(top)))], a, INK if not ours else INK, 1.8)
-        x, y = top[3][0], top[3][1] + 7                        # crest: crossed fork and torch
+        x, y = top[3][0], top[3][1] + 7                        # crest
         stroke(c, [(x - 4, y + 4), (x + 4, y - 4)], 1.5, b); stroke(c, [(x - 4, y - 4), (x + 4, y + 4)], 1.5, b)
     for own in (1, 0):
         for t in range(8): add(("FLAG1" if own else "FLAG2") if t == 0 else None, 32, 26, 2, 13, flag, t / 8, own)
@@ -436,8 +436,7 @@ def make_props():
         fill(c, [(2, 3), (40, 2), (41, 35), (1, 36)], base, INK, 2.4)
         if sel: stroke(c, [(4, 33.4), (38, 32.6)], 2.4, F.FIRE1)
     for s in range(3): add("CARD" if s == 0 else None, 43, 38, 0, 0, card, s == 1, s == 2)
-    lunge = F.walk(.02, lean=.3, h1=(2, -13), h2=(8, -13), mid=F.fork_at(-.05, "h2", 13, 13))
-    poses = [F.walk(.1, h2=(5, -15), h1=(1, -12), mid=F.flag_at(.1)), F.guard(.2), lunge, F.archer_draw(.9), F.walk_shield(.1), F.swing(.05), F.walk_ladder(.1), F.bash(.65), F.auger(.03), F.nail(.35), F.walk_torch(.1)]
+    poses = [F.walk(.1, h2=(5, -15), h1=(1, -12), mid=F.flag_at(.1)), F.guard(.2), F.throw(.2), F.archer_draw(.9), F.walk_shield(.1), F.swing(.05), F.walk_ladder(.1), F.bash(.65), F.auger(.03), F.nail(.35), F.walk_torch(.1)]
     def icon(c, p, i):
         c.scale(.8, .8)
         if i == 6:                                  # a short one, to fit the card

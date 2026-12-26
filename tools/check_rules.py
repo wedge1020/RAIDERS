@@ -26,19 +26,22 @@ function high(u, t)                            -- an arrow that comes down on u 
     end
 end
 function alive(u) if u.on == 1 and u.st < S_LOST then return 1 end return 0 end
+function ours_out() local k = 0; for i = 1, MAXU do if U[i].on == 1 and U[i].team == 0 then k = k + 1 end end return k end
 function rule_tests()
-    fresh(8)
-    local r = man(1, 260, P_RAID); tick(420); T[1] = FL[1].st
-    local g = man(0, r.x + 20, P_STAY); g.pluck = 3; tick(120); T[2] = FL[1].st; local lx = FL[1].x
-    recall(g); g.on = 0; men_home = men_home + 1
+    fresh(8); men_home = 2                     -- nobody up on the roof
+    local r = man(1, 260, P_RAID)
+    for i = 1, 900 do tick(1); if FL[1].st == F_CARRIED and r.st == S_WALK then break end end
+    tick(80); T[1] = FL[1].st
+    local g = man(0, r.x + 50, P_STAY); g.pluck = 3; tick(120); T[2] = FL[1].st; local lx = FL[1].x
+    g.on = 0; men_home = 3
     tick(200); T[3] = FL[1].st; if FL[1].x ~= lx then T[3] = 99 end
-    order_give(J_CLAIM, lx, 226, 0); tick(700); T[4] = FL[1].st * 100 + LV.n - men_home
+    order_give(J_CLAIM, lx, 226, 0); tick(900); T[4] = FL[1].st * 100 + ours_out()
     fresh(8); order_give(J_CLAIM, 900, 226, 0); tick(60); FL[2].st = F_LYING; FL[2].x = 700; r = man(1, 900, P_CHASE); tick(800); T[5] = FL[2].st
     local u = bearer(300); flat(465, -1, 1); tick(60); T[6] = alive(u)
     u = bearer(300); high(u, 34); tick(20); T[7] = u.guard * 10; tick(40); T[7] = T[7] + alive(u)
     u = bearer(300); high(u, 30); flat(u.x + 165, -1, 1); tick(70); T[8] = alive(u)
     u = bearer(300); r = man(1, 340, P_RAID); tick(300); T[9] = alive(u) * 10 + alive(r)
-    r = man(1, 340, P_RAID); tick(200); T[10] = alive(u)
+    r = man(1, 340, P_RAID); tick(200); T[10] = n_lost
     fresh(8); g = man(0, 300, P_STAY); g.pluck = 3; r = man(1, 340, P_RAID); r.pluck = 2; tick(150); T[11] = g.pluck * 10 + alive(r)
     fresh(8); for k = 1, 4 do set_cell(30, 30 - k, WALL) end r = man(1, 340, P_RAID); tick(200); T[12] = r.st * 10; tick(300); if cell(30, 29) == AIR then T[12] = T[12] + 1 end
     fresh(2); order_give(J_CLAIM, 0, 0, 0); tick(200); T[13] = LV.n - men_home + ORD[1].on * 10
@@ -46,7 +49,7 @@ function rule_tests()
     fresh(1); order_give(J_DIG, 386, 226, 0); tick(5500); T[15] = LV.n - men_home; if stones > 12 then T[15] = 100 + T[15] end
     fresh(8); order_give(J_CLAIM, 900, 226, 0)
     local a, b, z = 0, 0, 0
-    for i = 1, 500 do
+    for i = 1, 800 do
         tick(1)
         for k = 1, nu do
             local v = LU[k]
@@ -54,21 +57,36 @@ function rule_tests()
                 a = 1; z = k; flat(v.x + 120, -1, 1)
                 r = man(1, v.x + 90, P_RAID)
             end
-            if v.st == S_PRONE and v.role == 2 then b = 1 end
         end
         if a == 1 and i % 10 == 0 and T[17] == 0 and r.x < LU[z].x - 12 then T[17] = alive(LU[z]) * 10 + alive(r) end
     end
+    fresh(8); order_give(J_CLAIM, 900, 226, 0); a = 0; b = 0
+    for i = 1, 900 do
+        tick(1)
+        for k = 1, nu do
+            local v = LU[k]
+            if v.st == S_PRONE and v.at == 0 and v.t == 20 then if v.role == 1 then a = a + 1 else b = b + 1 end end
+        end
+    end
     T[16] = a * 10 + b
+    fresh(8); r = man(1, 260, P_RAID); tick(700); T[18] = FL[1].st * 100 + n_lost * 10 + r_held
+    fresh(8); order_give(J_CLAIM, 900, 226, 0); a = 0
+    for i = 1, 4000 do tick(1); if n_lost > a then a = n_lost end; if grabbed > 0 then break end end
+    T[19] = a * 10 + n_lost + FL[2].st * 100
+    fresh(8); n_held = 2; n_lost = 2; men_home = men_home - 2; g = man(0, PR[2].x - 8, P_STAY); tick(30); T[20] = n_lost * 10 + n_held; tick(1500); T[21] = LV.n - men_home
+    fresh(8); n_lost = LV.n; tick(2); T[22] = over * 10 + why
     test_end()
 end
 T = {}
-for i = 1, 17 do T[i] = 0 end
+for i = 1, 22 do T[i] = 0 end
 '''
 WANT = [("a rival takes our flag", {1}), ("he is stopped and drops it", {2}), ("it stays where it fell", {2}), ("a claim crew walks it home, and goes in", {0}),
-        ("their chaser carries theirs back", {0}), ("a shield stops an arrow from the front", {1}), ("it goes up for one from above", {1}),
-        ("one of each, together, is too much", {0}), ("it holds one rival, unhurt", {11}), ("two rivals are too much", {0}), ("a guard of three beats a two, with one left", {10}),
+        ("their chaser carries theirs back", {0}), ("a shield stops a balloon from the front", {1}), ("it goes up for one from above", {1}),
+        ("one of each, together, is too much", {0}), ("it holds one rival, unhurt", {11}), ("two rivals are too much", {1}), ("a guard of three beats a two, with one left", {10}),
         ("a wall holds a rival up, for a while", {131}), ("no way there: nobody goes", {0}), ("a recalled archer brings his bow back", {12}), ("diggers bring stones, and themselves, home", {100}),
-        ("a claim is a relay: both drop flat on the way", {11}), ("flat on the ground, arrows and rivals go by", {11})]
+        ("a claim is a leapfrog: each in turn lies down with the binoculars", {11, 21, 22, 32, 33}), ("flat on the ground, balloons and rivals go by", {11}),
+        ("a lookout on our roof and a rival soak each other; the flag stays", {11}), ("their guard costs one man, who is free when the flag is taken", {110}),
+        ("one of us at their camp sets our prisoners free", {0}), ("and they go home", {1}), ("all caught: lost at once", {23})]
 d = tempfile.mkdtemp(prefix="rules_")
 try:
     out = "".join("    T%d = T[%d]\n" % (i, i) for i in range(1, len(WANT) + 1))

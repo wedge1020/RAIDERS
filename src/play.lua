@@ -22,8 +22,8 @@ function level_start(n, demo)
     r_out, n_rivals = 0, 0
     flag_home(1); flag_home(2)
     r_late, chasers, watch = 0, 0, 0
-    roof_y = roof_over(home_x, home_y)
     grabbed, stolen = 0, 0             -- when theirs was first taken; ours is gone for good
+    castle_load()
     things_load(LV)
     for j = 1, NJOB do job_left[j] = LV.jobs[j] end
     job = 1
@@ -34,7 +34,7 @@ function level_start(n, demo)
     taken = 0                          -- their flag is home (tick it happened)
     over = 0                           -- 0 playing, 1 won, 2 lost; over_t counts
     over_t = 0
-    why = 0                            -- 1 rivals, 2 time, 3 too few left
+    why = 0                            -- 1 rivals, 2 time, 3 everybody is a prisoner
     shake = 0
     frozen = 0
     cur_x, cur_y, cur_v = home_x + home_d * 70, home_y - 14, 0
@@ -63,16 +63,22 @@ function fields_start()
     if keep_x ~= goal_x or keep_y ~= goal_y then field_seed(f, keep_x >> 3, keep_y >> 3) end
     if LV.r2n > 0 then field_seed(f, LV.r2x >> 3, LV.r2y >> 3) end
     if LV.rn > 0 then
-        field_open(FD[FR], 1); field_seed(FD[FR], post_x >> 3, post_y >> 3)
+        to_our_flag(FD[FR], 1)
     end
-    field_open(FD[FP], 0); field_seed(FD[FP], post_x >> 3, post_y >> 3)
+    to_our_flag(FD[FP], 0)
     fr_x, fr_y, fc_x, fc_y = post_x, post_y, 0, 0
+end
+
+function to_our_flag(f, cross)                 -- the way to our roof: by either door
+    field_open(f, cross)
+    field_seed(f, post_x >> 3, post_y >> 3)
+    if LV.phys == 0 and LV.h2n > 0 then field_seed(f, LV.h2x >> 3, LV.h2y >> 3) end
 end
 
 function fields_tick()                         -- the flags move, and so do the floods that lead to them
     if gt % 20 == 0 and LV.rn > 0 and (FL[1].x ~= fr_x or FL[1].y ~= fr_y) then
         fr_x = FL[1].x; fr_y = FL[1].y
-        field_open(FD[FR], 1); field_seed(FD[FR], fr_x >> 3, fr_y >> 3)
+        if FL[1].st == F_BASE then to_our_flag(FD[FR], 1) else field_open(FD[FR], 1); field_seed(FD[FR], fr_x >> 3, fr_y >> 3) end
     end
     if gt % 30 == 10 and (chasers > 0 or FL[2].st == F_LYING) and (FL[2].x ~= fc_x or FL[2].y ~= fc_y) then
         fc_x = FL[2].x; fc_y = FL[2].y
@@ -97,14 +103,14 @@ function spawn_tick()
             if u then n_rivals = n_rivals + 1; equip(u, k) end
         end
     end
-    if grabbed > 0 and chasers < LV.chase and gt >= grabbed + 40 + chasers * 40 then
+    if left_at > 0 and chasers < LV.chase and gt >= left_at + 80 + chasers * 40 then
         chasers = chasers + 1
         local u = unit_new(1, keep_x, keep_y, keep_d, 50 + chasers)
         if u then n_rivals = n_rivals + 1; u.plan = P_CHASE; u.pluck = 2 end
     end
 end
 
-function equip(u, k)                           -- what a rival brings along: 0 nothing, 1 pitchfork, 2 shield, 3 both, 4 rope, 5 torch, 6 ladder
+function equip(u, k)                           -- what a rival brings along: 0 nothing, 1 two balloons, 2 shield, 3 both, 4 rope, 5 torch, 6 ladder
     u.plan = P_RAID
     if k == 1 or k == 3 then u.pluck = 2 end
     if k == 2 or k == 3 then u.shield = 1; u.guard = u.d end
@@ -167,6 +173,8 @@ function sim_tick()
     if gt % 2 == 0 then meetings() end
     things_tick()
     flags_tick()
+    prisons_tick()
+    for i = 1, 2 do if RF[i].wet > 0 then RF[i].wet = RF[i].wet - 1 end end
     fire_tick()
     fx_tick()
     if shake > 0 then shake = shake - 1 end
@@ -305,12 +313,8 @@ function draw_world()
     ground_update_rows()
     local bgx, bgy = c // 2, LV.bg * 324
     backdrop(LV.bg, bgx, play_t)
-    -- a castle flies its flag while it has it
-    if LV.hf > 0 and FL[1].st == F_BASE then draw_flag(home_x - c + 1, LV.hf, P_FLAG1) end
-    if LV.kf > 0 and FL[2].st == F_BASE and taken == 0 then draw_flag(keep_x - c + 1, LV.kf, P_FLAG2) end
     -- behind the battlements, so before the castles are
-    if LV.front == 1 then draw_watch(home_x, home_y, 103, watch_of(men_home), 0, c) end
-    if LV.kfront == 1 then draw_watch(keep_x, keep_y, 103, watch_of(LV.rn - r_out), 1, c) end
+    for i = 1, 2 do if RF[i].front == 1 then draw_roof(i, c) end end
     draw_ground(level, c, bgy, bgx)
     draw_things(c)
     -- the moat laps
@@ -328,10 +332,10 @@ function draw_world()
         end
     end
     if taken == 0 then draw_flags(c) else draw_won(c) end
-    local up, rup = watch_of(men_home), watch_of(LV.rn - r_out)
-    if LV.front == 0 and roof_y > 0 then draw_watch(home_x, roof_y, 0, up, 0, c) end
-    draw_camp(home_x, home_y, home_d, men_home - up, 0, c)
-    if LV.rn > r_out then draw_camp(goal_x, goal_y, LV.sd, LV.rn - r_out - rup, 1, c) end
+    for i = 1, 2 do if RF[i].front == 0 then draw_roof(i, c) end end
+    draw_camp(home_x, home_y, home_d, men_home - watch_of(men_home), 0, c)
+    if LV.rn > r_out then draw_camp(goal_x, goal_y, LV.sd, LV.rn - r_out, 1, c) end
+    draw_prisons(c)
     draw_works(c)
     draw_team(1, c)
     draw_team(0, c)
@@ -341,9 +345,8 @@ function draw_world()
     draw_lost_sight()
 end
 
--- those who are not out: a third keep watch, up on the towers or the roof or by the other
--- door, and the rest sit round the fire, as far as there is floor to sit on.  They are off
--- duty and only for show: the men who count are those on an order
+-- those who are not out: a third keep watch up on the roof (src/castle.lua), and have to fight
+-- if rivals get that far.  The rest sit round the fire, as far as there is floor to sit on
 CAMP_AT = { 24, 68, -26, 82, -40, 96, 10, -54, 110, -68 }
 FIRE_AT = 46
 
@@ -353,19 +356,7 @@ function watch_of(n)                           -- how many of n are up there
     return (n + 1) // 3
 end
 
-function draw_watch(x, y, dy, n, team, cam)    -- up to four, two to a tower; dy is how high
-    ioports.gpu.texture = T_BLACK + team
-    for i = 1, n do
-        local s = 1
-        if i % 2 == 1 then s = -1 end
-        local at, t = x + s * 44, play_t + i * 97
-        if i > 2 then at = at - s * 9 else at = at + s * 5 end
-        local g, d = A_GUARD + (t // 7) % N_GUARD, s
-        if i % 3 == 2 then g = A_AIDLE + (t // 10) % N_AIDLE end
-        if i > 2 and (t // 200) % 3 == 0 then d = -s end          -- looks behind him now and then
-        if at - cam > -24 and at - cam < 664 then put_d(g, at - cam, y - dy, d) end
-    end
-end
+
 
 function draw_camp(x, y, d, n, team, cam)
     local r = y >> 3
@@ -391,20 +382,13 @@ function draw_camp(x, y, d, n, team, cam)
     if at - cam > -30 and at - cam < 670 and solid(at >> 3, r) then prop(P_CAMPFIRE + (play_t // 5) % 8, at - cam, y + 1) end
 end
 
-function roof_over(x, y)                       -- the height of the roof over a door inside a castle, or 0
-    local c = x >> 3
-    for r = 3, (y >> 3) - 4 do
-        if solid(c, r) then return r * 8 end
-    end
-    return 0
-end
 
-function draw_won(cam)                         -- their flag, going up beside ours
+
+function draw_won(cam)                         -- their flag, going up beside our door
     local up = (gt - taken) // 2
     if up > 26 then up = 26 end
     ioports.gpu.texture = T_PROPS
     put_d(P_BANNER1 + 6 + (play_t // 6) % 6, back_x - cam + 22, back_y + 4 - up, -1)
-    put_d(P_BANNER1 + (play_t // 6 + 3) % 6, back_x - cam - 22, back_y, 1)
 end
 
 function draw_card(j, x, on)

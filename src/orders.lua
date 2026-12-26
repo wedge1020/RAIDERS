@@ -16,7 +16,7 @@ HK = {}                         -- hooks to draw: x, y, side
 function orders_init()
     for i = 1, NORD do
         ORD[i] = { on = 0, team = 0, job = 0, t = 0, o = 0, c = 0, r = 0, d = 1, c2 = 0, r2 = 0, h = 0, out = 0, crew = 0, ax = 0, ay = 0,
-                   stage = 0, n = 0, face = 0, pile = 0, open = 0, pd = 6, pc = 0, pr = 0, door = 1 }
+                   stage = 0, n = 0, face = 0, pile = 0, open = 0, pd = 6, pc = 0, pr = 0, door = 1, lead = 1, go = 0 }
     end
     for i = 1, 16 do HK[i] = { x = 0, y = 0, d = 1 } end
 end
@@ -105,9 +105,10 @@ function spot(j, x, y, team)
             local u = LR[i]
             if u.on == 1 and u.st < S_FIGHT and better(u.x, u.y - 14) then sp_c = u.x >> 3; sp_r = u.y >> 3 end
         end
+        if r_guard > 0 and better(keep_x, keep_y - 30) then sp_c = keep_x >> 3; sp_r = keep_y >> 3; sp_o = 1 end
         sp_d = 1
         if sp_c > 0 and node_at(sp_c, sp_r) > 0 then return true end
-        sp_q = 3000; sp_c = 0
+        sp_q = 3000; sp_c = 0; sp_o = 0
     end
     if j == J_TORCH then
         for i = 1, MAXO do
@@ -151,7 +152,7 @@ function spot(j, x, y, team)
                         if diggable(c, r, d) and better(cx + d * 6, cy) then sp_c = c; sp_r = r; sp_d = d end
                     end
                 elseif j == J_AUGER then
-                    if cell(c, r) == EARTH and cell(c - 1, r) == EARTH and cell(c + 1, r) == EARTH then
+                    if cell(c, r) == EARTH and cell(c - 1, r) == EARTH and cell(c + 1, r) == EARTH and not (r * 8 == PR[1].y and cx - PR[1].x < 30 and PR[1].x - cx < 30) then
                         for b = 1, BIT do
                             local q = cell(c, r + b)
                             if q ~= EARTH then
@@ -199,7 +200,8 @@ function order_give(j, x, y, team)             -- the slot, or 0
             o.on = 1; o.team = team; o.job = j; o.t = 0; o.stage = 0; o.n = 0; o.out = 0
             o.c = sp_c; o.r = sp_r; o.d = sp_d; o.c2 = sp_c2; o.r2 = sp_r2; o.h = sp_h; o.o = sp_o; o.ax = sp_x; o.ay = sp_y
             o.face = 0; o.pile = 0; o.open = 0; o.pd = 6; o.pc = 0; o.pr = 0
-            if j == J_CLAIM then o.n = 9999 end
+            o.lead = 1; o.go = 0
+            if j == J_CLAIM then o.n = 0 end
             o.crew = CREW[j]
             if team == 0 then
                 if o.crew > men_home then o.crew = men_home end
@@ -288,7 +290,7 @@ function order_tick(i)
         local c, r = g.x >> 3, g.y >> 3
         if (c ~= o.c or r ~= o.r) and g.st ~= F_CARRIED then order_flood(i) end
     end
-    if o.job == J_ATTACK and o.stage == 0 and gt % 40 == 0 then     -- his man has moved
+    if o.job == J_ATTACK and o.stage == 0 and o.o == 0 and gt % 40 == 0 then     -- his man has moved
         want_x = o.c * 8 + 4; want_y = o.r * 8 - 14; sp_q = 2500; sp_c = 0
         for k = 1, nr do
             local u = LR[k]
@@ -359,7 +361,8 @@ function arrived(u, f, D)
         return true
     end
     if p == P_RAID then
-        if D == 0 and FL[1].st ~= F_CARRIED and carries(u) == 0 then flag_take(1, u.i); return true end
+        if D == 0 and FL[1].st == F_BASE and LV.phys == 0 then enter_castle(u, 1); return true end
+        if D == 0 and FL[1].st ~= F_CARRIED then flag_take(1, u.i); return true end
         if D >= 0 and D < 3 and FL[1].st == F_CARRIED then go(u, S_IDLE); u.wait = 20; return true end
         return false
     end
@@ -389,7 +392,7 @@ function arrived(u, f, D)
         if D > 0 then return sneak(u, o, D) end
         if near(u, g.x, g.y) then
             if o.o == 1 and g.st == F_BASE then done(u); return true end
-            flag_take(o.o, u.i)
+            if g.st == F_BASE then enter_castle(u, 2) else flag_take(o.o, u.i) end
             return true
         end
         return false
@@ -401,6 +404,11 @@ function arrived(u, f, D)
         return true
     end
     if j == J_ATTACK then
+        if o.o == 1 then                       -- up on their roof
+            if D > 0 then return false end
+            if r_guard > 0 then enter_castle(u, 2) else done(u) end
+            return true
+        end
         if D > u.role - 1 then return false end
         if o.stage == 0 and D == 0 then o.stage = 1; o.t = 0 end
         if o.stage == 1 and o.t > 50 then done(u); return true end
@@ -463,23 +471,26 @@ function arrived(u, f, D)
 end
 
 -- on the quiet ------------------------------------------------------------------------------
--- A claim is a relay.  The first runs a short way, drops flat and looks ahead through his
--- binoculars; when the coast is clear he beckons, the second runs up and drops behind him, and
--- on he goes.  Flat on the ground nobody sees them and flat arrows go over.  o.n is how far
--- from the flag the last signal was given.  Once they have it they simply run.
+-- A claim is a leapfrog.  The one in the lead (o.lead) runs a short way, drops flat and looks
+-- ahead through his binoculars, while the other lies and waits for a sign.  When the coast is
+-- clear he beckons; the other gets up, runs past him, and is the lead from then on.  Flat on the
+-- ground nobody sees them and what is shot level goes over.  Once they have it they simply run.
+-- o.n is how far from the flag the lead lies, o.go that he has beckoned.
 HOP = 15                        -- nodes in one dash
 
 function sneak(u, o, D)                        -- true: down he goes, here
     local c, r = u.x >> 3, u.y >> 3
     local flat = solid(c, r) and node_at(c - 1, r) == 1 and node_at(c + 1, r) == 1
-    if u.role == 2 then
-        if dig_man(o, u.ord, 1) == nil and o.out > 1 then u.role = 1; u.bricks = 0; return false end
-        if D > o.n + 2 or not flat then return false end
+    if u.role ~= o.lead then
+        if dig_man(o, u.ord, o.lead) == nil and o.out > 1 then o.lead = u.role; o.go = 0; u.bricks = D; return false end
+        if not flat or D < 3 then return false end
+        u.at = 3
     else
-        u.bricks = u.bricks + 1
-        if u.bricks < HOP or D < 8 or not flat then return false end
+        if u.bricks == 0 then u.bricks = D end               -- his dash is counted from here
+        if u.bricks - D < HOP or D < 8 or not flat then return false end
+        u.at = 0
     end
-    u.bricks = 0; u.at = 0; u.wait = 0
+    u.wait = 0
     go(u, S_PRONE)
     return true
 end
@@ -502,7 +513,7 @@ function trouble(u)                            -- anybody ahead who should not s
     return false
 end
 
-function do_prone(u)                           -- u.at: 0 looking, 1 beckoning, 2 getting up
+function do_prone(u)                           -- u.at: 0 looking, 1 beckoning, 2 getting up, 3 waiting for a sign
     local o, t = ORD[u.ord], u.t
     if u.ord == 0 or o.on == 0 or o.job ~= J_CLAIM then done(u); return end
     if not solid(u.x >> 3, u.y >> 3) then start_fall(u, 0); return end
@@ -512,9 +523,16 @@ function do_prone(u)                           -- u.at: 0 looking, 1 beckoning, 
         if t > 5 then go(u, S_WALK) end
         return
     end
+    if t % 2 == 1 then return end
     local D = dist(FD[u.ord], u.x >> 3, u.y >> 3)
-    if u.role == 2 then
-        if t % 4 == 0 and t > 10 and (D > o.n + 2 or dig_man(o, u.ord, 1) == nil) then u.at = 2; u.t = 0 end
+    local v = dig_man(o, u.ord, 3 - u.role)
+    if u.at == 3 then
+        if t < 10 then return end
+        if o.lead == u.role or (v == nil and o.out > 1) then
+            o.lead = u.role; o.go = 0; u.bricks = D; u.at = 2; u.t = 0
+        elseif o.go == 1 then                  -- his turn: past the other, and on
+            o.lead = u.role; o.go = 0; u.bricks = o.n; u.at = 2; u.t = 0
+        end
         return
     end
     if u.at == 0 then
@@ -523,17 +541,19 @@ function do_prone(u)                           -- u.at: 0 looking, 1 beckoning, 
         if u.wait < 16 and trouble(u) then u.t = 8; return end
         if D < 0 then u.t = 8; return end
         o.n = D
-        if o.crew < 2 or (o.out > 1 and dig_man(o, u.ord, 2) == nil) then u.at = 2; u.t = 0; return end
-        u.at = 1; u.t = 8
+        if v == nil and (o.crew < 2 or o.out > 1) then u.bricks = D; u.at = 2; u.t = 0; return end
+        u.at = 1; u.t = 8; o.go = 1
         shout(W_PSST, u.x, u.y - 34)
         return
     end
-    local v = dig_man(o, u.ord, 2)             -- beckoning, until the other is nearly there
-    if t > 200 or v == nil and o.out > 1 then u.at = 2; u.t = 0
-    elseif v and t > 30 then
-        local e = dist(FD[u.ord], v.x >> 3, v.y >> 3)
-        if e >= 0 and e < D + 8 then u.at = 2; u.t = 0 end
+    if v == nil then                           -- beckoning, until the other has run past
+        if o.out > 1 then o.lead = u.role; o.go = 0; u.bricks = D; u.at = 2; u.t = 0 end
+        return
     end
+    if o.lead ~= u.role then
+        local e = dist(FD[u.ord], v.x >> 3, v.y >> 3)
+        if e >= 0 and e < D or t > 300 then u.at = 3; u.t = 0 end
+    elseif t > 400 then o.go = 0; u.bricks = D; u.at = 2; u.t = 0 end
 end
 
 function way_on(c, r, d)                       -- the row one step on is at, or 0; far below counts

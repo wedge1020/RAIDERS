@@ -9,7 +9,7 @@ paths over the level: ours in blues, rivals in reds, with the tick at every 5 se
 import os, shutil, struct, subprocess, sys, tempfile
 import cairocffi as cairo
 import levels as LV, check
-ST = "? walk climb fall idle POST BOW throw ladder pick auger build scoop chop prone fight loaded flung splat yow squash splash blown flee".split()
+ST = "? walk climb fall idle POST BOW throw ladder pick auger build scoop chop prone fight loaded flung tower splat soaked squash splash blown hop".split()
 COL = {0: None, 1: (.72, .55, .35), 2: (.45, .45, .47), 3: (.86, .62, .2), 4: (.86, .62, .2), 5: (.3, .5, .8), 6: (.86, .62, .2), 7: (.8, .3, .2), 8: (.2, .2, .2)}
 OB = {1: "CATA", 2: "ARCH", 3: "KEG", 4: "LOB", 5: "LEVER"}
 

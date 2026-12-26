@@ -1,17 +1,18 @@
--- things.lua: catapults, archers, kegs, levers, boulders, arrows and passing effects
+-- things.lua: catapults, slingers (K_ARCHER), kegs, levers, boulders, balloons and passing effects
 
 K_CATA, K_ARCHER, K_KEG, K_LOBBER, K_LEVER = 1, 2, 3, 4, 5
 RANGE_VX = { 32, 48, 64 }       -- 1/16 pixel a tick
 RANGE_VY = { -84, -90, -96 }    -- about 14, 23 and 33 cells
 
-MAXO, MAXF, MAXB, MAXA, MAXS = 14, 48, 6, 12, 8
-O, F, B, A, W = {}, {}, {}, {}, {}
+MAXO, MAXF, MAXB, MAXA, MAXS, MAXT = 14, 48, 6, 12, 8, 14
+O, F, B, A, W, TS = {}, {}, {}, {}, {}, {}
 
 function things_init()
     for i = 1, MAXO do O[i] = { ver = 0, lc = 0, lr = 0, k = 0, x = 0, y = 0, d = 1, a = 0, b = 0, c = 0, st = 0, t = 0, u = 0 } end
     for i = 1, MAXF do F[i] = { on = 0, g = 0, n = 0, sp = 1, t = 0, px = 0, py = 0, vx = 0, vy = 0 } end
     for i = 1, MAXB do B[i] = { on = 0, px = 0, py = 0, vx = 0, vy = 0, t = 0 } end
     for i = 1, MAXA do A[i] = { on = 0, team = 1, air = 0, px = 0, py = 0, vx = 0, vy = 0, d = 1 } end
+    for i = 1, MAXT do TS[i] = { on = 0, x = 0, y = 0, x2 = 0, y2 = 0, n = 1, t = 0, wet = 0 } end
     for i = 1, MAXS do W[i] = { on = 0, w = 0, x = 0, y = 0, t = 0 } end
 end
 
@@ -21,6 +22,7 @@ function things_load(lv)
     for i = 1, MAXB do B[i].on = 0 end
     for i = 1, MAXA do A[i].on = 0 end
     for i = 1, MAXS do W[i].on = 0 end
+    for i = 1, MAXT do TS[i].on = 0 end
     local ob = lv.obj
     local n = #ob // 7
     n_cata = 0
@@ -50,13 +52,45 @@ end
 
 function shout(w, x, y)
     if y < 20 then y = 20 end
+    for i = 1, MAXS do                         -- the latest word on the spot is the one to read
+        local s = W[i]
+        if s.on == 1 and s.x - x < 50 and x - s.x < 50 and s.y - y < 16 and y - s.y < 16 then s.on = 0 end
+    end
     for i = 1, MAXS do
         local s = W[i]
         if s.on == 0 then s.on = 1; s.w = w; s.x = x; s.y = y; s.t = 0; return end
     end
 end
 
+-- a balloon somebody has thrown by hand: it only has to look right, whoever threw it knows
+-- where it lands.  n ticks from x, y to x2, y2, and then it bursts there if wet is 1
+function toss(x, y, x2, y2, n, wet)
+    for i = 1, MAXT do
+        local b = TS[i]
+        if b.on == 0 then
+            b.on = 1; b.x = x; b.y = y; b.x2 = x2; b.y2 = y2; b.n = n; b.t = 0; b.wet = wet
+            return
+        end
+    end
+end
+
+function toss_xy(b)                            -- where it is now: sets bx, by
+    local k = b.t
+    bx = b.x + (b.x2 - b.x) * k // b.n
+    by = b.y + (b.y2 - b.y) * k // b.n - 36 * k * (b.n - k) // (b.n * b.n)
+end
+
 function fx_tick()
+    for i = 1, MAXT do
+        local b = TS[i]
+        if b.on == 1 then
+            b.t = b.t + 1
+            if b.t >= b.n then
+                b.on = 0
+                if b.wet == 1 then fx_add(P_WET, 6, 3, b.x2, b.y2, 0, 0) end
+            end
+        end
+    end
     for i = 1, MAXF do
         local f = F[i]
         if f.on == 1 then
@@ -110,7 +144,7 @@ function explode(x, y)
     shake = 24
     for i = 1, MAXU do
         local u = U[i]
-        if u.on == 1 and u.st < S_LOST then
+        if u.on == 1 and u.st < S_TOWER then
             local dx, dy = u.x - x, u.y - y
             if dx * dx + dy * dy < 3100 then blow(u, x) end
         end
@@ -220,7 +254,7 @@ function cata_aim(o)                           -- lc, lr: the node its present r
     if o.lc ~= was or o.lr ~= wer then ver = ver + 1; o.ver = ver end
 end
 
--- arrows: flat ones, and ones shot high to come down on somebody ----------------------------
+-- slingshots: balloons shot flat, and ones shot high to come down on somebody ----------------------------
 function loft_speed(x, y, tx, ty, lead)        -- sets loft_vx, loft_vy; false if something is in the way
     local dx = tx - x
     if dx < 0 then dx = -dx end
@@ -257,7 +291,7 @@ function find_shot(x, y, team, d, loft)
         local tx, ty, lead, ok = 0, 0, 0, false
         if j <= n then
             local u = them[j]
-            if u.on == 1 and u.st < S_LOST and u.st ~= S_LOADED and u.st ~= S_FIGHT and u.st ~= S_FLUNG and u.st ~= S_PRONE then
+            if u.on == 1 and u.st < S_TOWER and u.st ~= S_LOADED and u.st ~= S_FIGHT and u.st ~= S_FLUNG and u.st ~= S_PRONE then
                 ok = true; tx = u.x; ty = u.y
                 if u.st == S_WALK then lead = u.d end
             end
@@ -298,16 +332,24 @@ function loose(x, y, d, team)                  -- let go, at what find_shot() fo
     synth.sfx(tunes.arrow)
 end
 
-function archer_tick(o)                        -- st 0 ready, 1 drawing, 2 resting, 9 leaving; a = 1: shoots high too
-    if o.st < 9 then
-        for j = 1, nu do
-            local u = LU[j]
-            if u.on == 1 and u.team == 0 and u.x - o.x < 13 and o.x - u.x < 13 and u.y - o.y < 10 and o.y - u.y < 10 and u.st < S_LOADED
-               and (u.pluck > 1 or (u.shield > 0 and u.guard ~= 0)) then
-                archer_out(o)
-                return
+function beset(o)                              -- somebody with balloons to spare is in range, or a shield is upon him
+    for j = 1, nu do
+        local u = LU[j]
+        if u.on == 1 and u.team == 0 and u.st < S_LOADED and u.y - o.y < 10 and o.y - u.y < 10 then
+            local dx = u.x - o.x
+            if dx < 13 and dx > -13 and u.shield > 0 and u.guard ~= 0 then return true end
+            if dx < 52 and dx > -52 and u.pluck > 1 and not blocked(u.x, o.x, o.y) then
+                toss(u.x, u.y - 22, o.x, o.y - 15, 14, 1)
+                return true
             end
         end
+    end
+    return false
+end
+
+function archer_tick(o)                        -- st 0 ready, 1 drawing, 2 resting, 9 leaving; a = 1: shoots high too
+    if o.st < 9 then
+        if beset(o) then archer_out(o); return end
     end
     if o.st == 0 then
         if o.t % 4 == 0 and find_shot(o.x, o.y, 1, o.d, o.a == 1) then
@@ -325,15 +367,16 @@ function archer_tick(o)                        -- st 0 ready, 1 drawing, 2 resti
     elseif o.t > 60 then o.k = 0 end
 end
 
-function archer_out(o)                         -- an archer or a catapult crew has had enough
+function archer_out(o)                         -- a slinger or a catapult crew is caught
     o.st = 9; o.t = 0
-    shout(W_POW, o.x, o.y - 40); synth.sfx(tunes.pow)
+    r_held = r_held + 1
+    shout(W_SPLAT, o.x, o.y - 40); synth.sfx(tunes.splash)
 end
 
 function arrow_hits(a, x, y)
     for j = 1, na do
         local u = LA[j]
-        if u.on == 1 and u.team ~= a.team and u.st < S_LOST then
+        if u.on == 1 and u.team ~= a.team and u.st < S_TOWER then
             local dx, dy = u.x - x, u.y - y
             local tall = 28
             if u.st == S_PRONE then tall = 12 end
@@ -342,10 +385,10 @@ function arrow_hits(a, x, y)
                 if a.air == 1 then from = 0 end
                 if covered(u, from) then
                     shout(W_PLINK, u.x, u.y - 40); synth.sfx(tunes.plink)
-                    fx_add(P_SPARK, 3, 4, x, y, 0, 0)
+                    fx_add(P_WET, 6, 3, x, y, 0, 0)
                 else
-                    u.d = -a.d
-                    lose(u, S_YOW, W_YOW); synth.sfx(tunes.yow)
+                    fx_add(P_WET, 6, 3, x, y, 0, 0)
+                    lose(u, S_SOAK, W_SOAKED); synth.sfx(tunes.splash)
                 end
                 return true
             end
@@ -375,7 +418,7 @@ function arrows_tick()
             if x < 0 or x > 1023 or y > 330 then a.on = 0
             elseif solid(x >> 3, y // 8) then
                 a.on = 0
-                fx_add(P_PUFF, 6, 3, x, y + 3, 0, 0)
+                fx_add(P_WET, 6, 3, x, y, 0, 0)
             elseif arrow_hits(a, x, y) then a.on = 0 end
         end
     end
@@ -385,13 +428,7 @@ function lobber_tick(o)                        -- a, b = speed, c = ticks betwee
     if o.st == 9 then
         return
     end
-    for j = 1, nu do
-        local u = LU[j]
-        if u.on == 1 and u.team == 0 and (u.pluck > 1 or (u.shield > 0 and u.guard ~= 0)) and u.x - o.x < 20 and o.x - u.x < 20 and u.y - o.y < 10 and o.y - u.y < 10 then
-            archer_out(o)
-            return
-        end
-    end
+    if beset(o) then archer_out(o); return end
     if o.t >= o.c then
         o.t = 0
         for i = 1, MAXB do
@@ -440,7 +477,7 @@ function boulders_tick()
                 for q = 0, 4 do fx_add(P_PUFF, 6, 5, x + (q - 2) * 8, y - 2, (q - 2) * 9, -10) end
                 for j = 1, MAXU do
                     local u = U[j]
-                    if u.on == 1 and u.st < S_LOST and u.x - x < 17 and x - u.x < 17 and u.y - y < 30 and y - u.y < 14 and not covered(u, 0) then
+                    if u.on == 1 and u.st < S_TOWER and u.x - x < 17 and x - u.x < 17 and u.y - y < 30 and y - u.y < 14 and not covered(u, 0) then
                         lose(u, S_SQUASH, W_NONE)
                     end
                 end
@@ -502,7 +539,7 @@ function draw_things(cam)
                         if o.t < 24 then put_d(A_LEVER + o.t // 4, x - o.d * 34, o.y, o.d) else put_d(A_IDLE + (o.t // 9) % 8, x - o.d * 34, o.y, o.d) end
                     elseif o.t < 60 then
                         ioports.gpu.texture = T_WHITE
-                        put_d(A_FLEE + (o.t // 3) % N_FLEE, x - o.d * 34 - keep_d * o.t * 2, o.y, -keep_d)
+                        put_d(A_SOAKED + (o.t // 4) % N_SOAKED, x - o.d * 34, o.y, o.d)
                     end
                 elseif k == K_KEG then
                     local j = 0
@@ -511,7 +548,7 @@ function draw_things(cam)
                 else
                     ioports.gpu.texture = T_WHITE
                     if o.st == 1 then put_d(A_ADRAW + o.t // 6, x, o.y, o.d)
-                    elseif o.st == 9 then put_d(A_FLEE + (o.t // 3) % N_FLEE, x - o.d * o.t * 2, o.y, -o.d)
+                    elseif o.st == 9 then put_d(A_SOAKED + (o.t // 4) % N_SOAKED, x, o.y, o.d)
                     else put_d(A_AIDLE + (o.t // 10) % N_AIDLE, x, o.y, o.d) end
                 end
             end
@@ -528,9 +565,12 @@ function draw_flying(cam)
     for i = 1, MAXA do
         local a = A[i]
         if a.on == 1 then
-            if a.air == 0 then put_d(P_ARROW, a.px // 16 - cam, a.py // 16, a.d)
-            else spr(P_ARROW, a.px // 16 - cam, a.py // 16, 1, 1, int(math.deg(math.atan2(float(a.vy), float(a.vx))))) end
+            put(P_BALLOON + (gt // 3) % 4, a.px // 16 - cam, a.py // 16)
         end
+    end
+    for i = 1, MAXT do
+        local b = TS[i]
+        if b.on == 1 then toss_xy(b); put(P_BALLOON + (b.t // 2) % 4, bx - cam, by) end
     end
     for i = 1, MAXF do
         local f = F[i]

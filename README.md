@@ -1,10 +1,10 @@
 # RAIDERS
 
-A  puzzle of  torches, pitchforks  and  poor planning,  for the  Vircon32
-console, written in  Lua for v32lua. It is capture  the flag: black stick
+A puzzle of torches, water balloons and poor planning, for the Vircon32
+console, written in Lua for v32lua. It is capture the flag: black stick
 figures camp round a fire at your castle and keep watch on its roof, white
-ones at theirs. Bring
-their white flag home, and keep your black one.
+ones at theirs. Each side's flag flies from the roof of its castle. Bring the
+white one home, and keep the black one.
 
 32 levels. In the second half the rivals bring gear of their own, and there
 is often a second front on another floor.
@@ -28,10 +28,10 @@ no way there they say so, and nothing is spent.
 | Order | Men | |
 |---|---|---|
 | Claim flag | 2 | sneak out for their flag, wherever it is, or ours if it is lying about nearer the cursor. If the one with the flag is lost the other goes back for it |
-| Guard | 1 | stays there with a pitchfork and three points of pluck |
-| Attack | 3 | go for the nearest rival, archer or catapult crew, two points each, then come home |
-| Archer | 1 | stays there and shoots at the nearest rival within 25 cells: flat if he can, over the top if he must |
-| Shield | 1 | stays there, shield in front or overhead, whichever blow lands first. One thing at a time: an arrow in front and one from above together get him, and so do two rivals. He shoves off archers and catapult crews he walks up to |
+| Guard | 1 | stays there with three water balloons |
+| Attack | 3 | go for the nearest rival, slinger or catapult crew, or up on their roof, two balloons each, then come home |
+| Slinger | 1 | stays there and shoots balloons at the nearest rival within 25 cells: flat if he can, over the top if he must |
+| Shield | 1 | stays there, shield in front or overhead, whichever balloon or rock lands first. One thing at a time: one in front and one from above together get him, and so do two rivals. He shoves off slingers and catapult crews he walks up to |
 | Hook | 1 | throws a hook up a wall and climbs, or hooks the edge and goes down: the same order, up to 18 cells. The rope stays, for anybody |
 | Ladder | 2 | carried between them; laid over a gap or raised at a wall (14 cells at most). It stays, and it burns |
 | Dig | 3 | one picks a tunnel through earth, one carries what falls to a heap, one takes it home, where it is stones. Our own walls can be dug up again too |
@@ -39,26 +39,41 @@ no way there they say so, and nothing is spent.
 | Wall | 2 | four cells of wall for four stones. Rivals have to hack through it |
 | Torch | 1 | sets fire to wood, or to a keg, and runs |
 
-Guards, archers and shields  stay until they are called home; a bow or a
-shield that comes home can go out again, and a tired guard comes out fresh.
+Guards, slingers and shields stay until they are called home; a slingshot or
+a shield that comes home can go out again, and a guard comes out with three
+balloons again.
 
-**On the quiet.** A claim is a relay. The first man dashes ahead, drops flat
-and looks round with his binoculars; when nobody is about he beckons and the
-second runs up. Flat on the ground they are not seen, and flat arrows go
-over them. Once they have the flag they both run for it.
+**On the quiet.** A claim is a leapfrog. The man in the lead dashes ahead,
+drops flat and looks round with his binoculars while the other lies and waits
+for a sign. When nobody is about he beckons; the other runs up, past him, and
+is the lead from there on. Flat on the ground they are not seen, and balloons
+shot level go over them. Once they have the flag they both run for it.
 
 **Pace.** Whoever is given a task runs to it. The two who carry the stones
 walk, two with a ladder trot, and going home empty-handed is a stroll.
 
-**Fights.** Two men meet, there is a cloud of dust, and the one with more
-pluck walks out of it with the difference. The dots over a head are what he
-has left. Ordinary raiders and rivals have one, and no dots.
+**Fights.** Two men in range stop and throw, one balloon each at a time. The
+balloons burst against each other until one side has run out, and the last
+one gets him wet. Whoever had more walks on with the rest; with as many each,
+both are soaked. The balloons over a head are how many he has, if it is more
+than one.
 
-**The flags.** A flag is heavy, so whoever carries one is a little slower than whoever is after him. If he is
-lost the flag stays where he fell, and whoever gets there first picks it up:
-a thief runs on with it, an owner carries it back, and either can be stopped
-on the way. When you take theirs, a few of them come after you. In some
-levels your flag stands not at your door but on a plinth somewhere worse.
+**The roofs.** Whoever wants a flag goes in at the castle door and comes out
+on the roof, where every guard has to be beaten, one after the other. A
+guard up there has one balloon. Theirs are part of the level; yours are the
+lookouts, a third of whoever is at home, up to four.
+
+**Prisoners.** Anybody soaked, splashed, squashed or dropped is tied up with
+rope and sits by the stake past the other side's camp fire. All of a side's
+prisoners are free, and run home, as soon as one of theirs reaches that stake
+or takes the flag off the other roof. If all of your raiders are prisoners at
+once, you have lost.
+
+**The flags.** A flag is heavy, so whoever carries one is a little slower
+than whoever is after him. If he is lost the flag stays where he fell, and
+whoever gets there first picks it up: a thief runs on with it, an owner
+carries it back to its castle, and either can be stopped on the way. In one
+level your flag stands on a roof that can be climbed.
 
 Drops of up to 11 cells are fine. Catapults throw anybody whose way leads
 over them, rivals included. Standing by a lever pulls it.
@@ -111,9 +126,10 @@ over a plan of the level: the way to tune one.
 | | |
 |---|---|
 | `RAIDERS.lua`, `src/` | the game; the top of `RAIDERS.lua` says what each file does |
+| `src/castle.lua` | the roofs, the duels up there, and the prisons |
 | `tools/levels.py` | the levels and a solution for each: **edit this to change or add levels** |
 | `tools/strings.py` | every text, in English, Spanish and French: **edit this to change the wording** (level texts keep their English in `levels.py`), then `make art`; a text too wide for its place stops the build |
-| `tools/figures.py` | the stick figures: a small skeleton, 44 animations a side |
+| `tools/figures.py` | the stick figures: a small skeleton, 46 animations a side |
 | `tools/gen_art.py`, `strokefont.py` | paints every texture, the levels included, and the lettering |
 | `music/raiders.tone` | twelve tunes and the noises, for V32SYNTH |
 
@@ -138,9 +154,11 @@ over a plan of the level: the way to tune one.
 
 Add  a `level(...)`  to `tools/levels.py`:  draw the  ground with  `box`,
 `ramp`, `room` (castle interior) and `teeth`, add things with `catapult`,
-`archer`, `keg`, `lobber`  and `lever`, and give it a  `sol`. For a second
+`archer` (a slinger), `keg`, `lobber`  and `lever`, and give it a  `sol`. For a second
 front there are `home2` (another door of ours; a crew uses the nearer one),
-`sally` and `sally2` (where rivals come from), `post` (where our flag stands),
+`sally` and `sally2` (where rivals come from), `post` (where our flag
+stands, if it is to be walked to), `roof` and `kroof` (a castle that is not
+drawn as a front needs a roof), `guards` (men on theirs),
 `kit` (what rivals carry, in turn), `spots` (where one with a rope, ladder or
 torch puts it to use) and `chase` (how many come after us). Then `make art &&
 make && tools/check.py N`. Three levels fill a texture: level 34 needs a

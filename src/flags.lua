@@ -1,11 +1,12 @@
--- flags.lua: the two flags.  FL[1] is ours, FL[2] is theirs.
+-- flags.lua: the two flags.  FL[1] is ours, FL[2] is theirs.  And the roofs they fly from
 --
--- A flag is at its base, on somebody's back, or standing where its carrier was lost.
--- Whoever reaches a lost flag first picks it up: a thief heads for his own door with it,
--- an owner carries it back to its base, and either can be stopped on the way.  It never
--- jumps home by itself; one lost in a moat drifts to the bank.  Theirs brought to our way
--- home to any door of ours wins; ours brought to a door of theirs loses.  Ours
--- usually stands at our door, but a level can put it anywhere (post_x, post_y).
+-- A flag is at its base, on somebody's back, or standing where its carrier was lost.  Its base
+-- is the top of its castle (src/castle.lua): whoever wants it goes in by the door and comes out
+-- up there; x, y are the door's meanwhile.  A level can put ours where it can be walked to
+-- instead (LV.phys, post_x, post_y).  Whoever reaches a lost flag first picks it up: a thief
+-- heads for his own door with it, an owner carries it back to its base, and either can be
+-- stopped on the way.  It never jumps home by itself; one lost in a moat drifts to the bank.
+-- Theirs brought home to any door of ours wins; ours brought to a door of theirs loses.
 
 F_BASE, F_CARRIED, F_LYING = 0, 1, 2
 FL = {}
@@ -23,19 +24,23 @@ end
 function flag_take(i, j)                       -- unit j takes flag i; field_of() knows where it should go
     local f, u = FL[i], U[j]
     f.st = F_CARRIED; f.u = j
+    local x, y = u.x, u.y - 52
+    if u.st == S_TOWER then x = RF[i].x; y = RF[i].yc - 52 end
     if u.team == 0 and u.ord > 0 then u.ord = 0; u.plan = P_HOME end
     u.ladder = 0; u.torch = 0
     if u.st ~= S_IDLE then go(u, S_IDLE) end
     if u.team == i - 1 then
         synth.sfx(tunes.assign)
-        shout(W_PHEW, u.x, u.y - 52)
+        shout(W_PHEW, x, y)
     elseif i == 2 then
         synth.sfx(tunes.horn)
+        set_free(0)
         if grabbed == 0 then grabbed = gt end
-        shout(W_OURS, u.x, u.y - 52)
+        shout(W_OURS, x, y)
     else
         synth.sfx(tunes.alarm)
-        shout(W_THIEF, u.x, u.y - 52)
+        set_free(1)
+        shout(W_THIEF, x, y)
     end
 end
 
@@ -103,19 +108,21 @@ function flags_tick()
     end
 end
 
-function draw_flags(cam)                       -- behind the raiders
+function draw_flags(cam)                       -- behind the raiders; those at base are up on the roofs
     ioports.gpu.texture = T_PROPS
     for i = 1, 2 do
         local f = FL[i]
         local g = P_BANNER1 + (i - 1) * 6 + (play_t // 6 + i * 3) % 6
         local x, y = f.x - cam, f.y
+        local show = f.st == F_LYING or i == 1 and LV.phys == 1
         if f.st == F_CARRIED then
             local u = U[f.u]
+            show = u.st ~= S_TOWER
             x = draw_x(u) - cam - u.d * 4
             y = u.dy - 9 - ((u.x >> 2) & 1)
             if u.st == S_LOADED then x = x - u.d * 24; y = u.by - 9 end
-        elseif f.st == F_BASE and (i == 2 or post_x == home_x) then x = x + f.d * 20 end
-        put_d(g, x, y, -f.d)
+        end
+        if show then put_d(g, x, y, -f.d) end
     end
 end
 

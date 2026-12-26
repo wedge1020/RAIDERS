@@ -6,14 +6,14 @@
 -- from node to node, by the fields in path.lua.
 
 S_WALK, S_CLIMB, S_FALL, S_IDLE, S_POST, S_BOW, S_THROW, S_LADDER, S_PICK, S_AUGER, S_BUILD, S_SCOOP, S_CHOP, S_PRONE = 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14
-S_FIGHT, S_LOADED, S_FLUNG = 15, 16, 17
-S_LOST = 18                     -- from here on the raider is out of the game
-S_SPLAT, S_YOW, S_SQUASH, S_SPLASH, S_BLOWN, S_FLEE = 18, 19, 20, 21, 22, 23
+S_FIGHT, S_LOADED, S_FLUNG, S_TOWER = 15, 16, 17, 18       -- S_TOWER: inside a castle, or up on its roof
+S_LOST = 19                     -- from here on he is caught, and will turn up in the other side's prison
+S_SPLAT, S_SOAK, S_SQUASH, S_SPLASH, S_BLOWN, S_HOP = 19, 20, 21, 22, 23, 24
 
 -- plans: to the place of his order; staying there; home; to our flag; after their own flag
 P_OUT, P_STAY, P_HOME, P_RAID, P_CHASE = 1, 2, 3, 4, 5
 
-W_NONE, W_BONK, W_YOW, W_TWANG, W_CLANG, W_SPLOSH, W_BIFF, W_POW, W_OOF, W_BOOM, W_HISS, W_WHEE, W_PLINK, W_SHORT, W_POP, W_OURS, W_THIEF, W_PHEW, W_CRACK, W_NOWAY, W_AYE, W_EMPTY, W_PSST = -1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21
+W_NONE, W_BONK, W_SOAKED, W_TWANG, W_CLANG, W_SPLOSH, W_HEY, W_SPLAT, W_OOF, W_BOOM, W_HISS, W_WHEE, W_PLINK, W_SHORT, W_POP, W_OURS, W_THIEF, W_PHEW, W_CRACK, W_NOWAY, W_AYE, W_EMPTY, W_PSST, W_FREE = -1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22
 
 MAXU = 40
 BIT = 8                         -- cells an auger bores
@@ -23,7 +23,7 @@ U = {}
 function units_init()
     for i = 1, MAXU do
         U[i] = { i = i, on = 0, team = 0, st = 0, t = 0, x = 0, y = 0, d = 1, dy = 0, tx = 0, ty = 0, sub = 0, fell = 0, soft = 0, n = 0,
-                 plan = 0, ord = 0, job = 0, role = 0, load = 0, pluck = 1, foe = 0, wait = 0, bricks = 0, run = 0,
+                 plan = 0, ord = 0, job = 0, role = 0, load = 0, pluck = 1, foe = 0, wait = 0, bricks = 0, run = 0, free = 0, roof = 0, off = 0, up = 0,
                  torch = 0, ladder = 0, shield = 0, guard = 1, gc = 0, bow = 0, aim = 0, at = 0,
                  px = 0, py = 0, vx = 0, vy = 0, by = 0 }
     end
@@ -40,7 +40,7 @@ function unit_new(team, x, y, d, n)
         if u.on == 0 then
             u.on = 1; u.team = team; u.st = S_WALK; u.t = 0; u.x = (x >> 3) * 8 + 4; u.y = y; u.dy = y; u.d = d
             u.tx = u.x; u.ty = y; u.sub = 0; u.fell = 0; u.soft = 0; u.n = n
-            u.plan = P_HOME; u.ord = 0; u.job = 0; u.role = 0; u.load = 0; u.pluck = 1; u.foe = 0; u.wait = 0; u.bricks = 0; u.run = 0
+            u.plan = P_HOME; u.ord = 0; u.job = 0; u.role = 0; u.load = 0; u.pluck = 1; u.foe = 0; u.wait = 0; u.bricks = 0; u.run = 0; u.free = 0; u.roof = 0; u.off = 0; u.up = 0
             u.torch = 0; u.ladder = 0; u.shield = 0; u.guard = d; u.gc = 0; u.bow = 0; u.aim = 0; u.at = 0; u.by = 0
             return u
         end
@@ -50,8 +50,13 @@ end
 
 function go(u, st) u.st = st; u.t = 0 end
 
-function gone(u)                               -- off the books: one man fewer
+function gone(u)                               -- caught: one man fewer
     if u.team == 0 then n_lost = n_lost + 1 else n_rivals = n_rivals - 1 end
+end
+
+function held(u)                               -- and now he sits in the other side's prison
+    u.on = 0
+    if u.team == 0 then n_held = n_held + 1 else r_held = r_held + 1 end
 end
 
 function lose(u, st, word)
@@ -127,7 +132,7 @@ function pace(u)
         if carries(u) > 0 then return 10 end
         return 8
     end
-    if u.run > 0 then return 16 end
+    if u.run > 0 or u.free > 0 then return 16 end
     if carries(u) > 0 then return 13 end
     if u.job == J_CLAIM then
         if u.plan == P_OUT then return 16 end
@@ -140,13 +145,24 @@ function pace(u)
     return 16
 end
 
+-- one foot over the edge, or just coming up over it: he hangs on to the rope (or ladder), he
+-- does not stroll out into the air.  1 going out, -1 coming in, 0 neither
+function on_edge(u)
+    if u.st ~= S_WALK or u.x == u.tx and u.y == u.ty then return 0 end
+    local c, r = u.tx >> 3, u.ty >> 3
+    if not solid(c, r) and climbable(c, r) then return 1 end
+    c = c - u.d
+    if solid(u.tx >> 3, r) and not solid(c, r) and climbable(c, r) then return -1 end
+    return 0
+end
+
 function walk_on(u)
     if u.x == u.tx then
         u.y = u.ty
         think(u)
         return
     end
-    u.sub = u.sub + pace(u)
+    if on_edge(u) ~= 0 then u.sub = u.sub + 6 else u.sub = u.sub + pace(u) end
     while u.sub >= 12 do
         u.sub = u.sub - 12
         u.x = u.x + u.d
@@ -155,8 +171,8 @@ function walk_on(u)
     end
 end
 
-function climb_on(u)
-    if u.t % 2 == 1 then return end
+function climb_on(u)                           -- down a rope is quicker than up it
+    if u.t % 2 == 1 and (u.ty < u.y or cell(u.x >> 3, u.y >> 3) ~= ROPE) then return end
     if u.y > u.ty then u.y = u.y - 1 elseif u.y < u.ty then u.y = u.y + 1 end
     if u.y == u.ty then think(u) end
 end
@@ -167,8 +183,8 @@ function do_fall(u, speed)
     u.fell = u.fell + speed
     local c, r = u.x >> 3, y >> 3
     if y > 352 then
-        u.on = 0
         if u.st < S_LOST then gone(u) end
+        held(u)
         return
     end
     if cell(c, r) == MOAT and (y & 7) >= 4 then
@@ -220,9 +236,9 @@ function do_flung(u)
     u.x = x; u.y = y; u.dy = y
 end
 
-function flee_dir(u)
-    if u.team == 0 then return -home_d end
-    return -keep_d
+function flee_dir(u)                           -- the way to where he will be sitting
+    if PR[2 - u.team].x < u.x then return -1 end
+    return 1
 end
 
 function unit_tick(u)
@@ -246,21 +262,23 @@ function unit_tick(u)
     elseif st == S_FIGHT then do_fight(u)
     elseif st == S_FLUNG then do_flung(u)
     elseif st == S_SPLAT then
-        if t > 90 then u.d = flee_dir(u); go(u, S_FLEE) end
-    elseif st == S_YOW then
-        if t > 64 then u.d = flee_dir(u); go(u, S_FLEE) end
+        if t > 90 then u.d = flee_dir(u); go(u, S_HOP) end
+    elseif st == S_TOWER then do_tower(u)
+    elseif st == S_SOAK then
+        if u.up > 0 then if t > 50 then held(u) end
+        elseif t > 64 then u.d = flee_dir(u); go(u, S_HOP) end
     elseif st == S_SQUASH then
-        if t > 72 then u.d = flee_dir(u); go(u, S_FLEE) end
+        if t > 72 then u.d = flee_dir(u); go(u, S_HOP) end
     elseif st == S_SPLASH then
-        if t > 80 then u.on = 0 end
-    elseif st == S_FLEE then
-        u.x = u.x + u.d * 2
-        if t > 50 or u.x < 0 or u.x > 1024 then u.on = 0 end
+        if t > 80 then held(u) end
+    elseif st == S_HOP then
+        if t % 20 > 3 then u.x = u.x + u.d end
+        if t > 70 or u.x < 0 or u.x > 1024 then held(u) end
     elseif st == S_BLOWN then
         u.vy = u.vy + 3
         u.px = u.px + u.vx; u.py = u.py + u.vy
         u.x = u.px // 16; u.y = u.py // 16; u.dy = u.y
-        if u.y > 370 then u.on = 0 end
+        if u.y > 370 then held(u) end
     end
     if u.shield > 0 and u.st < S_CHOP then guard_tick(u) end
     local dy = u.dy
@@ -381,19 +399,36 @@ function roll_call()
     end
 end
 
--- fights: two men, a cloud of dust, and whoever has more pluck walks out of it, with less.
--- A shield held to the front is not fought but faced: neither gets any further, until
+-- duels, with water balloons.  Two men in range stop and throw, a balloon each at a time.  They
+-- burst against each other in the air until one side has none left: the last throw of whoever
+-- has more finds its man, and he walks on with what remains; with as many each, both get wet.
+-- A shield held to the front stops every balloon from there: neither gets any further, until
 -- somebody else turns up on one side or the other, because it stops one thing at a time
+RANGE = 60                      -- pixels
+DUEL = 34                       -- ticks a throw takes
+
 function do_fight(u)
     local v = U[u.foe]
-    if v.on == 0 or v.st ~= S_FIGHT then resume(u); return end
-    if u.team == 1 or u.t < 46 then return end
+    if v.on == 0 or v.st ~= S_FIGHT or v.foe ~= u.i then resume(u); return end
+    if u.team == 1 then return end
     local p = u.pluck
     if v.pluck < p then p = v.pluck end
-    u.pluck = u.pluck - p; v.pluck = v.pluck - p
-    if u.pluck <= 0 then u.d = -u.d; lose(u, S_YOW, W_POW) else resume(u) end
-    if v.pluck <= 0 then v.d = -v.d; lose(v, S_YOW, W_POW) else resume(v) end
-    synth.sfx(tunes.pow)
+    local q, last = u.t % DUEL, u.t // DUEL >= p - 1
+    if q == 11 then
+        synth.sfx(tunes.arrow)
+        local x, y, z, w = u.x + u.d * 6, u.y - 22, v.x + v.d * 6, v.y - 22
+        if last then
+            if u.pluck >= v.pluck then toss(x, y, v.x, v.y - 15, 15, 1) else toss(x, y, v.x + u.d * 30, v.y - 2, 20, 1) end
+            if v.pluck >= u.pluck then toss(z, w, u.x, u.y - 15, 15, 1) else toss(z, w, u.x + v.d * 30, u.y - 2, 20, 1) end
+        else
+            toss(x, y, (x + z) // 2, y - 6, 12, 1); toss(z, w, (x + z) // 2, y - 6, 12, 0)
+        end
+    elseif q == 27 and last then
+        u.pluck = u.pluck - p; v.pluck = v.pluck - p
+        if u.pluck <= 0 then lose(u, S_SOAK, W_SOAKED) else resume(u) end
+        if v.pluck <= 0 then lose(v, S_SOAK, W_SPLAT) else resume(v) end
+        synth.sfx(tunes.splash)
+    end
 end
 
 function resume(u)
@@ -403,9 +438,9 @@ end
 
 function free_to_fight(st) return st < S_PRONE and st ~= S_FALL and st ~= S_CLIMB end      -- a man flat on the ground is not noticed
 
-function touching(a, b)
+function touching(a, b)                        -- in range of each other
     local dx, dy = b.x - a.x, b.y - a.y
-    return dx > -12 and dx < 12 and dy > -14 and dy < 14
+    return dx > -RANGE and dx < RANGE and dy > -15 and dy < 15
 end
 
 function crowd(u, l, n)                        -- how many of them are at him
@@ -427,38 +462,47 @@ function clash(a, b)                           -- raider a, rival b; true if a i
     if sa and crowd(a, LR, nr) > 1 then sa = false end
     if sb and crowd(b, LU, nu) > 1 then sb = false end
     if sa or sb then
-        if (gt // 2) % 20 == 0 then shout(W_CLANG, (a.x + b.x) // 2, a.y - 40); synth.sfx(tunes.clang) end
+        if (gt // 2) % 32 == 0 then
+            if sa then toss(b.x - away * 6, b.y - 22, a.x + away * 10, a.y - 15, 15, 1) else toss(a.x + away * 6, a.y - 22, b.x - away * 10, b.y - 15, 15, 1) end
+            synth.sfx(tunes.plink)
+        end
         hold_up(a); hold_up(b)
         return false
     end
     a.foe = b.i; b.foe = a.i
     go(a, S_FIGHT); go(b, S_FIGHT)
-    b.x = a.x + away; b.y = a.y; a.d = away; b.d = -away
-    shout(W_BIFF, a.x, a.y - 40)
-    synth.sfx(tunes.biff)
+    snap(a); snap(b)
+    a.d = away; b.d = -away
+    shout(W_HEY, a.x, a.y - 40)
     return true
 end
 
-function meetings()
+function meetings()                            -- every rival picks on the nearest of ours, those with a flag last
     if nr == 0 then return end
-    for i = 1, nu do
-        local a = LU[i]
-        if a.on == 1 and free_to_fight(a.st) then
-            for j = 1, nr do
-                local b = LR[j]
-                if b.on == 1 and free_to_fight(b.st) and touching(a, b) then
-                    -- nobody trades blows through a wall
-                    if not wall_between(a, b) then if clash(a, b) then break end end
+    for j = 1, nr do
+        local b = LR[j]
+        if b.on == 1 and free_to_fight(b.st) then
+            local best, a = 999, nil
+            for i = 1, nu do
+                local v = LU[i]
+                if v.on == 1 and free_to_fight(v.st) and touching(v, b) then
+                    local q = v.x - b.x
+                    if q < 0 then q = -q end
+                    if carries(v) > 0 then q = q + 100 end
+                    if q < best and not wall_between(v, b) then best = q; a = v end
                 end
             end
+            if best < 999 then clash(a, b) end
         end
     end
 end
 
-function wall_between(a, b)
-    local c, e = a.x >> 3, b.x >> 3
+function wall_between(a, b) return blocked(a.x, b.x, a.y) end
+
+function blocked(x, z, y)                      -- something solid between x and z, at the height of a throw?
+    local c, e = x >> 3, z >> 3
     if c > e then local k = c; c = e; e = k end
-    for k = c, e do if solid(k, (a.y >> 3) - 2) then return true end end
+    for k = c, e do if solid(k, (y >> 3) - 2) then return true end end
     return false
 end
 
@@ -476,6 +520,15 @@ function unit_frame(u)
     local st, t = u.st, u.t
     if over == 1 and st < S_POST and u.team == 0 then return A_CHEER + (play_t // 4 + u.n * 3) % N_CHEER end
     if st == S_WALK then
+        local e = on_edge(u)
+        if e ~= 0 then
+            local r = u.ty >> 3
+            local c = u.tx >> 3
+            if e < 0 then c = c - u.d end
+            if cell(c, r) == LADDER then return A_RUNGS + (t // 4) % N_RUNGS end
+            if e > 0 then return A_RAPPEL + 9 + (t // 6) % 3 end
+            return A_ROPEUP + (t // 3) % N_ROPEUP
+        end
         if pace(u) > 12 then
             local g = ((u.x * u.d) >> 2) % 10
             if u.torch > 0 then return A_RTORCH + g end
@@ -484,7 +537,7 @@ function unit_frame(u)
                 if u.guard == 0 then return A_WSHUP + ((u.x * u.d) >> 1) % 12 end
                 return A_RSHIELD + g
             end
-            if u.pluck > 1 then return A_RFORK + g end
+            if u.pluck > 1 then return A_RBALL + g end
             if u.job == J_ROPE then return A_RHOOK + g end
             return A_RUN + g
         end
@@ -498,18 +551,22 @@ function unit_frame(u)
             if u.guard ~= u.d then f = 11 - f end          -- backing away behind it
             return A_WSHIELD + f
         end
-        if u.pluck > 1 then return A_WFORK + f end
+        if u.pluck > 1 then return A_WBALL + f end
         return A_WALK + f
     elseif st == S_CLIMB then
-        if cell(u.x >> 3, (u.y >> 3) - 1) == LADDER or cell(u.x >> 3, u.y >> 3) == LADDER or wall_side(u) == 0 then
+        if cell(u.x >> 3, (u.y >> 3) - 1) == LADDER or cell(u.x >> 3, u.y >> 3) == LADDER then
             if u.ty > u.y then return A_RUNGS + 7 - (t // 3) % N_RUNGS end
             return A_RUNGS + (t // 3) % N_RUNGS
         end
-        if u.ty > u.y then return A_RAPPEL + ((t + 13) % 26) * 6 // 13 end
-        return A_CLIMB + (t // 4) % N_CLIMB
+        if u.ty > u.y then
+            if wall_side(u) == 0 then return A_SLIDE + (t // 4) % N_SLIDE end
+            return A_RAPPEL + ((t + 13) % 26) * 6 // 13
+        end
+        return A_ROPEUP + (t // 3) % N_ROPEUP
     elseif st == S_PRONE then
         if t < 8 or u.at == 2 then return A_SCOOP + 4 end          -- down he goes, or up again
         if u.at == 1 then return A_SIGNAL + (t // 3) % N_SIGNAL end
+        if u.at == 3 then return A_WAIT + (t // 8) % N_WAIT end
         return A_LOOK + (t // 8) % N_LOOK
     elseif st == S_FALL then return A_FALL + (t // 3) % N_FALL
     elseif st == S_IDLE or st == S_POST then
@@ -540,13 +597,20 @@ function unit_frame(u)
     elseif st == S_SPLAT then
         if t < 16 then return A_SPLAT + t // 4 end
         return A_SPLAT + 4 + (t // 4) % 12
-    elseif st == S_YOW then return A_YOW + (t // 3) % N_YOW
+    elseif st == S_FIGHT then return A_THROW + throw_at(t % DUEL)
+    elseif st == S_SOAK then return A_SOAKED + (t // 4) % N_SOAKED
     elseif st == S_SQUASH then
         if t < 72 then return A_SQUASH + t // 6 end
         return A_SQUASH + 11
     elseif st == S_SPLASH then return A_SPLASH + (t // 4) % N_SPLASH
     end
-    return A_FLEE + (t // 3) % N_FLEE
+    return A_HOP + (t // 2) % N_HOP
+end
+
+function throw_at(t)                           -- the frame of a throw that leaves the hand at t = 11
+    t = t // 4
+    if t > 7 then t = 7 end
+    return t
 end
 
 function draw_x(u)                             -- going down a rope he kicks off from the wall
@@ -562,12 +626,12 @@ function draw_team(team, cam)
     ioports.gpu.texture = T_BLACK + team
     for i = 1, na do
         local u = LA[i]
-        if u.on == 1 and u.team == team and u.st ~= S_FIGHT then
+        if u.on == 1 and u.team == team and u.st ~= S_TOWER and u.up == 0 then
             local x = draw_x(u) - cam
             if x > -24 and x < 664 then
                 local st, y = u.st, u.dy
                 if st == S_LOADED then y = u.by; x = x - u.d * 24 end
-                if st == S_FLEE and u.t > 30 then alpha(255 - (u.t - 30) * 12)
+                if st == S_HOP and u.t > 50 then alpha(255 - (u.t - 50) * 12)
                 elseif st == S_SPLASH then
                     y = y + u.t // 5
                     if u.t > 50 then alpha(255 - (u.t - 50) * 8) end
@@ -576,25 +640,21 @@ function draw_team(team, cam)
                 if st == S_CLIMB then
                     local w = wall_side(u)
                     if w ~= 0 then d = w end
+                elseif st == S_WALK and on_edge(u) > 0 then d = -d
                 elseif st < S_THROW and u.shield > 0 and u.guard ~= 0 then d = u.guard end
                 put_d(unit_frame(u), x, y, d)
-                if st == S_FLEE or st == S_SPLASH then opaque() end
+                if st == S_HOP or st == S_SPLASH then opaque() end
             end
         end
     end
 end
 
-function draw_marks(cam)                       -- scuffles, and how much pluck is left
+function draw_marks(cam)                       -- how many balloons he has, if it is more than one
     ioports.gpu.texture = T_PROPS
     for i = 1, na do
         local u = LA[i]
-        if u.on == 1 then
-            local st, x = u.st, u.x - cam
-            if st == S_FIGHT then
-                if u.team == 0 then put(P_SCUFFLE + (u.t // 4) % 8, x + (u.t // 2) % 3 - 1, u.y) end
-            elseif st < S_LOST and u.pluck > 1 then
-                for k = 1, u.pluck do put(P_DOT, x - u.pluck * 3 - 3 + k * 6, u.dy - 33) end
-            end
+        if u.on == 1 and u.st < S_TOWER and u.pluck > 1 then
+            for k = 1, u.pluck do put(P_DROP, u.x - cam - u.pluck * 4 - 4 + k * 8, u.dy - 35) end
         end
     end
 end

@@ -131,8 +131,8 @@ function path_tick()
                 for h = 2, DROP do
                     j = j - 128
                     if j < 1 or C[j] ~= AIR then break end
-                    if NODE[i - h * 128 - 1] == 1 and C[i - h * 128 - 1] ~= AIR then push(c - 1, r - h) end
-                    if NODE[i - h * 128 + 1] == 1 and C[i - h * 128 + 1] ~= AIR then push(c + 1, r - h) end
+                    if NODE[i - h * 128 - 1] == 1 and C[i - h * 128 - 1] < 6 and C[i - h * 128 - 1] > 0 then push(c - 1, r - h) end      -- off a floor, never off a rope
+                    if NODE[i - h * 128 + 1] == 1 and C[i - h * 128 + 1] < 6 and C[i - h * 128 + 1] > 0 then push(c + 1, r - h) end
                 end
             end
         end
@@ -181,6 +181,7 @@ function step_from(f, u)
         local t = O[o]
         if t.x == u.x and t.y == u.y and t.lr > 0 and dist(f, t.lc, t.lr) == want then go_o = o; return 5 end
     end
+    if climbable(c, r) then return 0 end       -- nobody lets go of a rope
     for p = 1, 2 do
         local to = drop_to(c + d, r)
         if to > 0 and dist(f, c + d, to) == want then go_x = (c + d) * 8 + 4; go_y = u.y; return 3 end

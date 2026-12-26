@@ -1,5 +1,5 @@
 --#title "RAIDERS"
---#version "2.1"
+--#version "3.0"
 --#int
 --#texture T_BLACK  "assets/figures_black.png"
 --#texture T_WHITE  "assets/figures_white.png"
@@ -20,7 +20,7 @@
 --#tilemap GRID "assets/levels.csv"
 --#tone tunes "music/raiders.tone"
 
--- RAIDERS: a puzzle of torches, pitchforks and poor planning, for Vircon32.
+-- RAIDERS: a puzzle of torches, water balloons and poor planning, for Vircon32.
 -- Written for v32lua in integer mode (--#int): the simulation is whole numbers
 -- only and uses no random numbers, so a level always plays out the same way.
 --
@@ -33,8 +33,9 @@
 --   src/path.lua       who can get where: floods over the ground, one for every goal
 --   src/units.lua      raiders and rivals: walking, fighting, falling
 --   src/orders.lua     the jobs: where they can be done, the crews, and the work
---   src/things.lua     catapults, archers, kegs, boulders, arrows, effects
+--   src/things.lua     catapults, slingers, kegs, boulders, balloons, effects
 --   src/flags.lua      the two flags: taken, dropped, brought home
+--   src/castle.lua     the roofs, their guards, and the prisons
 --   src/play.lua       one level: rules, cursor, HUD
 --   src/screens.lua    title, level list, how to play, results
 --   src/save.lua       stars on the memory card
@@ -50,6 +51,7 @@
 --#include "src/orders.lua"
 --#include "src/things.lua"
 --#include "src/flags.lua"
+--#include "src/castle.lua"
 --#include "src/play.lua"
 --#include "src/save.lua"
 --#include "src/screens.lua"
@@ -62,6 +64,7 @@ function init()
     orders_init()
     things_init()
     flags_init()
+    castle_init()
     save_load()
     if TEST_LEVEL > 0 then
         test_run()
