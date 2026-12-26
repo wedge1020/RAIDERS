@@ -58,8 +58,7 @@ music: | obj
 
 check: $(VTEX)
 	$(PYTHON) tools/check.py
-	$(PYTHON) tools/check_flags.py
-	$(PYTHON) tools/check_jobs.py
+	$(PYTHON) tools/check_rules.py
 
 clean:
 	rm -rf obj bin

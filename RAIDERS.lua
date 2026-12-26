@@ -1,5 +1,5 @@
 --#title "RAIDERS"
---#version "1.1"
+--#version "2.0"
 --#int
 --#texture T_BLACK  "assets/figures_black.png"
 --#texture T_WHITE  "assets/figures_white.png"
@@ -30,7 +30,9 @@
 --   src/text_data.lua  made by tools/strings.py: every text, in three languages
 --   src/draw.lua       regions, text, sprites
 --   src/ground.lua     the grid: digging, building, fire, and drawing the holes
---   src/units.lua      raiders and rivals: one state machine for both sides
+--   src/path.lua       who can get where: floods over the ground, one for every goal
+--   src/units.lua      raiders and rivals: walking, fighting, falling
+--   src/orders.lua     the jobs: where they can be done, the crews, and the work
 --   src/things.lua     catapults, archers, kegs, boulders, arrows, effects
 --   src/flags.lua      the two flags: taken, dropped, brought home
 --   src/play.lua       one level: rules, cursor, HUD
@@ -43,7 +45,9 @@
 --#include "src/text_data.lua"
 --#include "src/draw.lua"
 --#include "src/ground.lua"
+--#include "src/path.lua"
 --#include "src/units.lua"
+--#include "src/orders.lua"
 --#include "src/things.lua"
 --#include "src/flags.lua"
 --#include "src/play.lua"
@@ -53,7 +57,9 @@
 function init()
     draw_init()
     ground_init()
+    path_init()
     units_init()
+    orders_init()
     things_init()
     flags_init()
     save_load()

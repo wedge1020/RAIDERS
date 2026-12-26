@@ -181,16 +181,16 @@ function how_frame()                           -- sel is the page: 1 the rules, 
         for i = 0, 2 do text(P_FONTSI, 30, 58 + i * 20, TX[X_RULES + i]) end
         for i = 3, 8 do text(P_FONTSI, 30, 82 + i * 22, TX[X_RULES + i]) end
         ioports.gpu.texture = T_BLACK
-        put(A_WTORCH + (st_t // 4) % 12, 510, 210)
-        put(A_WSHIELD + (st_t // 4) % 12, 546, 210)
-        put(A_HALT + (st_t // 6) % N_HALT, 582, 210)
+        put(A_WSACK + (st_t // 4) % 12, 510, 210)
+        put(A_SWING + (st_t // 2) % N_SWING, 546, 210)
+        put(A_SIT + (st_t // 9) % N_SIT, 582, 210)
         text_c(P_FONTSP, 320, 334, TX[X_MORE])
     else
         for j = 1, NJOB do
             local y = j * 27 - 9
-            prop(P_ICON + j - 1, 46, y + (j == J_LADDER and 23 or 19))
+            prop(P_ICON + j - 1, 46, y + (j == J_LADDER and 22 or 19))
             text(P_FONTSI, 68, y, TX[X_JOB + j - 1])
-            text(P_FONTSI, 178, y, TX[X_HELP + j - 1])
+            text(P_FONTSI, 170, y, TX[X_HELP + j - 1])
         end
         text_c(P_FONTSP, 320, 334, TX[X_BACK])
     end
@@ -217,7 +217,7 @@ function intro_frame()                         -- look from their keep back to o
     local x = 320 - (number_w(P_FONTSI, LV.n) + text_w(P_FONTSI, TX[X_BRING])) // 2
     x = number(P_FONTSI, x, 164, LV.n)
     text(P_FONTSI, x, 164, TX[X_BRING])
-    if (back_x ~= home_x or back_y ~= home_y) and (LV.h2n == 0 or LV.rn == 0) then text_c(P_FONTSI, 320, 180, TX[X_OTHER_DOOR])
+    if (back_x ~= home_x or back_y ~= home_y) and LV.rn == 0 then text_c(P_FONTSI, 320, 180, TX[X_OTHER_DOOR])
     elseif LV.rn > 0 then text_c(P_FONTSI, 320, 180, TX[X_COMING]) end
     draw_hud()
     tag(P_FONTSI, 320, 210 + (st_t // 20) % 2, TX[X_BEGIN])
@@ -237,15 +237,12 @@ function play_frame()
     if frozen == 1 then steps = 0 end
     for i = 1, steps do sim_tick() end
     if demo_on == 1 then
-        -- watch the raider in front
-        local best = home_x
-        for i = 1, MAXU do
-            local u = U[i]
-            if u.on == 1 and u.team == 0 and u.st < S_LOST and (u.x - best) * home_d > 0 then best = u.x end
-        end
-        if FL[2].st > 0 then best = FL[2].x end
-        if cur_x < best then cur_x = cur_x + 3 end
-        if cur_x > best + 4 then cur_x = cur_x - 3 end
+        -- watch whoever was sent out last, or the flag
+        local best = cur_x
+        if watch > 0 and U[watch].on == 1 then best = U[watch].x end
+        if FL[2].st == F_CARRIED then best = FL[2].x end
+        if cur_x < best - 4 then cur_x = cur_x + 5 end
+        if cur_x > best + 4 then cur_x = cur_x - 5 end
     end
     follow_cursor()
     draw_world()
@@ -353,7 +350,7 @@ function trace()                               -- for tools/trace.py: where ever
             local y = u.y
             if y < 0 then y = 0 end
             memcard.save(gt, trace_n)
-            memcard.save(u.st * 1000 + u.team * 100000 + u.n * 1000000 + carries(u) * 100 + (u.guard + 1) * 10 + u.i % 10, trace_n + 1)
+            memcard.save(u.st * 1000 + u.team * 100000 + u.n * 1000000 + carries(u) * 100 + u.job, trace_n + 1)
             memcard.save(u.x * 1000 + y, trace_n + 2)
             trace_n = trace_n + 3
         end

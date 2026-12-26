@@ -5,20 +5,21 @@
 -- (hole 2) or a castle's back wall (hole 3).  Each row keeps a short list of the runs to paint, made again only when
 -- the row changes, so a level full of tunnels stays cheap.
 
-AIR, EARTH, STONE, WOOD, PLANK, MOAT, LADDER, FENCE = 0, 1, 2, 3, 4, 5, 6, 7
--- PLANK is a ladder laid flat: a floor.  LADDER is one standing: air with rungs
+AIR, EARTH, STONE, WOOD, PLANK, MOAT, LADDER, WALL, ROPE = 0, 1, 2, 3, 4, 5, 6, 7, 8
+-- PLANK is a ladder laid flat: a floor.  LADDER is one standing: air with rungs, and ROPE is
+-- the same with a rope.  WALL is what our builders put up: stone, but it can be dug and hacked
 
 C = {}                          -- kind of every cell, [r * 128 + c + 1]
 HOLE = {}                       -- 0 untouched, 1 dug earth, 2 burnt wood, 3 either, inside a castle
 BURN = {}                       -- burning now
 RL, RN, RD, RLO, RHI = {}, {}, {}, {}, {}  -- per row: runs, words used, dirty, changed span
-FC, FR, FT = {}, {}, {}         -- fires: column, row, age
+FCOL, FROW, FAGE = {}, {}, {}         -- fires: column, row, age
 MAXFIRE = 96
 
 function ground_init()
     for i = 1, 5120 do C[i] = 0; HOLE[i] = 0; BURN[i] = 0 end
     for r = 1, 40 do RL[r] = {}; RN[r] = 0; RD[r] = 0; RLO[r] = 127; RHI[r] = 0 end
-    for i = 1, MAXFIRE do FC[i] = 0; FR[i] = 0; FT[i] = -1 end
+    for i = 1, MAXFIRE do FCOL[i] = 0; FROW[i] = 0; FAGE[i] = -1 end
 end
 
 function ground_load(n)
@@ -33,8 +34,9 @@ function ground_load(n)
         end
         RN[r + 1] = 0; RD[r + 1] = 0; RLO[r + 1] = 127; RHI[r + 1] = 0
     end
-    for i = 1, MAXFIRE do FT[i] = -1 end
+    for i = 1, MAXFIRE do FAGE[i] = -1 end
     n_fire = 0
+    nodes_load()
 end
 
 function cell(c, r)
@@ -70,6 +72,7 @@ function set_cell(c, r, k)
     end
     C[i] = k
     touch_row(c, r); touch_row(c, r - 1); touch_row(c, r + 1)
+    nodes_near(c, r)
 end
 
 -- take earth away; true if there was some
@@ -87,7 +90,7 @@ function hard(c, r)                    -- earth or stone: something a torn edge 
     return k == EARTH or k == STONE
 end
 
-RUN_FENCE, RUN_RUNGS, RUN_TUFT, RUN_ROOM, RUN_EARTH, RUN_SKY, RUN_PLANK = -7, -6, -5, -4, -3, -2, -1     -- 0..15 is an edge mask
+RUN_ROPE, RUN_WALL, RUN_RUNGS, RUN_TUFT, RUN_ROOM, RUN_EARTH, RUN_SKY, RUN_PLANK = -8, -7, -6, -5, -4, -3, -2, -1     -- 0..15 is an edge mask
 
 function add_run(l, n, k, c, len)
     l[n + 1] = k; l[n + 2] = c; l[n + 3] = len
@@ -143,8 +146,8 @@ function rebuild_row(r)
     k0 = 0
     for c = a, b do                            -- ladders, flat and standing
         local k = 0
-        if C[base + c] == PLANK then k = RUN_PLANK elseif C[base + c] == LADDER then k = RUN_RUNGS elseif C[base + c] == FENCE then k = RUN_FENCE end
-        if k ~= k0 or c - c0 >= 16 then
+        if C[base + c] == PLANK then k = RUN_PLANK elseif C[base + c] == LADDER then k = RUN_RUNGS elseif C[base + c] == WALL then k = RUN_WALL elseif C[base + c] == ROPE then k = RUN_ROPE end
+        if k ~= k0 or k < RUN_PLANK or c - c0 >= 16 then
             if k0 ~= 0 then n = add_run(l, n, k0, c0, c - c0) end
             k0 = k; c0 = c
         end
@@ -190,7 +193,8 @@ function draw_ground(level, cam, bgy, bgx)
                     else
                         local g = P_LADDER * 6
                         if k == RUN_RUNGS then g = P_RUNGS * 6; w = 8 end
-                        if k == RUN_FENCE then g = P_FENCE * 6; w = 8 end
+                        if k == RUN_WALL then g = (P_WALL + (r + l[i + 1]) % 2) * 6; w = 8 end
+                        if k == RUN_ROPE then g = P_ROPES * 6; w = 8 end
                         blit(T_PROPS, PROPS[g + 1], PROPS[g + 2], w, 8, x, y)
                     end
                 end
@@ -203,12 +207,12 @@ end
 -- fire ------------------------------------------------------------------------
 function ignite(c, r)
     local k = cell(c, r)
-    if k ~= WOOD and k ~= PLANK and k ~= LADDER and k ~= FENCE then return false end
+    if k ~= WOOD and k ~= PLANK and k ~= LADDER then return false end
     local i = r * 128 + c + 1
     if BURN[i] == 1 then return false end
     for f = 1, MAXFIRE do
-        if FT[f] < 0 then
-            FC[f] = c; FR[f] = r; FT[f] = 0
+        if FAGE[f] < 0 then
+            FCOL[f] = c; FROW[f] = r; FAGE[f] = 0
             BURN[i] = 1
             n_fire = n_fire + 1
             if n_fire == 1 then synth.sfx(tunes.ignite) end
@@ -221,20 +225,20 @@ end
 function fire_tick()
     if n_fire == 0 then return end
     for f = 1, MAXFIRE do
-        local t = FT[f]
+        local t = FAGE[f]
         if t >= 0 then
             t = t + 1
-            FT[f] = t
+            FAGE[f] = t
             if t == 14 then
-                local c, r = FC[f], FR[f]
+                local c, r = FCOL[f], FROW[f]
                 ignite(c - 1, r); ignite(c + 1, r); ignite(c, r - 1); ignite(c, r + 1)
                 ignite(c - 1, r - 1); ignite(c + 1, r - 1); ignite(c - 1, r + 1); ignite(c + 1, r + 1)
                 keg_near(c * 8 + 4, r * 8 + 8)
             elseif t >= 64 then
-                local c, r = FC[f], FR[f]
+                local c, r = FCOL[f], FROW[f]
                 BURN[r * 128 + c + 1] = 0
                 set_cell(c, r, AIR)
-                FT[f] = -1
+                FAGE[f] = -1
                 n_fire = n_fire - 1
                 if (c + r) % 3 == 0 then fx_add(P_PUFF, 6, 4, c * 8 + 4, r * 8 + 6, 0, -8) end
             end
@@ -246,10 +250,10 @@ function draw_fire(cam)
     if n_fire == 0 then return end
     ioports.gpu.texture = T_PROPS
     for f = 1, MAXFIRE do
-        local t = FT[f]
+        local t = FAGE[f]
         if t >= 0 then
-            local x = FC[f] * 8 + 4 - cam
-            if x > -12 and x < 652 then put(P_FLAME + (t // 4 + f) % 8, x, FR[f] * 8 + 9) end
+            local x = FCOL[f] * 8 + 4 - cam
+            if x > -12 and x < 652 then put(P_FLAME + (t // 4 + f) % 8, x, FROW[f] * 8 + 9) end
         end
     end
 end

@@ -310,11 +310,19 @@ def make_props():
             stroke(c, [(1.8, 4), (6.2, 4)], w * .8, col)
             for x in (1.4, 6.6): stroke(c, [(x, -4), (x, 12)], w * .8, col)
     add("RUNGS", 8, 8, 0, 0, upright)
-    def fence(c):                                   # one cell of a barricade, seen on edge
-        c.set_source_rgb(*WOOD); c.rectangle(0, 0, 8, 8); c.fill()
-        for x in (.9, 7.1): stroke(c, [(x, -1), (x, 9)], 1.9, INK)
-        stroke(c, [(0, 1.4), (8, 5.6)], 1.9, INK); stroke(c, [(4, -1), (4, 9)], .8, WOOD_LO)
-    add("FENCE", 8, 8, 0, 0, fence)
+    def block(c, odd):                              # one cell of a wall of ours: a rough stone or two
+        c.set_source_rgb(*INK); c.rectangle(0, 0, 8, 8); c.fill()
+        for k, (x, w) in enumerate(((.8, 6.4),) if odd else ((.8, 2.6), (4.2, 3))):
+            fill(c, [(x, 1.1), (x + w, .9), (x + w - .2, 7), (x + .2, 7.2)], (.74, .72, .66) if k == odd else (.62, .6, .55), INK, .9)
+    add("WALL", 8, 8, 0, 0, block, 0); add(None, 8, 8, 0, 0, block, 1)
+    def ropes(c):
+        c.set_source_rgb(*PAPER); c.rectangle(1.8, 0, 4.4, 8); c.fill(); c.set_source_rgb(*INK); c.rectangle(2.9, 0, 2.2, 8); c.fill()
+        c.arc(4, 4, 2.2, 0, TAU); c.fill()
+    add("ROPES", 8, 8, 0, 0, ropes)
+    def heap(c, k):
+        for n, (x, y, r) in enumerate([(-5, -2.4, 3), (1, -2.8, 3.4), (6.4, -2, 2.6), (-2, -6.6, 3), (4, -6.6, 2.8), (1, -10, 2.8), (-9.4, -1.8, 2.4), (10, -1.6, 2.2)][:3 + 2 * k + k // 2]):
+            c.arc(x, y, r, 0, TAU); c.set_source_rgb(*((.74, .72, .66) if n % 2 else (.55, .47, .37))); c.fill_preserve(); c.set_source_rgb(*INK); c.set_line_width(1.5); c.stroke()
+    for k in range(3): add("HEAP" if k == 0 else None, 28, 18, 14, 16, heap, k)
     def bit(c, t):                                  # the auger in its hole
         c.set_source_rgb(.10, .09, .08); c.rectangle(1, 0, 12, 60); c.fill(); fill(c, [(1, 60), (13, 60), (7, 64)], (.10, .09, .08))
         stroke(c, [(7, 0), (7, 61)], 2.2, PAPER)
@@ -420,25 +428,19 @@ def make_props():
         fill(c, [(2, 3), (40, 2), (41, 35), (1, 36)], base, INK, 2.4)
         if sel: stroke(c, [(4, 33.4), (38, 32.6)], 2.4, F.FIRE1)
     for s in range(3): add("CARD" if s == 0 else None, 43, 38, 0, 0, card, s == 1, s == 2)
-    poses = [F.climb(.1), F.rappel(.2), F.walk_shield(.1), F.walk_ladder(.1), F.bash(.65), F.auger(.03), F.walk_torch(.1), F.walk_fork(.1), F.halt(.1), F.archer_draw(.9), F.nail(.35)]
+    lunge = F.walk(.02, lean=.3, h1=(2, -13), h2=(8, -13), mid=F.fork_at(-.05, "h2", 13, 13))
+    poses = [F.walk(.1, h2=(5, -15), h1=(1, -12), mid=F.flag_at(.1)), F.guard(.2), lunge, F.archer_draw(.9), F.walk_shield(.1), F.swing(.05), F.walk_ladder(.1), F.bash(.65), F.auger(.03), F.nail(.35), F.walk_torch(.1)]
     def icon(c, p, i):
         c.scale(.8, .8)
-        if i == 3:                                  # a short one, to fit the card
+        if i == 6:                                  # a short one, to fit the card
             for w, col in ((3.4, INK), (1.4, WOOD)):
                 for x in (-9, -3, 3, 9): stroke(c, [(x, -35), (x, -30)], w * .8, col)
                 for y in (-35.5, -30): stroke(c, [(-14, y), (18, y)], w, col)
-        if i == 1: stroke(c, [(1, -24), (5, -44)], 3.2, PAPER); stroke(c, [(1, -24), (5, -44)], 1.3, INK)
+        if i == 9:
+            for k in range(3): fill(c, [(9, -7 * k), (17, -7 * k), (17, -7 * k - 6), (9, -7 * k - 6)], (.74, .72, .66), INK, 1.6)
         F.fig(c, 0, p)
     for i, p in enumerate(poses):
         add("ICON" if i == 0 else None, 30, 34, 13, 33, icon, p, i)
-    def mini(c, i):                                 # tiny badge over a raider's head
-        c.scale(.62, .62); v = dict(h2=(0, 0), edge=PAPER)
-        pen = F.Pen(c, INK, PAPER)
-        if i == 0: pen.line([(-4, 6), (-4, -2), (0, -7), (4, -2), (4, 6)], 2.4)
-        elif i == 1: v["h2"] = (-2, 3); F.coil(pen, v)
-        else: v["h2"] = (-4, 4); F.tool_at(-.8, "pick")(pen, v)
-        pen.flush()
-    for i in range(3): add("BADGE" if i == 0 else None, 16, 16, 8, 8, mini, i)
     def cursor(c, on):
         for sx in (-1, 1):
             for sy in (-1, 1):

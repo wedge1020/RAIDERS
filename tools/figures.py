@@ -88,6 +88,9 @@ def fig(ctx, team, p):
         if face == "^": pen.line([at(look - 1, 1.2), at(look, 1.9), at(look + 1.2, 1.2)], .8, edge, False)
     if p.get("front"): p["front"](pen, locals())
     pen.flush(); ctx.restore()
+    if p.get("zed") is not None:         # snoring goes straight up, whichever way he lies
+        z = Pen(ctx, INK, PAPER); q = p["zed"]; x, y, k = -15 - 3 * q, -10 - 9 * q, 1.5 + 1.3 * q
+        z.line([(x - k, y - k), (x + k, y - k), (x - k, y + k), (x + k, y + k)], 1.4); z.flush()
 
 
 # ------------------------------------------------------------------ props
@@ -287,7 +290,37 @@ def idle(t):
     s = S(t * TAU)
     return dict(hip=(0, -11 + .3 * s), nod=.08 * s, f1=(-2.5, 0), f2=(2.5, 0), h1=(-3.6, -11), h2=(3.6, -11), eb1=-1, eb2=1)
 
+def sack(x, y, r=4.4):
+    def f(pen, v):
+        h = v["h2"]; pen.dot(h[0] + x, h[1] + y, r); pen.dot(h[0] + x - 1.6, h[1] + y + 1.8, r * .8)
+        pen.line([(h[0] + x + r * .5, h[1] + y - r * .8), h], 1.6)
+        for a, b in ((-2, -1), (1, 1.2), (-1.4, 2.6)): pen.dot(h[0] + x + a, h[1] + y + b, .7, v["edge"], False)
+    return f
+def walk_sack(t):                   # bent under it
+    return walk(t, lean=.42, nod=-.3, h1=(1, -12), h2=(4.5, -19 + .5 * S(2 * t * TAU)), mid=sack(-8.5, .5))
+def swing(t):                       # a hook on a rope, round and round overhead
+    a = t * TAU
+    def f(pen, v):
+        h = v["h2"]; e = (h[0] + C(a) * 8, h[1] - 3 + S(a) * 3.2); pen.line([h, e], 1.2)
+        pen.line([e, (e[0] + 2.4 * C(a), e[1] - 2), (e[0] + 3.6 * C(a), e[1] + 1)], 1.6)
+        g = v["h1"]
+        for r in (3.4, 1.8): pen.line([(g[0] + C(b * TAU / 10) * r, g[1] + 2 + S(b * TAU / 10) * r) for b in range(11)], 1.2)
+    return dict(hip=(-.5 + .6 * C(a), -11), lean=-.12 + .05 * S(a), nod=-.3, f1=(-5, 0), f2=(4, 0), h1=(-5, -10), h2=(4 + C(a), -26 + .7 * S(a)), eb1=-1, eb2=-1, front=f)
+def guard(t):                       # leaning on nothing, looking about
+    s = S(t * TAU)
+    return dict(hip=(0, -11 + .3 * s), nod=.06 * s, look=1.5 + .8 * s, f1=(-3.4, 0), f2=(3.4, 0), h1=(-3.6, -11), h2=(5.4, -14 + .3 * s), eb1=-1, eb2=1, mid=fork_at(-1.5 + .02 * s, "h2", 14, 14))
+def scoop(t):
+    k = S(t * PI)
+    return dict(hip=(-2.5, -9.5 + 2 * k), lean=.35 + .75 * k, nod=-.25 * k, f1=(-5, 0), f2=(2.5, 0), h1=(6, -9 + 6 * k), h2=(8, -8 + 5 * k), eb=1)
+def sit(t):                         # on the ground, hands to the fire
+    s = S(t * TAU)
+    return dict(hip=(-2, -2.6), lean=.14 + .03 * s, nod=.05 * s, f1=(4.4, 0), f2=(6.4, 0), h1=(5.4, -7.6 + .5 * s), h2=(7, -8.4 - .5 * s), kb=-1, eb=1, face="^" if t < .5 else "o")
+def nap(t):                         # flat out, one z at a time
+    s = S(t * TAU)
+    return dict(rot=-1.42, rotc=(0, -4), hip=(2, -10 + .3 * s), lean=0, f1=(1, 1), f2=(3.4, .4), h1=(3.5, -14), h2=(5 + .4 * s, -13), kb=-1, eb=1, look=0, zed=t)
+
 ANIMS = [("WALK", 12, walk), ("WTORCH", 12, walk_torch), ("WFORK", 12, walk_fork), ("CLIMB", 8, climb), ("FALL", 6, fall), ("RAPPEL", 12, rappel), ("SLIDE", 8, slide),
          ("WSHIELD", 12, walk_shield), ("WSHUP", 12, walk_shield_up), ("WBOW", 12, walk_bow), ("HALT", 8, halt), ("NAIL", 8, nail), ("WLADDER", 12, walk_ladder), ("RUNGS", 8, rungs), ("HEAVE", 6, heave), ("BASH", 10, bash), ("AUGER", 16, auger), ("SPLAT", 16, splat), ("FLEE", 10, flee),
          ("TUMBLE", 12, tumble), ("FLAIL", 6, flail), ("YOW", 10, yow), ("CHEER", 8, cheer), ("SHRUG", 10, shrug), ("SPLASH", 8, splash),
-         ("SQUASH", 12, squash), ("AIDLE", 6, archer_idle), ("ADRAW", 6, archer_draw), ("LEVER", 6, lever), ("IDLE", 8, idle)]
+         ("SQUASH", 12, squash), ("AIDLE", 6, archer_idle), ("ADRAW", 6, archer_draw), ("LEVER", 6, lever), ("IDLE", 8, idle),
+         ("WSACK", 12, walk_sack), ("SWING", 8, swing), ("GUARD", 8, guard), ("SCOOP", 8, scoop), ("SIT", 8, sit), ("NAP", 8, nap)]

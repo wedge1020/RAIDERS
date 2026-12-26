@@ -1,0 +1,190 @@
+-- path.lua: who can get where
+--
+-- A node is a place to stand: cell (c, r) with the feet at y = r * 8.  NODE keeps, for
+-- every cell, 0 no, 1 yes, 2 only if the wall standing there were gone.  A field is a flood
+-- from one or more goals: how many steps from every node to the nearest goal.  Everybody
+-- simply walks downhill.  One field is filled at a time, a few nodes a tick, so a change of
+-- ground costs a moment of head scratching and never a dropped frame.
+
+NODE, Q = {}, {}
+FD = {}
+NORD = 10                       -- fields 1..8 our orders, 9..10 theirs, then the standing ones:
+FH, FG, FR, FC, FP = 11, 12, 13, 14, 15        -- home, their doors, our flag, their flag, our flag's place
+FAR = 4096
+DROP = 11                       -- cells anybody can drop
+
+function path_init()
+    for i = 1, 5120 do NODE[i] = 0; Q[i] = 0 end
+    for k = 1, FP do
+        local v = {}
+        for i = 1, 5120 do v[i] = 0 end
+        FD[k] = { v = v, s = 0, on = 0, st = 0, ver = 0, cross = 0, n = 0, c = { 0, 0, 0, 0 }, r = { 0, 0, 0, 0 } }
+    end
+    stamp = 0
+end
+
+function climbable(c, r)
+    if c < 0 or c > 127 or r < 0 or r > 39 then return false end
+    local k = C[r * 128 + c + 1]
+    return k == LADDER or k == ROPE
+end
+
+function node_calc(c, r)
+    if c < 1 or c > 126 or r < 3 or r > 39 then return 0 end
+    local i, w = r * 128 + c + 1, 1
+    for k = 1, 3 do
+        local q = C[i - k * 128]
+        if q == WALL then w = 2 elseif q > 0 and q < 6 then return 0 end
+    end
+    local q = C[i]
+    if (q > 0 and q < 5) or q > 5 then return w end
+    q = C[i - 128]
+    if q == LADDER or q == ROPE then return w end
+    return 0
+end
+
+function nodes_load()
+    local i = 1
+    for r = 0, 39 do
+        for c = 0, 127 do NODE[i] = node_calc(c, r); i = i + 1 end
+    end
+    ver = 1; ver_t = 0
+    busy = 0
+    for k = 1, FP do FD[k].on = 0; FD[k].st = 0 end
+end
+
+function nodes_near(c, r)                      -- cell c, r has changed
+    for k = r, r + 3 do
+        if k < 40 then NODE[k * 128 + c + 1] = node_calc(c, k) end
+    end
+    ver = ver + 1; ver_t = gt
+end
+
+function node_at(c, r)
+    if c < 0 or c > 127 or r < 0 or r > 39 then return 0 end
+    return NODE[r * 128 + c + 1]
+end
+
+function floor_at(c, r) return node_at(c, r) == 1 and solid(c, r) end
+
+-- fields: field_open(f), field_seed(f, c, r) as often as needed; st 1 waiting, 2 filling, 3 full
+function field_open(f, cross) f.on = 1; f.st = 1; f.n = 0; f.cross = cross end
+
+function field_seed(f, c, r)
+    if f.n < 4 then f.n = f.n + 1; f.c[f.n] = c; f.r[f.n] = r end
+end
+
+function push(c, r)
+    local i = r * 128 + c + 1
+    local n = NODE[i]
+    if n == 0 or (n == 2 and pcross == 0) then return end
+    if pv[i] >= ps then return end
+    pv[i] = ps + pd
+    qt = qt + 1
+    Q[qt] = i
+end
+
+function dist(f, c, r)                         -- steps to the goal, or -1
+    if c < 0 or c > 127 or r < 0 or r > 39 then return -1 end
+    local d = f.v[r * 128 + c + 1] - f.s
+    if d < 0 then return -1 end
+    return d
+end
+
+function path_tick()
+    if busy == 0 then
+        for q = 1, FP do
+            next_f = next_f % FP + 1
+            local f = FD[next_f]
+            if f.on == 1 and (f.st == 1 or (f.st == 3 and f.ver ~= ver and gt - ver_t > 5)) then busy = next_f; break end
+        end
+        if busy == 0 then return end
+        local f = FD[busy]
+        stamp = stamp + 1
+        f.s = stamp * FAR; f.st = 2; f.ver = ver
+        ps = f.s; pv = f.v; pcross = f.cross; pd = 0
+        qh = 1; qt = 0
+        for k = 1, f.n do push(f.c[k], f.r[k]) end
+        return
+    end
+    local f = FD[busy]
+    if f.on == 0 or f.st == 1 then busy = 0; return end      -- called off, or asked anew
+    ps = f.s; pv = f.v; pcross = f.cross
+    for q = 1, 22 do
+        if qh > qt then f.st = 3; busy = 0; return end
+        local i = Q[qh]
+        qh = qh + 1
+        local c, r = (i - 1) % 128, (i - 1) // 128
+        pd = pv[i] - ps + 1
+        if r > 0 and r < 39 then
+            push(c - 1, r); push(c + 1, r); push(c - 1, r - 1); push(c + 1, r - 1); push(c - 1, r + 1); push(c + 1, r + 1)
+        end
+        local k = C[i]
+        if (k == LADDER or k == ROPE) and r < 39 then push(c, r + 1) end
+        if r > 0 then
+            local a = C[i - 128]
+            if a == LADDER or a == ROPE then push(c, r - 1) end
+        end
+        if (k > 0 and k < 5) or k == WALL then             -- who could drop onto it?
+            local j = i - 128 * 4
+            if j > 0 and C[j] == AIR then
+                for h = 2, DROP do
+                    j = j - 128
+                    if j < 1 or C[j] ~= AIR then break end
+                    if NODE[i - h * 128 - 1] == 1 and C[i - h * 128 - 1] ~= AIR then push(c - 1, r - h) end
+                    if NODE[i - h * 128 + 1] == 1 and C[i - h * 128 + 1] ~= AIR then push(c + 1, r - h) end
+                end
+            end
+        end
+        for o = 1, n_cata do                               -- catapults come first in the list
+            local t = O[o]
+            if t.lc == c and t.lr == r then push(t.x >> 3, t.y >> 3) end
+        end
+    end
+end
+
+function drop_to(c, r)                         -- the row somebody stepping into column c at row r lands on; 0: nowhere good
+    if c < 1 or c > 126 or r < 3 then return 0 end
+    for k = 1, 3 do if cell(c, r - k) ~= AIR then return 0 end end
+    for h = 0, DROP do
+        local q = cell(c, r + h)
+        if q ~= AIR then
+            if h > 1 and ((q > 0 and q < 5) or q == WALL) then return r + h end
+            return 0
+        end
+    end
+    return 0
+end
+
+-- one step downhill from the node u stands on.  Sets go_x, go_y.  Returns 1 walk, 2 climb,
+-- 3 over the edge, 4 a wall to hack through, 5 into a catapult, 0 nothing (the flood is not there yet)
+function step_from(f, u)
+    local c, r = u.x >> 3, u.y >> 3
+    local want = dist(f, c, r) - 1
+    if want < 0 then return 0 end
+    local d = u.d
+    for p = 1, 2 do
+        for q = 0, 2 do
+            local s = q
+            if q == 2 then s = -1 end
+            if dist(f, c + d, r + s) == want then
+                go_x = (c + d) * 8 + 4; go_y = (r + s) * 8
+                if node_at(c + d, r + s) == 2 then return 4 end
+                return 1
+            end
+        end
+        d = -d
+    end
+    if climbable(c, r - 1) and dist(f, c, r - 1) == want then go_x = u.x; go_y = u.y - 8; return 2 end
+    if climbable(c, r) and dist(f, c, r + 1) == want then go_x = u.x; go_y = u.y + 8; return 2 end
+    for o = 1, n_cata do
+        local t = O[o]
+        if t.x == u.x and t.y == u.y and t.lr > 0 and dist(f, t.lc, t.lr) == want then go_o = o; return 5 end
+    end
+    for p = 1, 2 do
+        local to = drop_to(c + d, r)
+        if to > 0 and dist(f, c + d, to) == want then go_x = (c + d) * 8 + 4; go_y = u.y; return 3 end
+        d = -d
+    end
+    return 0
+end

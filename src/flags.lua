@@ -4,7 +4,7 @@
 -- Whoever reaches a lost flag first picks it up: a thief heads for his own door with it,
 -- an owner carries it back to its base, and either can be stopped on the way.  It never
 -- jumps home by itself; one lost in a moat drifts to the bank.  Theirs brought to our way
--- home (back_x, back_y) wins; ours brought to their door (goal_x, goal_y) loses.  Ours
+-- home to any door of ours wins; ours brought to a door of theirs loses.  Ours
 -- usually stands at our door, but a level can put it anywhere (post_x, post_y).
 
 F_BASE, F_CARRIED, F_LYING = 0, 1, 2
@@ -20,15 +20,13 @@ function flag_home(i)
     if i == 1 then f.x = post_x; f.y = post_y; f.d = home_d else f.x = keep_x; f.y = keep_y; f.d = keep_d end
 end
 
-function flag_take(i, j)                       -- unit j takes flag i and heads where it should go
+function flag_take(i, j)                       -- unit j takes flag i; field_of() knows where it should go
     local f, u = FL[i], U[j]
     f.st = F_CARRIED; f.u = j
-    local mine = u.team == i - 1
-    local goal = back_x
-    if i == 1 then goal = goal_x end
-    if mine and i == 1 then goal = post_x elseif mine then goal = keep_x end
-    if goal > u.x then u.d = 1 else u.d = -1 end
-    if mine then
+    if u.team == 0 and u.ord > 0 then u.ord = 0; u.plan = P_HOME end
+    u.ladder = 0; u.torch = 0
+    if u.st ~= S_IDLE then go(u, S_IDLE) end
+    if u.team == i - 1 then
         synth.sfx(tunes.assign)
         shout(W_PHEW, u.x, u.y - 52)
     elseif i == 2 then
@@ -41,6 +39,14 @@ function flag_take(i, j)                       -- unit j takes flag i and heads 
     end
 end
 
+function flag_there(u, i)                      -- unit u has brought flag i where it wanted to go
+    if u.team == 0 and i == 2 then taken = gt; flag_home(2)
+    elseif u.team == 0 then flag_home(1); synth.sfx(tunes.inkeep); u.plan = P_HOME
+    elseif i == 1 then stolen = 1; flag_home(1)
+    else flag_home(2); u.plan = P_HOME; synth.sfx(tunes.inkeep) end
+    go(u, S_IDLE)
+end
+
 function carries(u)                            -- 0, or the flag on this back
     if FL[1].st == F_CARRIED and U[FL[1].u] == u then return 1 end
     if FL[2].st == F_CARRIED and U[FL[2].u] == u then return 2 end
@@ -49,32 +55,7 @@ end
 
 function near(u, x, y)
     local dx, dy = u.x - x, u.y - y
-    return dx > -4 and dx < 4 and dy > -9 and dy < 9
-end
-
-function at_door(u)                            -- called for walkers, every tick
-    if u.team == 0 then
-        if near(u, keep_x, keep_y) and u.d == -keep_d then
-            if FL[2].st == F_BASE and carries(u) == 0 then flag_take(2, u.i) else u.d = keep_d end
-        elseif FL[1].st == F_CARRIED and FL[1].u == u.i and near(u, post_x, post_y) then
-            flag_home(1)                       -- ours is safe again
-            if post_x == home_x then u.d = home_d end
-            synth.sfx(tunes.inkeep)
-        elseif FL[2].st == F_CARRIED and FL[2].u == u.i and near(u, back_x, back_y) then
-            taken = gt
-            flag_home(2)
-        end
-    else
-        if near(u, post_x, post_y) and (post_x ~= home_x or u.d == -home_d) then
-            if FL[1].st == F_BASE and carries(u) == 0 then flag_take(1, u.i) elseif post_x == home_x then u.d = home_d end
-        elseif FL[2].st == F_CARRIED and FL[2].u == u.i and near(u, keep_x, keep_y) then
-            flag_home(2)
-            u.d = keep_d
-        elseif FL[1].st == F_CARRIED and FL[1].u == u.i and near(u, goal_x, goal_y) then
-            stolen = 1
-            flag_home(1)
-        end
-    end
+    return dx > -7 and dx < 7 and dy > -9 and dy < 9
 end
 
 function flags_tick()
@@ -83,7 +64,7 @@ function flags_tick()
         if f.st == F_CARRIED then
             local u = U[f.u]
             f.x = u.x; f.y = u.y; f.d = u.d
-            if u.on == 0 or u.st >= S_TUSSLE then
+            if u.on == 0 or u.st >= S_LOST then
                 f.st = F_LYING; f.u = 0
                 f.y = (f.y // 4) * 4
                 if u.st == S_BLOWN then f.y = f.y - 8 end
@@ -112,7 +93,7 @@ function flags_tick()
                 if solid(c, r - 1) then f.y = f.y - 8 end
                 for j = 1, MAXU do
                     local u = U[j]
-                    if u.on == 1 and u.st == S_WALK and near(u, f.x, f.y) and carries(u) == 0 then
+                    if u.on == 1 and u.st == S_WALK and near(u, f.x, f.y) and carries(u) == 0 and (u.team == 1 or i == 1 or u.job == J_CLAIM) and u.load == 0 then
                         flag_take(i, j)
                         break
                     end

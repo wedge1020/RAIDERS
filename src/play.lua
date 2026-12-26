@@ -1,29 +1,33 @@
 -- play.lua: one level, from the first horn to the last raider
 
-job_left = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }
+job_left = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }      -- -1: as often as there are men
 sol_done = {}
+sol_slot = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }
 
 function level_start(n, demo)
     level = n
     LV = LEVELS[n]
     demo_on = demo
     ground_load(n)
+    gt = 0
     units_clear()
+    orders_clear()
     home_x, home_y, home_d = LV.hx, LV.hy, LV.hd
     keep_x, keep_y, keep_d = LV.kx, LV.ky, LV.kd
     back_x, back_y = LV.bx, LV.by
     post_x, post_y = LV.fx, LV.fy      -- where our flag stands
     goal_x, goal_y = LV.sx, LV.sy      -- the door rivals come from, and carry it to
-    n_out, n_field, n_lost = 0, 0, 0
+    n_out, n_lost, men_home = 0, 0, LV.n
+    stones = LV.stones
     r_out, n_rivals = 0, 0
     flag_home(1); flag_home(2)
+    r_late, chasers, watch = 0, 0, 0
     grabbed, stolen = 0, 0             -- when theirs was first taken; ours is gone for good
     things_load(LV)
     for j = 1, NJOB do job_left[j] = LV.jobs[j] end
     job = 1
-    while job < NJOB and job_left[job] == 0 do job = job + 1 end
-    any_job = job_left[job]            -- 0: a level of catapults alone
-    for i = 1, #LV.sol // 7 do sol_done[i] = 0 end
+    for i = 1, #LV.sol // 5 do sol_done[i] = 0 end
+    fields_start()
     gt = 0                             -- game ticks
     play_t = 0                         -- frames shown
     taken = 0                          -- their flag is home (tick it happened)
@@ -33,7 +37,7 @@ function level_start(n, demo)
     shake = 0
     frozen = 0
     cur_x, cur_y, cur_v = home_x + home_d * 70, home_y - 14, 0
-    target, tcata = 0, 0
+    target, tcata, aimed = 0, 0, 0
     job_show = 0
     cam = keep_x - 320
     clamp_cam()
@@ -44,75 +48,121 @@ function clamp_cam()
     if cam > 384 then cam = 384 end
 end
 
+-- the fields everybody shares ------------------------------------------------------------
+function fields_start()
+    next_f = 0
+    local f = FD[FH]
+    field_open(f, 0)
+    field_seed(f, home_x >> 3, home_y >> 3)
+    if LV.h2n > 0 then field_seed(f, LV.h2x >> 3, LV.h2y >> 3) end
+    if back_x ~= home_x or back_y ~= home_y then field_seed(f, back_x >> 3, back_y >> 3) end
+    f = FD[FG]
+    field_open(f, 1)
+    field_seed(f, goal_x >> 3, goal_y >> 3)
+    if keep_x ~= goal_x or keep_y ~= goal_y then field_seed(f, keep_x >> 3, keep_y >> 3) end
+    if LV.r2n > 0 then field_seed(f, LV.r2x >> 3, LV.r2y >> 3) end
+    if LV.rn > 0 then
+        field_open(FD[FR], 1); field_seed(FD[FR], post_x >> 3, post_y >> 3)
+    end
+    field_open(FD[FP], 0); field_seed(FD[FP], post_x >> 3, post_y >> 3)
+    fr_x, fr_y, fc_x, fc_y = post_x, post_y, 0, 0
+end
+
+function fields_tick()                         -- the flags move, and so do the floods that lead to them
+    if gt % 20 == 0 and LV.rn > 0 and (FL[1].x ~= fr_x or FL[1].y ~= fr_y) then
+        fr_x = FL[1].x; fr_y = FL[1].y
+        field_open(FD[FR], 1); field_seed(FD[FR], fr_x >> 3, fr_y >> 3)
+    end
+    if gt % 30 == 10 and (chasers > 0 or FL[2].st == F_LYING) and (FL[2].x ~= fc_x or FL[2].y ~= fc_y) then
+        fc_x = FL[2].x; fc_y = FL[2].y
+        field_open(FD[FC], 1); field_seed(FD[FC], fc_x >> 3, fc_y >> 3)
+    end
+    path_tick()
+end
+
+-- rivals come out at their times, as soon as there is a way to our flag or a tool to make one
 function spawn_tick()
-    if n_out < LV.n and gt >= 60 + n_out * LV.every then
-        n_out = n_out + 1
-        n_field = n_field + 1
-        if LV.h2n > 0 and n_out % LV.h2n == 0 then unit_new(0, LV.h2x, LV.h2y, LV.h2d, n_out)
-        else unit_new(0, home_x, home_y, home_d, n_out) end
-        if n_out == 1 then synth.sfx(tunes.horn) end
+    if over > 0 then return end
+    if gt == 40 then synth.sfx(tunes.horn) end
+    if r_out < LV.rn and gt >= LV.rfirst + r_out * LV.revery + r_late then
+        local k = LV.kit[r_out % #LV.kit + 1]
+        local x, y, d = LV.sx, LV.sy, LV.sd
+        if LV.r2n > 0 and (r_out + 1) % LV.r2n == 0 then x = LV.r2x; y = LV.r2y; d = LV.r2d end
+        if k < 4 and dist(FD[FR], x >> 3, y >> 3) < 0 then
+            if FD[FR].st == 3 then r_late = r_late + 1 end
+        else
+            r_out = r_out + 1
+            local u = unit_new(1, x, y, d, r_out)
+            if u then n_rivals = n_rivals + 1; equip(u, k) end
+        end
     end
-    if over == 0 and r_out < LV.rn and gt >= LV.rfirst + r_out * LV.revery then
-        r_out = r_out + 1
-        n_rivals = n_rivals + 1
-        local u = nil
-        if LV.r2n > 0 and r_out % LV.r2n == 0 then u = unit_new(1, LV.r2x, LV.r2y, LV.r2d, r_out)
-        else u = unit_new(1, LV.sx, LV.sy, LV.sd, r_out) end
-        if u then equip(u, LV.kit[(r_out - 1) % #LV.kit + 1]) else n_rivals = n_rivals - 1 end
+    if grabbed > 0 and chasers < LV.chase and gt >= grabbed + 40 + chasers * 40 then
+        chasers = chasers + 1
+        local u = unit_new(1, keep_x, keep_y, keep_d, 50 + chasers)
+        if u then n_rivals = n_rivals + 1; u.plan = P_CHASE; u.pluck = 2 end
     end
 end
 
-function equip(u, k)                           -- what a rival brings along
-    if k == 1 then u.fork = 2
-    elseif k == 2 then u.shield = 1
-    elseif k == 3 or k == 7 then u.climb = 1 end
-    if k == 4 or k == 7 then u.rope = 1
-    elseif k == 5 then u.torch = 1
-    elseif k == 6 then u.ladder = 1 end
-end
-
-function solution_tick()               -- the level's own solution, played by the rules
-    local s = LV.sol
-    for i = 1, #s // 7 do
-        if sol_done[i] == 0 then
-            local k = i * 7 - 6
-            local j = s[k]
-            if gt >= s[k + 4] then
-                if j == 99 then
-                    local o = O[s[k + 1]]
-                    -- things are numbered; a catapult is found by its place in the list
-                    o.a = s[k + 2]
-                    sol_done[i] = 1
-                else
-                    local who, x, d = s[k + 1], s[k + 2], s[k + 3]
-                    for q = 1, nu do
-                        local u = LU[q]
-                        if u.on == 1 and u.team == 0 and (who == 0 or u.n == who) then
-                            if (d == 0 or (u.d == d and (u.x - x) * d >= 0)) and u.y >= s[k + 5] and u.y <= s[k + 6]
-                               and can_do(u, j) and (job_left[j] > 0 or not costs(u, j)) then
-                                job = j
-                                give_job(u, j)
-                                sol_done[i] = 1
-                                cur_x = u.x; cur_y = u.y - 14
-                                break
-                            end
-                        end
-                    end
-                end
+function equip(u, k)                           -- what a rival brings along: 0 nothing, 1 pitchfork, 2 shield, 3 both, 4 rope, 5 torch, 6 ladder
+    u.plan = P_RAID
+    if k == 1 or k == 3 then u.pluck = 2 end
+    if k == 2 or k == 3 then u.shield = 1; u.guard = u.d end
+    if k < 4 then return end
+    local s = LV.spots
+    for i = 1, #s // 3 do                      -- the first place his tool is wanted
+        if s[i * 3 - 2] == k then
+            local j = J_ROPE
+            if k == 5 then j = J_TORCH elseif k == 6 then j = J_LADDER end
+            local n = order_give(j, s[i * 3 - 1], s[i * 3], 1)
+            if n > 0 then
+                ORD[n].crew = 1; ORD[n].out = 1
+                u.plan = P_OUT; u.ord = n; u.job = j; u.role = 1
+                if k == 5 then u.torch = 1 elseif k == 6 then u.ladder = 1 end
+                return
             end
         end
     end
+end
+
+function solution_tick()                       -- the level's own solution: job, x, y, not before, and what it waits for
+    local s = LV.sol
+    if gt % 4 ~= 0 then return end
+    for i = 1, #s // 5 do
+        if gt >= s[i * 5 - 1] and gt >= sol_done[i] then
+            local k = i * 5 - 4
+            local j, x, y = s[k], s[k + 1], s[k + 2]
+            if j == 99 then
+                O[x].a = y; O[x].ver = 0
+                sol_done[i] = 999999
+            elseif j == 98 then
+                target_near(x, y)
+                if target > 0 then recall(U[target]); sol_done[i] = 999999 end
+            elseif supplied(j) and men_home >= s[k + 4] then
+                local n = order_give(j, x, y, 0)
+                if n > 0 then
+                    sol_slot[n] = i
+                    sol_done[i] = 999999
+                else sol_done[i] = gt + 40 end
+            end
+        end
+    end
+end
+
+function order_refused(n)                      -- a solution tries again in a while
+    if demo_on == 1 then sol_done[sol_slot[n]] = gt + 60 end
 end
 
 function sim_tick()
     gt = gt + 1
     spawn_tick()
     roll_call()
-    if demo_on == 1 then solution_tick() end
+    if demo_on == 1 and over == 0 then solution_tick() end
+    fields_tick()
     for i = 1, MAXU do
         local u = U[i]
         if u.on == 1 and (over ~= 1 or u.st >= S_LOADED or u.st == S_FALL or u.team == 1) then unit_tick(u) end
     end
+    for i = 1, NORD do if ORD[i].on == 1 then order_tick(i) end end
     if gt % 2 == 0 then meetings() end
     things_tick()
     flags_tick()
@@ -123,7 +173,7 @@ function sim_tick()
 end
 
 function judge()
-    local left = LV.n - n_out + n_field
+    local left = LV.n - n_lost
     if taken > 0 then over = 1
     elseif stolen == 1 then over = 2; why = 1
     elseif left == 0 then over = 2; why = 3
@@ -133,7 +183,7 @@ function judge()
         n_in = LV.n - n_lost
         for i = 1, MAXU do                     -- everybody down tools
             local u = U[i]
-            if u.on == 1 and u.team == 0 and u.st < S_LOADED and u.st ~= S_FALL then go(u, S_WALK) end
+            if u.on == 1 and u.team == 0 and u.st < S_LOADED and u.st ~= S_FALL then go(u, S_IDLE) end
         end
     end
     if over == 2 then n_in = LV.n - n_lost; synth.play(tunes.lose) end
@@ -146,54 +196,43 @@ function stars_for(n)                          -- raiders still standing when th
 end
 
 -- the cursor --------------------------------------------------------------------------
-function find_target()
-    target = 0; tcata = 0
-    local best = 700
-    for i = 1, MAXU do
-        local u = U[i]
-        if any_job > 0 and u.on == 1 and u.team == 0 and u.st < S_LOADED then
-            local dx, dy = u.x - cur_x, u.y - 14 - cur_y
+function target_near(x, y)                     -- one of ours who could be called home
+    target = 0
+    local best = 500
+    for i = 1, nu do
+        local u = LU[i]
+        if u.on == 1 and u.st < S_FIGHT and (u.plan == P_STAY or u.plan == P_OUT) then
+            local dx, dy = u.x - x, u.y - 14 - y
             local q = dx * dx + dy * dy
-            if q < best then
-                if not can_do(u, job) then q = q + 400 end      -- rather one who can take the job
-                if q < best then best = q; target = i end
-            end
+            if q < best then best = q; target = u.i end
         end
     end
-    if target == 0 then
-        for i = 1, MAXO do
-            local o = O[i]
-            if o.k == K_CATA then
-                local dx, dy = o.x - cur_x, o.y - 14 - cur_y
-                if dx * dx + dy * dy < 1100 then tcata = i end
-            end
-        end
+end
+
+function find_target()
+    target_near(cur_x, cur_y)
+    tcata = 0
+    for i = 1, n_cata do
+        local o = O[i]
+        local dx, dy = o.x - cur_x, o.y - 14 - cur_y
+        if dx * dx + dy * dy < 500 then tcata = i end
+    end
+    if tcata == 0 and (play_t % 3 == 0 or aimed == 0 or job_was ~= job) then
+        job_was = job
+        aimed = 0
+        if spot(job, cur_x, cur_y, 0) then aimed = 1; aim_x = sp_x; aim_y = sp_y end
     end
 end
 
 function next_job(d)
-    if any_job == 0 then return end
     for i = 1, NJOB do
         job = job + d
         if job > NJOB then job = 1 end
         if job < 1 then job = NJOB end
-        if LV.jobs[job] > 0 then break end
+        if LV.jobs[job] ~= 0 then break end
     end
     job_show = 150
     synth.sfx(tunes.pick)
-end
-
-function next_raider()                         -- the next one to the right, then round again
-    local best, first, bi, fi = 9999, 9999, 0, 0
-    for i = 1, MAXU do
-        local u = U[i]
-        if u.on == 1 and u.team == 0 and u.st < S_LOADED then
-            if u.x > cur_x + 6 and u.x < best then best = u.x; bi = i end
-            if u.x < first then first = u.x; fi = i end
-        end
-    end
-    if bi == 0 then bi = fi end
-    if bi > 0 then cur_x = U[bi].x; cur_y = U[bi].y - 14; synth.sfx(tunes.pick) end
 end
 
 function play_input()
@@ -216,23 +255,24 @@ function play_input()
     end
     if btnp(9) then next_job(-1) end
     if btnp(10) then next_job(1) end
-    if btnp(6) then next_raider() end
     if btnp(8) then frozen = 1 - frozen; synth.sfx(tunes.pick) end
     find_target()
+    if btnp(6) then
+        if target > 0 then recall(U[target]) else synth.sfx(tunes.nope) end
+    end
     if btnp(5) then
-        if target > 0 then
-            local u = U[target]
-            if can_do(u, job) and (job_left[job] > 0 or not costs(u, job)) then
-                give_job(u, job)
-                fx_add(P_SPARK, 3, 4, u.x, u.y - 34, 0, -6)
-            else
-                synth.sfx(tunes.nope)
-            end
-        elseif tcata > 0 then
+        if tcata > 0 then
             local o = O[tcata]
             o.a = o.a % 3 + 1
+            cata_aim(o)
             synth.sfx(tunes.creak)
+        elseif supplied(job) and men_home > 0 then
+            if order_give(job, cur_x, cur_y, 0) > 0 then
+                synth.sfx(tunes.pick)
+                fx_add(P_SPARK, 3, 4, sp_x, sp_y - 10, 0, -6)
+            else synth.sfx(tunes.nope) end
         else
+            if men_home == 0 then shout(W_EMPTY, cur_x, cur_y - 20) end
             synth.sfx(tunes.nope)
         end
     end
@@ -284,13 +324,42 @@ function draw_world()
         end
     end
     if taken == 0 then draw_flags(c) else draw_won(c) end
-    draw_tools(c)
+    draw_camp(home_x, home_y, home_d, men_home, 0, c)
+    if LV.rn > r_out then draw_camp(goal_x, goal_y, LV.sd, LV.rn - r_out, 1, c) end
+    draw_works(c)
     draw_team(1, c)
     draw_team(0, c)
-    draw_badges(c)
+    draw_marks(c)
     draw_fire(c)
     draw_flying(c)
     draw_lost_sight()
+end
+
+-- those who are not out: round the fire by the door, as far as there is floor to sit on
+CAMP_AT = { 30, 42, -26, 56, -38, 68, -50, 80, 92, -62 }
+
+function draw_camp(x, y, d, n, team, cam)
+    local r = y >> 3
+    local px = x + d * 36 - cam
+    if px > -100 and px < 740 then
+        if team == 0 then prop(P_FLAME + (play_t // 5) % 8, px, y + 1) end
+        ioports.gpu.texture = T_BLACK + team
+        local k = 0
+        for i = 1, 10 do
+            if k == n then break end
+            local at = x + CAMP_AT[i] * d
+            local c = at >> 3
+            if at > 8 and at < 1016 and solid(c, r) and cell(c, r - 1) == AIR then
+                k = k + 1
+                local g = A_SIT + (play_t // 9 + i * 3) % N_SIT
+                if i % 4 == 0 then g = A_NAP + (play_t // 11 + i) % N_NAP
+                elseif i % 5 == 1 and i > 1 then g = A_IDLE + (play_t // 8 + i * 3) % N_IDLE end
+                local f = -d
+                if CAMP_AT[i] < 36 then f = d end
+                put_d(g, at - cam, y, f)
+            end
+        end
+    end
 end
 
 function draw_won(cam)                         -- their flag, going up beside ours
@@ -301,24 +370,32 @@ function draw_won(cam)                         -- their flag, going up beside ou
     put_d(P_BANNER1 + (play_t // 6 + 3) % 6, back_x - cam - 22, back_y, 1)
 end
 
+function draw_card(j, x, on)
+    local g, y = P_CARD, 321
+    if on then g = P_CARD + 1; y = 318 end
+    local have = supplied(j) and men_home > 0
+    if not have then g = P_CARD + 2 end
+    prop(g, x, y)
+    if not have then alpha(110) end
+    put(P_ICON + j - 1, x + 15, y + 34)
+    if j == J_WALL then number(P_FONTSI, x + 27, y + 5, stones // WALLCOST)
+    elseif job_left[j] >= 0 then number(P_FONTSI, x + 29, y + 5, job_left[j]) end
+    opaque()
+end
+
 function draw_hud()
     prop(P_PANEL, 0, 316)
-    local x = 5
+    local n, x, w, at = 0, 5, 45, 5
+    for j = 1, NJOB do if LV.jobs[j] ~= 0 then n = n + 1 end end
+    if n > 8 then w = (376 - 43) // (n - 1) end          -- held like a hand of cards
     for j = 1, NJOB do
-        if LV.jobs[j] > 0 then
-            local g, y = P_CARD, 321
-            if j == job then g = P_CARD + 1; y = 318 end
-            if job_left[j] == 0 then g = P_CARD + 2 end
-            prop(g, x, y)
-            if job_left[j] == 0 then alpha(110) end
-            put(P_ICON + j - 1, x + 15, y + 34)
-            number(P_FONTSI, x + 29, y + 5, job_left[j])
-            opaque()
-            if j == job and job_left[j] == 0 then rectfill(x + 4, y + 32, x + 38, y + 33, rgba(220, 70, 20)) end
-            x = x + 45
+        if LV.jobs[j] ~= 0 then
+            if j == job then at = x else draw_card(j, x, false) end
+            x = x + w
         end
     end
-    if job_show > 0 and any_job > 0 then
+    draw_card(job, at, true)
+    if job_show > 0 then
         job_show = job_show - 1
         local w = text_w(P_FONTSI, TX[X_HELP + job - 1]) + 20
         if job_show < 12 then alpha(job_show * 20) end
@@ -344,7 +421,7 @@ function draw_hud()
             x = x + 98
         end
     end
-    number(P_FONTSP, 612, 338, LV.n - n_out + n_field)
+    number(P_FONTSP, 612, 338, men_home)
     ioports.gpu.texture = T_WHITE
     spr(A_IDLE, 600, 356, 0.72, 0.72)
     local s = LV.time - gt // 60
@@ -399,14 +476,20 @@ function draw_cursor()
         end
         return
     end
+    prop(P_CURSOR, cur_x - cam, cur_y)
     if target > 0 then
         local u = U[target]
-        prop(P_CURSOR + 1, u.x - cam, u.dy - 14)
-        if can_do(u, job) then
-            if at_ease(u, job) then tag(P_FONTSI, u.x - cam, u.dy - 56, TX[X_EASE])
-            else tag(P_FONTSI, u.x - cam, u.dy - 56, TX[X_JOB + job - 1]) end
-        end
-        return
+        tag(P_FONTSI, u.x - cam, u.dy - 72, TX[X_RECALL])
     end
-    prop(P_CURSOR, cur_x - cam, cur_y)
+    local x, y = cur_x - cam, cur_y - 46
+    if aimed == 1 then
+        x = aim_x - cam; y = aim_y - 42
+        prop(P_CURSOR + 1, x, aim_y)
+    else alpha(120) end
+    if y < 20 then y = 20 end
+    if x < 60 then x = 60 elseif x > 580 then x = 580 end
+    tag(P_FONTSI, x, y, TX[X_JOB + job - 1])
+    ioports.gpu.texture = T_BLACK              -- how many it takes
+    for i = 1, CREW[job] do spr(A_IDLE, x + i * 9 - CREW[job] * 5 - 4, y - 6, 0.45, 0.45) end
+    opaque()
 end

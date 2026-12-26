@@ -2,75 +2,64 @@
 
 A  puzzle of  torches, pitchforks  and  poor planning,  for the  Vircon32
 console, written in  Lua for v32lua. It is capture  the flag: black stick
-figures march  out of your  castle to fetch the  white flag and  bring it
-home. White  ones would like  your black  flag. Nobody takes  orders, but
-they do take jobs.
+figures camp round a fire at your castle, white ones round theirs. Bring
+their white flag home, and keep your black one.
 
-32 levels. The first fifteen are  about getting in and out. After that the
-rivals bring gear  of their own, and there is often  a second front: some
-of your raiders leave by another door and end up on another floor, facing
-the crowd your raiding party never meets.
+32 levels. In the second half the rivals bring gear of their own, and there
+is often a second front on another floor.
 
 ## Playing
+
+Nobody marches. Point at a spot, choose an order and press A: its crew comes
+out of the camp, finds its own way there, does it and goes home. If there is
+no way there they say so, and nothing is spent.
 
 | Button | |
 |---|---|
 | D-pad | move the cursor (the view follows) |
-| A | give the chosen job to the raider in the brackets, or set a catapult's range |
-| B | jump to the next raider |
-| L, R | choose a job |
+| A | give the chosen order at the cursor, or set a catapult's range |
+| B | call home the raider at the cursor |
+| L, R | choose an order |
 | X (hold) | hurry, three times as fast |
-| Y | freeze; you can still look round and give jobs |
+| Y | freeze; you can still look round and give orders |
 | START | pause: go on, start over, **show me how**, retreat |
 
-Raiders walk  until something stops them:  they step up one  cell (8 px),
-turn round at a wall, fall off edges,  and get dizzy after a fall of more
-than 11 cells.
+| Order | Men | |
+|---|---|---|
+| Claim flag | 2 | fetch their flag, wherever it is, or ours if it is lying about nearer the cursor. If the one with the flag is lost the other goes back for it |
+| Guard | 1 | stays there with a pitchfork and three points of pluck |
+| Attack | 3 | go for the nearest rival, archer or catapult crew, two points each, then come home |
+| Archer | 1 | stays there and shoots at the nearest rival within 25 cells: flat if he can, over the top if he must |
+| Shield | 1 | stays there, shield in front or overhead, whichever blow lands first. One thing at a time: an arrow in front and one from above together get him, and so do two rivals. He shoves off archers and catapult crews he walks up to |
+| Hook | 1 | throws a hook up a wall and climbs, or hooks the edge and goes down: the same order, up to 18 cells. The rope stays, for anybody |
+| Ladder | 2 | carried between them; laid over a gap or raised at a wall (14 cells at most). It stays, and it burns |
+| Dig | 3 | one picks a tunnel through earth, one carries what falls to a heap, one takes it home, where it is stones. Our own walls can be dug up again too |
+| Auger | 1 | twists a hole through the floor, up to 8 cells deep, and falls through |
+| Wall | 2 | four cells of wall for four stones. Rivals have to hack through it |
+| Torch | 1 | sets fire to wood, or to a keg, and runs |
 
-**The flags.**  The first raider to  reach the white castle's  door takes
-its flag and  turns for home; the  rest turn round with him.  Bring it to
-your door (or, where  there is no way back up, to  your other black door)
-and you win. Rivals do the same with yours, and you lose. If a carrier is
-lost the flag stays where he fell.  Whoever gets there first picks it up:
-a thief  runs on with  it, an  owner carries it  back to its  castle, and
-either can be stopped on the way. One lost in a moat drifts to the nearer
-bank. The rope at the bottom right shows which flag is further from home,
-the words above it how each flag  is doing, and a flag being carried just
-out of view shows at the edge of the screen. In some levels your flag does
-not stand at your door but on a plinth somewhere worse.
+Guards, archers and shields  stay until they are called home; a bow or a
+shield that comes home can go out again, and a tired guard comes out fresh.
 
-Winning is  one star. The  other two are for  how many raiders  are still
-standing.
+**Fights.** Two men meet, there is a cloud of dust, and the one with more
+pluck walks out of it with the difference. The dots over a head are what he
+has left. Ordinary raiders and rivals have one, and no dots.
 
-| Job | |
-|---|---|
-| Climb | goes up every wall, for good |
-| Rappel | hooks the edge and ropes down any drop, for good |
-| Shield | carried on the march. He holds it in front of him or over his head, whichever blow lands first, and needs a moment to change over: an arrow in front and one from above (or a boulder) together get him, and so does anybody from behind. In front, nobody gets past it: rivals are turned round, archers and catapult crews are shoved off |
-| Ladder | carried until it is needed: laid over the next gap, or raised at the next wall (14 cells at most). It stays, and everybody can use it both ways, rivals too |
-| Bash | tunnels at the next earth wall he meets |
-| Auger | twists a hole through the floor where he stands, up to 8 cells deep; it opens when he is through |
-| Torch | sets fire to the next wood he meets, even underfoot: palisades, hatches, bridges, ladders. Or a keg. One fire each |
-| Pitchfork | wins three arguments with rivals, archers or catapult crews. No use against a shield's front |
-| Halt | stands still and turns friends round; rivals he does not stop. Again: at ease (free) |
-| Archer | stands guard and shoots at the nearest rival within 25 cells, either side: flat if he can, over the top if he has to. Again: moves on (free, and he keeps his bow) |
-| Barricade | nails up four cells of planks in front of him. Rivals have to hack through it, one with a pitchfork faster; it burns; and it is in your way too |
+**The flags.** A flag is heavy, so whoever carries one is slow. If he is
+lost the flag stays where he fell, and whoever gets there first picks it up:
+a thief runs on with it, an owner carries it back, and either can be stopped
+on the way. When you take theirs, a few of them come after you. In some
+levels your flag stands not at your door but on a plinth somewhere worse.
 
-A  raider has  one pair  of  hands: torch,  pitchfork, ladder,  shield or bow,
-whichever he  got last. Catapults  throw whoever walks onto  them. Levers
-lift a portcullis. Boulders and kegs dig.
+Drops of up to 11 cells are fine. Catapults throw anybody whose way leads
+over them, rivals included. Standing by a lever pulls it.
 
-Rivals  may carry  the same  things: pitchforks,  shields, torches  (they
-light the first  wood they meet, your bridge included),  ladders, ropes. A
-rival with a shield is stopped by two arrows  at once, one in front and one
-from above; by anybody behind him; or by one arrow while he is hacking at
-a barricade, because nobody can hack and hide.
+Winning is  one star. The  other two are for  how many raiders  were not
+lost.
 
 The title menu's third line changes the language: English,  Spanish or
-French.
-
-Stars and the language are kept on  the memory card, only if it is blank
-or already belongs to RAIDERS.
+French. Stars and the language are kept on  the memory card, only if it is
+blank or already belongs to RAIDERS.
 
 ## Building
 
@@ -88,7 +77,7 @@ To perform some tests:
 
 ```
     make check  # plays every level's solution in v32sim;  each must  win
-	            # with three stars; then the rules of flags and jobs
+	            # with three stars; then the rules of flags, fights and orders
 ```
 
 To regenerate game assets:
@@ -115,13 +104,18 @@ over a plan of the level: the way to tune one.
 | `RAIDERS.lua`, `src/` | the game; the top of `RAIDERS.lua` says what each file does |
 | `tools/levels.py` | the levels and a solution for each: **edit this to change or add levels** |
 | `tools/strings.py` | every text, in English, Spanish and French: **edit this to change the wording** (level texts keep their English in `levels.py`), then `make art`; a text too wide for its place stops the build |
-| `tools/figures.py` | the stick figures: a small skeleton, 30 animations a side |
+| `tools/figures.py` | the stick figures: a small skeleton, 36 animations a side |
 | `tools/gen_art.py`, `strokefont.py` | paints every texture, the levels included, and the lettering |
 | `music/raiders.tone` | twelve tunes and the noises, for V32SYNTH |
 
 - **Integers, no  random numbers.** The  simulation always plays  out the
-  same way, so a solution can be a list of "when raider 3 passes x = 440,
-  give him a shield", and the pause menu can show it.
+  same way, so a solution can be a list of "at this tick, this order, here",
+  and the pause menu can show it.
+
+- **Everybody walks  downhill.** For every  order the ground  is flooded from
+  its spot, a few cells a tick  (`src/path.lua`), and each raider steps to the
+  neighbour that is nearer. Ropes, ladders, drops and catapults are just more
+  neighbours, and when the ground changes the floods run again.
 
 - **Digging  without  drawing  on  textures.** A  level  is  one  painted
   picture. Cells that  are gone are painted over with  the earth, the sky
@@ -136,10 +130,11 @@ over a plan of the level: the way to tune one.
 Add  a `level(...)`  to `tools/levels.py`:  draw the  ground with  `box`,
 `ramp`, `room` (castle interior) and `teeth`, add things with `catapult`,
 `archer`, `keg`, `lobber`  and `lever`, and give it a  `sol`. For a second
-front there are `home2` and  `sally2` (another door, and every how many-th
-uses it), `sally` (where rivals come from), `post` (where our flag stands)
-and `kit` (what rivals carry, in turn). Then `make art && make &&
-tools/check.py N`. Three levels fill a texture: level 34 needs a `T_LEV12`
-line in `RAIDERS.lua` after `T_LEV11` and `levels12` in the Makefile's
-`PNGS`; every new level counts in `NLEV` in `src/save.lua`. The level list
-on screen is full at 32.
+front there are `home2` (another door of ours; a crew uses the nearer one),
+`sally` and `sally2` (where rivals come from), `post` (where our flag stands),
+`kit` (what rivals carry, in turn), `spots` (where one with a rope, ladder or
+torch puts it to use) and `chase` (how many come after us). Then `make art &&
+make && tools/check.py N`. Three levels fill a texture: level 34 needs a
+`T_LEV12` line in `RAIDERS.lua` after `T_LEV11` and `levels12` in the
+Makefile's `PNGS`; every new level counts in `NLEV` in `src/save.lua`. The
+level list on screen is full at 32.
