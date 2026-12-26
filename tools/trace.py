@@ -9,7 +9,7 @@ paths over the level: ours in blues, rivals in reds, with the tick at every 5 se
 import os, shutil, struct, subprocess, sys, tempfile
 import cairocffi as cairo
 import levels as LV, check
-ST = "? walk climb fall idle POST BOW throw ladder pick auger build scoop chop fight loaded flung splat yow squash splash blown flee".split()
+ST = "? walk climb fall idle POST BOW throw ladder pick auger build scoop chop prone fight loaded flung splat yow squash splash blown flee".split()
 COL = {0: None, 1: (.72, .55, .35), 2: (.45, .45, .47), 3: (.86, .62, .2), 4: (.86, .62, .2), 5: (.3, .5, .8), 6: (.86, .62, .2), 7: (.8, .3, .2), 8: (.2, .2, .2)}
 OB = {1: "CATA", 2: "ARCH", 3: "KEG", 4: "LOB", 5: "LEVER"}
 
@@ -51,7 +51,7 @@ def main():
         for t, st, f, x, y in p:
             if (st, f) != was: line.append("%d:%s%s %d,%d" % (t, ST[st] if st < len(ST) else st, "F" if f else "", x, y)); was = (st, f)
         t, st, f, x, y = p[-1]
-        if "--quiet" not in sys.argv: print("OT"[tm] + str(u), ("" if tm else LV.JOBS[J[(tm, u)] - 1]), "in %d" % p[0][0], " ".join(w for w in line if not any(k in w for k in ("walk", "idle", "climb", "scoop")) or "F" in w)[:150], "| last %d:%d,%d" % (t, x, y))
+        if "--quiet" not in sys.argv: print("OT"[tm] + str(u), ("" if tm else LV.JOBS[J[(tm, u)] - 1]), "in %d" % p[0][0], " ".join(w for w in line if not any(k in w for k in ("walk", "idle", "climb", "scoop", "prone")) or "F" in w)[:150], "| last %d:%d,%d" % (t, x, y))
     s.write_to_png(out); shutil.rmtree(d)
     if len(v) == 6: print("%s: %s, standing %d of %d (%d, %d), lost %d, rivals out %d, took flag %d, %d ticks %s" % (l.name, "won" if v[3] == 1 else "LOST", v[0], l.n, l.quota, l.gold, v[1], 0, v[2], v[4], check.WHY[v[5]]))
     else: print("no result", r[-300:])

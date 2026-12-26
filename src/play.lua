@@ -22,6 +22,7 @@ function level_start(n, demo)
     r_out, n_rivals = 0, 0
     flag_home(1); flag_home(2)
     r_late, chasers, watch = 0, 0, 0
+    roof_y = roof_over(home_x, home_y)
     grabbed, stolen = 0, 0             -- when theirs was first taken; ours is gone for good
     things_load(LV)
     for j = 1, NJOB do job_left[j] = LV.jobs[j] end
@@ -307,6 +308,9 @@ function draw_world()
     -- a castle flies its flag while it has it
     if LV.hf > 0 and FL[1].st == F_BASE then draw_flag(home_x - c + 1, LV.hf, P_FLAG1) end
     if LV.kf > 0 and FL[2].st == F_BASE and taken == 0 then draw_flag(keep_x - c + 1, LV.kf, P_FLAG2) end
+    -- behind the battlements, so before the castles are
+    if LV.front == 1 then draw_watch(home_x, home_y, 103, watch_of(men_home), 0, c) end
+    if LV.kfront == 1 then draw_watch(keep_x, keep_y, 103, watch_of(LV.rn - r_out), 1, c) end
     draw_ground(level, c, bgy, bgx)
     draw_things(c)
     -- the moat laps
@@ -324,8 +328,10 @@ function draw_world()
         end
     end
     if taken == 0 then draw_flags(c) else draw_won(c) end
-    draw_camp(home_x, home_y, home_d, men_home, 0, c)
-    if LV.rn > r_out then draw_camp(goal_x, goal_y, LV.sd, LV.rn - r_out, 1, c) end
+    local up, rup = watch_of(men_home), watch_of(LV.rn - r_out)
+    if LV.front == 0 and roof_y > 0 then draw_watch(home_x, roof_y, 0, up, 0, c) end
+    draw_camp(home_x, home_y, home_d, men_home - up, 0, c)
+    if LV.rn > r_out then draw_camp(goal_x, goal_y, LV.sd, LV.rn - r_out - rup, 1, c) end
     draw_works(c)
     draw_team(1, c)
     draw_team(0, c)
@@ -335,31 +341,62 @@ function draw_world()
     draw_lost_sight()
 end
 
--- those who are not out: round the fire by the door, as far as there is floor to sit on
-CAMP_AT = { 30, 42, -26, 56, -38, 68, -50, 80, 92, -62 }
+-- those who are not out: a third keep watch, up on the towers or the roof or by the other
+-- door, and the rest sit round the fire, as far as there is floor to sit on.  They are off
+-- duty and only for show: the men who count are those on an order
+CAMP_AT = { 24, 68, -26, 82, -40, 96, 10, -54, 110, -68 }
+FIRE_AT = 46
+
+function watch_of(n)                           -- how many of n are up there
+    if n < 3 then return 0 end
+    if n > 11 then return 4 end
+    return (n + 1) // 3
+end
+
+function draw_watch(x, y, dy, n, team, cam)    -- up to four, two to a tower; dy is how high
+    ioports.gpu.texture = T_BLACK + team
+    for i = 1, n do
+        local s = 1
+        if i % 2 == 1 then s = -1 end
+        local at, t = x + s * 44, play_t + i * 97
+        if i > 2 then at = at - s * 9 else at = at + s * 5 end
+        local g, d = A_GUARD + (t // 7) % N_GUARD, s
+        if i % 3 == 2 then g = A_AIDLE + (t // 10) % N_AIDLE end
+        if i > 2 and (t // 200) % 3 == 0 then d = -s end          -- looks behind him now and then
+        if at - cam > -24 and at - cam < 664 then put_d(g, at - cam, y - dy, d) end
+    end
+end
 
 function draw_camp(x, y, d, n, team, cam)
     local r = y >> 3
-    local px = x + d * 36 - cam
-    if px > -100 and px < 740 then
-        if team == 0 then prop(P_FLAME + (play_t // 5) % 8, px, y + 1) end
-        ioports.gpu.texture = T_BLACK + team
-        local k = 0
-        for i = 1, 10 do
-            if k == n then break end
-            local at = x + CAMP_AT[i] * d
-            local c = at >> 3
-            if at > 8 and at < 1016 and solid(c, r) and cell(c, r - 1) == AIR then
-                k = k + 1
+    ioports.gpu.texture = T_BLACK + team
+    local k = 0
+    for i = 1, 10 do
+        if k == n then break end
+        local at = x + CAMP_AT[i] * d
+        local c = at >> 3
+        if at > 8 and at < 1016 and solid(c, r) and cell(c, r - 1) == AIR then
+            k = k + 1
+            if at - cam > -30 and at - cam < 670 then
                 local g = A_SIT + (play_t // 9 + i * 3) % N_SIT
                 if i % 4 == 0 then g = A_NAP + (play_t // 11 + i) % N_NAP
-                elseif i % 5 == 1 and i > 1 then g = A_IDLE + (play_t // 8 + i * 3) % N_IDLE end
+                elseif i == 5 then g = A_IDLE + (play_t // 8 + i * 3) % N_IDLE end
                 local f = -d
-                if CAMP_AT[i] < 36 then f = d end
+                if CAMP_AT[i] < FIRE_AT then f = d end
                 put_d(g, at - cam, y, f)
             end
         end
     end
+    local at = x + d * FIRE_AT
+    if at - cam > -30 and at - cam < 670 and solid(at >> 3, r) then prop(P_CAMPFIRE + (play_t // 5) % 8, at - cam, y + 1) end
+end
+
+function roof_over(x, y)                       -- the height of the roof over a door inside a castle, or 0
+    local c = x >> 3
+    for r = 3, (y >> 3) - 4 do
+        if solid(c, r) then return r * 8 end
+    end
+    return 0
 end
 
 function draw_won(cam)                         -- their flag, going up beside ours

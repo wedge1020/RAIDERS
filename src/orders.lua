@@ -199,6 +199,7 @@ function order_give(j, x, y, team)             -- the slot, or 0
             o.on = 1; o.team = team; o.job = j; o.t = 0; o.stage = 0; o.n = 0; o.out = 0
             o.c = sp_c; o.r = sp_r; o.d = sp_d; o.c2 = sp_c2; o.r2 = sp_r2; o.h = sp_h; o.o = sp_o; o.ax = sp_x; o.ay = sp_y
             o.face = 0; o.pile = 0; o.open = 0; o.pd = 6; o.pc = 0; o.pr = 0
+            if j == J_CLAIM then o.n = 9999 end
             o.crew = CREW[j]
             if team == 0 then
                 if o.crew > men_home then o.crew = men_home end
@@ -385,7 +386,8 @@ function arrived(u, f, D)
             if D < 2 then go(u, S_IDLE); u.wait = 20; return true end
             return false
         end
-        if D == 0 and near(u, g.x, g.y) then
+        if D > 0 then return sneak(u, o, D) end
+        if near(u, g.x, g.y) then
             if o.o == 1 and g.st == F_BASE then done(u); return true end
             flag_take(o.o, u.i)
             return true
@@ -458,6 +460,80 @@ function arrived(u, f, D)
         return true
     end
     return dig_role(u, o, D)
+end
+
+-- on the quiet ------------------------------------------------------------------------------
+-- A claim is a relay.  The first runs a short way, drops flat and looks ahead through his
+-- binoculars; when the coast is clear he beckons, the second runs up and drops behind him, and
+-- on he goes.  Flat on the ground nobody sees them and flat arrows go over.  o.n is how far
+-- from the flag the last signal was given.  Once they have it they simply run.
+HOP = 15                        -- nodes in one dash
+
+function sneak(u, o, D)                        -- true: down he goes, here
+    local c, r = u.x >> 3, u.y >> 3
+    local flat = solid(c, r) and node_at(c - 1, r) == 1 and node_at(c + 1, r) == 1
+    if u.role == 2 then
+        if dig_man(o, u.ord, 1) == nil and o.out > 1 then u.role = 1; u.bricks = 0; return false end
+        if D > o.n + 2 or not flat then return false end
+    else
+        u.bricks = u.bricks + 1
+        if u.bricks < HOP or D < 8 or not flat then return false end
+    end
+    u.bricks = 0; u.at = 0; u.wait = 0
+    go(u, S_PRONE)
+    return true
+end
+
+function trouble(u)                            -- anybody ahead who should not see him get up?
+    for i = 1, nr do
+        local v = LR[i]
+        if v.on == 1 and v.st < S_FIGHT then
+            local dx, dy = (v.x - u.x) * u.d, v.y - u.y
+            if dx > -12 and dx < 150 and dy > -30 and dy < 30 then return true end
+        end
+    end
+    for i = 1, MAXO do
+        local a = O[i]
+        if a.k == K_ARCHER and a.st < 9 then
+            local dx, dy = (a.x - u.x) * u.d, a.y - u.y
+            if dx > 0 and dx < 310 and dy > -14 and dy < 14 then return true end
+        end
+    end
+    return false
+end
+
+function do_prone(u)                           -- u.at: 0 looking, 1 beckoning, 2 getting up
+    local o, t = ORD[u.ord], u.t
+    if u.ord == 0 or o.on == 0 or o.job ~= J_CLAIM then done(u); return end
+    if not solid(u.x >> 3, u.y >> 3) then start_fall(u, 0); return end
+    local g = FL[o.o]
+    if g.st == F_CARRIED and U[g.u].team == 0 then done(u); return end
+    if u.at == 2 then
+        if t > 5 then go(u, S_WALK) end
+        return
+    end
+    local D = dist(FD[u.ord], u.x >> 3, u.y >> 3)
+    if u.role == 2 then
+        if t % 4 == 0 and t > 10 and (D > o.n + 2 or dig_man(o, u.ord, 1) == nil) then u.at = 2; u.t = 0 end
+        return
+    end
+    if u.at == 0 then
+        if t < 44 then return end
+        u.wait = u.wait + 1                    -- how often he has looked
+        if u.wait < 16 and trouble(u) then u.t = 8; return end
+        if D < 0 then u.t = 8; return end
+        o.n = D
+        if o.crew < 2 or (o.out > 1 and dig_man(o, u.ord, 2) == nil) then u.at = 2; u.t = 0; return end
+        u.at = 1; u.t = 8
+        shout(W_PSST, u.x, u.y - 34)
+        return
+    end
+    local v = dig_man(o, u.ord, 2)             -- beckoning, until the other is nearly there
+    if t > 200 or v == nil and o.out > 1 then u.at = 2; u.t = 0
+    elseif v and t > 30 then
+        local e = dist(FD[u.ord], v.x >> 3, v.y >> 3)
+        if e >= 0 and e < D + 8 then u.at = 2; u.t = 0 end
+    end
 end
 
 function way_on(c, r, d)                       -- the row one step on is at, or 0; far below counts

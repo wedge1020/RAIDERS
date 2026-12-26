@@ -2,7 +2,8 @@
 
 A  puzzle of  torches, pitchforks  and  poor planning,  for the  Vircon32
 console, written in  Lua for v32lua. It is capture  the flag: black stick
-figures camp round a fire at your castle, white ones round theirs. Bring
+figures camp round a fire at your castle and keep watch on its roof, white
+ones at theirs. Bring
 their white flag home, and keep your black one.
 
 32 levels. In the second half the rivals bring gear of their own, and there
@@ -26,7 +27,7 @@ no way there they say so, and nothing is spent.
 
 | Order | Men | |
 |---|---|---|
-| Claim flag | 2 | fetch their flag, wherever it is, or ours if it is lying about nearer the cursor. If the one with the flag is lost the other goes back for it |
+| Claim flag | 2 | sneak out for their flag, wherever it is, or ours if it is lying about nearer the cursor. If the one with the flag is lost the other goes back for it |
 | Guard | 1 | stays there with a pitchfork and three points of pluck |
 | Attack | 3 | go for the nearest rival, archer or catapult crew, two points each, then come home |
 | Archer | 1 | stays there and shoots at the nearest rival within 25 cells: flat if he can, over the top if he must |
@@ -41,11 +42,19 @@ no way there they say so, and nothing is spent.
 Guards, archers and shields  stay until they are called home; a bow or a
 shield that comes home can go out again, and a tired guard comes out fresh.
 
+**On the quiet.** A claim is a relay. The first man dashes ahead, drops flat
+and looks round with his binoculars; when nobody is about he beckons and the
+second runs up. Flat on the ground they are not seen, and flat arrows go
+over them. Once they have the flag they both run for it.
+
+**Pace.** Whoever is given a task runs to it. The two who carry the stones
+walk, two with a ladder trot, and going home empty-handed is a stroll.
+
 **Fights.** Two men meet, there is a cloud of dust, and the one with more
 pluck walks out of it with the difference. The dots over a head are what he
 has left. Ordinary raiders and rivals have one, and no dots.
 
-**The flags.** A flag is heavy, so whoever carries one is slow. If he is
+**The flags.** A flag is heavy, so whoever carries one is a little slower than whoever is after him. If he is
 lost the flag stays where he fell, and whoever gets there first picks it up:
 a thief runs on with it, an owner carries it back, and either can be stopped
 on the way. When you take theirs, a few of them come after you. In some
@@ -104,7 +113,7 @@ over a plan of the level: the way to tune one.
 | `RAIDERS.lua`, `src/` | the game; the top of `RAIDERS.lua` says what each file does |
 | `tools/levels.py` | the levels and a solution for each: **edit this to change or add levels** |
 | `tools/strings.py` | every text, in English, Spanish and French: **edit this to change the wording** (level texts keep their English in `levels.py`), then `make art`; a text too wide for its place stops the build |
-| `tools/figures.py` | the stick figures: a small skeleton, 36 animations a side |
+| `tools/figures.py` | the stick figures: a small skeleton, 44 animations a side |
 | `tools/gen_art.py`, `strokefont.py` | paints every texture, the levels included, and the lettering |
 | `music/raiders.tone` | twelve tunes and the noises, for V32SYNTH |
 

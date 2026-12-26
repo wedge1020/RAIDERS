@@ -334,6 +334,14 @@ def make_props():
     for t in range(4): add("WAVE" if t == 0 else None, 128, 8, 0, 4, wave, t)
     def fire(c, t): p = F.Pen(c, INK, INK); F.flame(p, 0, 0, 13, t); F.flame(p, -4, 0, 7, t + .4); p.flush()
     for t in range(8): add("FLAME" if t == 0 else None, 20, 26, 10, 23, fire, t / 8)
+    def campfire(c, t):                             # up on a pile of rocks, where the men round it do not hide it
+        for x, y, r in ((-15, -4, 5), (15, -4, 5), (-6, -4.5, 5.6), (6, -4.5, 5.6), (-10, -10, 4.8), (10, -10, 4.8), (0, -10.5, 5.6)):
+            c.new_path(); c.arc(x, y, r, 0, TAU); c.set_source_rgb(*((.74, .72, .66) if (x + y) % 2 else (.60, .575, .52))); c.fill_preserve(); c.set_source_rgb(*INK); c.set_line_width(1.9); c.stroke()
+        for a, b in (((-11, -14), (8, -20)), ((11, -14), (-8, -20))): stroke(c, [a, b], 5, INK); stroke(c, [a, b], 2.6, WOOD)
+        p = F.Pen(c, INK, INK); F.flame(p, -6.5, -15, 11, t + .3); F.flame(p, 6.5, -15, 11, t + .65); F.flame(p, 0, -15, 20, t); p.flush()
+        for k in range(3):
+            q = (t + k / 3) % 1; c.new_path(); c.arc(math.sin(k * 2.4 + q * 5) * 7, -40 - q * 13, 1.6 * (1 - q) + .5, 0, TAU); c.set_source_rgb(*F.FIRE2); c.fill()
+    for t in range(8): add("CAMPFIRE" if t == 0 else None, 46, 58, 23, 56, campfire, t / 8)
     # catapults: frame, arm at 8 angles
     def cata(c, a, ours):
         ink, edge = (INK, PAPER) if ours else (PAPER, INK)

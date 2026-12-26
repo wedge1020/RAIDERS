@@ -192,7 +192,7 @@ l.box(EARTH, 0, 30, 47, 39).box(MOAT, 48, 36, 68, 39).box(EARTH, 69, 30, 127, 39
 l.box(STONE, 45, 30, 47, 39).box(STONE, 69, 30, 71, 39).box(WOOD, 48, 30, 68, 30)
 l.catapult(40, 30, 1, 1).catapult(76, 30, -1, 3)
 l.rivals = (5, 120, 60)
-l.sol = [("aim", 2, 1, 40), ("torch", 390, 236, 60), ("aim", 1, 3, 900), ("guard", 640, 226, 1000), ("guard", 660, 226, 1100), ("guard", 880, 226, 2600), ("guard", 860, 226, 2600), ("claim", 0, 0, 4300), ("aim", 2, 3, 4300)]
+l.sol = [("aim", 2, 1, 40), ("torch", 390, 236, 60), ("aim", 1, 3, 900), ("guard", 640, 226, 1000), ("guard", 660, 226, 1100), ("guard", 880, 226, 2600), ("guard", 860, 226, 2600), ("recall", 876, 226, 3300), ("guard", 880, 226, 3320), ("claim", 0, 0, 4300), ("aim", 2, 3, 4300)]
 
 l = level("TUG OF WAR", "A GATE, A MOAT, A HILL AND AN ARCHER.", "ONE THING AT A TIME. PREFERABLY IN THAT ORDER.",
           13, 7, 10, time=420, torch=1, ladder=1, dig=1, shield=1, bg=2)
@@ -202,7 +202,7 @@ l.box(WOOD, 32, 19, 33, 29).box(STONE, 43, 30, 45, 39).box(STONE, 58, 30, 60, 39
 l.box(EARTH, 68, 17, 80, 29).box(EARTH, 71, 15, 78, 16)
 l.archer(87, 30)
 l.rivals = (5, 200, 900)
-l.sol = [("torch", 260, 200, 60), ("ladder", 416, 232, 500), ("dig", 534, 226, 900), ("guard", 490, 226, 1700), ("guard", 470, 226, 1700), ("shield", 690, 226, 3700), ("claim", 0, 0, 4300)]
+l.sol = [("torch", 260, 200, 60), ("ladder", 416, 232, 500), ("dig", 534, 226, 900), ("guard", 468, 226, 1700), ("guard", 460, 226, 1700), ("guard", 452, 226, 1700), ("recall", 560, 226, 2090), ("shield", 690, 226, 3700), ("claim", 0, 0, 4300)]
 
 l = level("TWO HOUSES", "THEIR GATE IS SHUT. SO ARE THEY, BEHIND IT.", "THE LEVER IS ON THEIR ROOF. SO IS THE BAD IDEA.",
           13, 8, 11, time=420, chase=0, bg=2)
@@ -227,7 +227,7 @@ l.box(STONE, 46, 10, 47, 13).box(STONE, 66, 9, 67, 13).box(WOOD, 65, 18, 66, 23)
 l.box(EARTH, 68, 25, 127, 39).ramp(EARTH, 84, 25, 94, 30).box(AIR, 84, 22, 94, 29).ramp(EARTH, 84, 25, 94, 30).box(AIR, 95, 22, 127, 29)
 l.box(STONE, 68, 25, 84, 39).ramp(STONE, 84, 25, 94, 30)
 l.catapult(24, 14, 1, 1).keg(57, 14).lobber(107, 30, -1, -48, -110, 300)
-l.sol = [("aim", 1, 3, 30), ("torch", 460, 98, 60), ("torch", 524, 170, 800), ("attack", 856, 226, 1200), ("guard", 880, 226, 2400), ("guard", 860, 226, 2400), ("claim", 0, 0, 2600)]
+l.sol = [("aim", 1, 3, 30), ("torch", 460, 98, 60), ("torch", 524, 170, 800), ("attack", 856, 226, 1340), ("guard", 880, 226, 2400), ("guard", 860, 226, 2400), ("guard", 890, 226, 2450), ("claim", 0, 0, 2600)]
 
 # ================================================================== the second half: two hands full
 l = level("HARD HATS", "WHAT GOES UP COMES DOWN HERE.", "THE SHIELD GOES OVER HIS HEAD WHEN IT HAS TO.",
@@ -401,6 +401,7 @@ def main():
         out.append("  jobs = { %s }, hx = %d, hy = %d, hd = %d, kx = %d, ky = %d, kd = %d," % ((", ".join(map(str, l.jobs)),) + l.home + l.keep))
         out.append("  rn = %d, revery = %d, rfirst = %d, bx = %d, by = %d," % (l.rivals + l.back))
         out.append("  fx = %d, fy = %d, sx = %d, sy = %d, sd = %d, kit = { %s }," % (l.post + l.sally + (", ".join(str(KITS[k]) for k in l.kit),)))
+        out.append("  front = %d, kfront = %d," % tuple(int(x == "front") for x in l.style))
         out.append("  spots = { %s }," % ", ".join("%d, %d, %d" % (KITS[k], x, y) for k, x, y in l.spots))
         out.append("  h2x = %d, h2y = %d, h2d = %d, h2n = %d, r2x = %d, r2y = %d, r2d = %d, r2n = %d," % ((l.home2 + (1,) if l.home2 else (0, 0, 1, 0)) + (l.sally2 or (0, 0, 1, 0))))
         moat = [(r, c) for r in range(H) for c in range(W) if l.g[r][c] == MOAT]

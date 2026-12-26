@@ -44,15 +44,31 @@ function rule_tests()
     fresh(2); order_give(J_CLAIM, 0, 0, 0); tick(200); T[13] = LV.n - men_home + ORD[1].on * 10
     fresh(17); order_give(J_BOW, 300, 154, 0); tick(700); T[14] = job_left[J_BOW] * 10; recall(LU[1]); tick(600); T[14] = T[14] + job_left[J_BOW]
     fresh(1); order_give(J_DIG, 386, 226, 0); tick(5500); T[15] = LV.n - men_home; if stones > 12 then T[15] = 100 + T[15] end
+    fresh(8); order_give(J_CLAIM, 900, 226, 0)
+    local a, b, z = 0, 0, 0
+    for i = 1, 500 do
+        tick(1)
+        for k = 1, nu do
+            local v = LU[k]
+            if v.st == S_PRONE and v.role == 1 and a == 0 and v.x > 180 then
+                a = 1; z = k; flat(v.x + 120, -1, 1)
+                r = man(1, v.x + 90, P_RAID)
+            end
+            if v.st == S_PRONE and v.role == 2 then b = 1 end
+        end
+        if a == 1 and i % 10 == 0 and T[17] == 0 and r.x < LU[z].x - 12 then T[17] = alive(LU[z]) * 10 + alive(r) end
+    end
+    T[16] = a * 10 + b
     test_end()
 end
 T = {}
-for i = 1, 15 do T[i] = 0 end
+for i = 1, 17 do T[i] = 0 end
 '''
 WANT = [("a rival takes our flag", {1}), ("he is stopped and drops it", {2}), ("it stays where it fell", {2}), ("a claim crew walks it home, and goes in", {0}),
         ("their chaser carries theirs back", {0}), ("a shield stops an arrow from the front", {1}), ("it goes up for one from above", {1}),
         ("one of each, together, is too much", {0}), ("it holds one rival, unhurt", {11}), ("two rivals are too much", {0}), ("a guard of three beats a two, with one left", {10}),
-        ("a wall holds a rival up, for a while", {131}), ("no way there: nobody goes", {0}), ("a recalled archer brings his bow back", {12}), ("diggers bring stones, and themselves, home", {100})]
+        ("a wall holds a rival up, for a while", {131}), ("no way there: nobody goes", {0}), ("a recalled archer brings his bow back", {12}), ("diggers bring stones, and themselves, home", {100}),
+        ("a claim is a relay: both drop flat on the way", {11}), ("flat on the ground, arrows and rivals go by", {11})]
 d = tempfile.mkdtemp(prefix="rules_")
 try:
     out = "".join("    T%d = T[%d]\n" % (i, i) for i in range(1, len(WANT) + 1))

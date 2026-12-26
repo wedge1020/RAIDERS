@@ -257,7 +257,7 @@ function find_shot(x, y, team, d, loft)
         local tx, ty, lead, ok = 0, 0, 0, false
         if j <= n then
             local u = them[j]
-            if u.on == 1 and u.st < S_LOST and u.st ~= S_LOADED and u.st ~= S_FIGHT and u.st ~= S_FLUNG then
+            if u.on == 1 and u.st < S_LOST and u.st ~= S_LOADED and u.st ~= S_FIGHT and u.st ~= S_FLUNG and u.st ~= S_PRONE then
                 ok = true; tx = u.x; ty = u.y
                 if u.st == S_WALK then lead = u.d end
             end
@@ -335,7 +335,9 @@ function arrow_hits(a, x, y)
         local u = LA[j]
         if u.on == 1 and u.team ~= a.team and u.st < S_LOST then
             local dx, dy = u.x - x, u.y - y
-            if dx > -7 and dx < 7 and dy > 2 and dy < 28 then
+            local tall = 28
+            if u.st == S_PRONE then tall = 12 end
+            if dx > -7 and dx < 7 and dy > 2 and dy < tall then
                 local from = -a.d
                 if a.air == 1 then from = 0 end
                 if covered(u, from) then

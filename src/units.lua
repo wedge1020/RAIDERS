@@ -5,15 +5,15 @@
 -- his body does) and a plan (what he is out for); think() turns the plan into the next step,
 -- from node to node, by the fields in path.lua.
 
-S_WALK, S_CLIMB, S_FALL, S_IDLE, S_POST, S_BOW, S_THROW, S_LADDER, S_PICK, S_AUGER, S_BUILD, S_SCOOP, S_CHOP = 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13
-S_FIGHT, S_LOADED, S_FLUNG = 14, 15, 16
-S_LOST = 17                     -- from here on the raider is out of the game
-S_SPLAT, S_YOW, S_SQUASH, S_SPLASH, S_BLOWN, S_FLEE = 17, 18, 19, 20, 21, 22
+S_WALK, S_CLIMB, S_FALL, S_IDLE, S_POST, S_BOW, S_THROW, S_LADDER, S_PICK, S_AUGER, S_BUILD, S_SCOOP, S_CHOP, S_PRONE = 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14
+S_FIGHT, S_LOADED, S_FLUNG = 15, 16, 17
+S_LOST = 18                     -- from here on the raider is out of the game
+S_SPLAT, S_YOW, S_SQUASH, S_SPLASH, S_BLOWN, S_FLEE = 18, 19, 20, 21, 22, 23
 
 -- plans: to the place of his order; staying there; home; to our flag; after their own flag
 P_OUT, P_STAY, P_HOME, P_RAID, P_CHASE = 1, 2, 3, 4, 5
 
-W_NONE, W_BONK, W_YOW, W_TWANG, W_CLANG, W_SPLOSH, W_BIFF, W_POW, W_OOF, W_BOOM, W_HISS, W_WHEE, W_PLINK, W_SHORT, W_POP, W_OURS, W_THIEF, W_PHEW, W_CRACK, W_NOWAY, W_AYE, W_EMPTY = -1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20
+W_NONE, W_BONK, W_YOW, W_TWANG, W_CLANG, W_SPLOSH, W_BIFF, W_POW, W_OOF, W_BOOM, W_HISS, W_WHEE, W_PLINK, W_SHORT, W_POP, W_OURS, W_THIEF, W_PHEW, W_CRACK, W_NOWAY, W_AYE, W_EMPTY, W_PSST = -1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21
 
 MAXU = 40
 BIT = 8                         -- cells an auger bores
@@ -117,21 +117,41 @@ function think(u)
     elseif u.st ~= S_WALK then go(u, S_WALK) end
 end
 
+-- how fast, in twelfths of a pixel a tick.  Whoever has been given something to do runs to it;
+-- the men with the sacks do not, and two with a ladder manage a trot.  Home again is a stroll,
+-- except with a flag
+function pace(u)
+    if u.load > 0 then return 6 end
+    if u.team == 1 then
+        if u.plan == P_CHASE then return 14 end
+        if carries(u) > 0 then return 10 end
+        return 8
+    end
+    if u.run > 0 then return 16 end
+    if carries(u) > 0 then return 13 end
+    if u.job == J_CLAIM then
+        if u.plan == P_OUT then return 16 end
+        if FL[2].st > F_BASE then return 13 end
+        return 8
+    end
+    if u.plan ~= P_OUT then return 8 end
+    if u.job == J_LADDER then return 11 end
+    if u.job == J_DIG and u.role > 1 then return 8 end
+    return 16
+end
+
 function walk_on(u)
     if u.x == u.tx then
         u.y = u.ty
         think(u)
         return
     end
-    local s, m = u.sub + 2, 3
-    if carries(u) > 0 or u.load > 0 or (u.job == J_CLAIM and FL[2].st == F_CARRIED) then m = 4 end      -- flags and sacks are heavy
-    if s >= m then
-        u.sub = s - m
+    u.sub = u.sub + pace(u)
+    while u.sub >= 12 do
+        u.sub = u.sub - 12
         u.x = u.x + u.d
         if (u.x & 7) == 0 or (u.x & 7) == 7 then u.y = u.ty end
-        if u.x == u.tx then u.y = u.ty; think(u) end
-    else
-        u.sub = s
+        if u.x == u.tx then u.y = u.ty; think(u); return end
     end
 end
 
@@ -220,6 +240,7 @@ function unit_tick(u)
     elseif st == S_BOW then
         if t % 4 == 0 and not solid(u.x >> 3, u.y >> 3) then start_fall(u, 0) else do_bow(u) end
     elseif st == S_CHOP then do_chop(u)
+    elseif st == S_PRONE then do_prone(u)
     elseif st < S_CHOP then
         if t % 4 == 1 and not solid(u.x >> 3, u.y >> 3) and not climbable(u.x >> 3, u.y >> 3) then start_fall(u, 0) else work(u) end
     elseif st == S_FIGHT then do_fight(u)
@@ -380,7 +401,7 @@ function resume(u)
     go(u, S_WALK)
 end
 
-function free_to_fight(st) return st < S_FIGHT and st ~= S_FALL and st ~= S_CLIMB end
+function free_to_fight(st) return st < S_PRONE and st ~= S_FALL and st ~= S_CLIMB end      -- a man flat on the ground is not noticed
 
 function touching(a, b)
     local dx, dy = b.x - a.x, b.y - a.y
@@ -391,7 +412,7 @@ function crowd(u, l, n)                        -- how many of them are at him
     local k = 0
     for j = 1, n do
         local v = l[j]
-        if v.on == 1 and v.st < S_FIGHT and touching(u, v) then k = k + 1 end
+        if v.on == 1 and v.st < S_PRONE and touching(u, v) then k = k + 1 end
     end
     return k
 end
@@ -455,6 +476,18 @@ function unit_frame(u)
     local st, t = u.st, u.t
     if over == 1 and st < S_POST and u.team == 0 then return A_CHEER + (play_t // 4 + u.n * 3) % N_CHEER end
     if st == S_WALK then
+        if pace(u) > 12 then
+            local g = ((u.x * u.d) >> 2) % 10
+            if u.torch > 0 then return A_RTORCH + g end
+            if u.bow > 0 then return A_RBOW + g end
+            if u.shield > 0 then
+                if u.guard == 0 then return A_WSHUP + ((u.x * u.d) >> 1) % 12 end
+                return A_RSHIELD + g
+            end
+            if u.pluck > 1 then return A_RFORK + g end
+            if u.job == J_ROPE then return A_RHOOK + g end
+            return A_RUN + g
+        end
         local f = ((u.x * u.d) >> 1) % 12
         if u.load > 0 then return A_WSACK + f end
         if u.torch > 0 then return A_WTORCH + f end
@@ -474,6 +507,10 @@ function unit_frame(u)
         end
         if u.ty > u.y then return A_RAPPEL + ((t + 13) % 26) * 6 // 13 end
         return A_CLIMB + (t // 4) % N_CLIMB
+    elseif st == S_PRONE then
+        if t < 8 or u.at == 2 then return A_SCOOP + 4 end          -- down he goes, or up again
+        if u.at == 1 then return A_SIGNAL + (t // 3) % N_SIGNAL end
+        return A_LOOK + (t // 8) % N_LOOK
     elseif st == S_FALL then return A_FALL + (t // 3) % N_FALL
     elseif st == S_IDLE or st == S_POST then
         if u.shield > 0 then
