@@ -2,7 +2,8 @@
 --
 -- An order is a job at a spot.  The spot is looked for around the cursor (spot() below), then
 -- the ground is flooded from it; if one of our doors is reached the crew comes out, otherwise
--- nobody moves and nothing is spent.  Rivals give the same orders at spots the level names.
+-- nobody moves and nothing is spent.  Men on their way home who are nearer than the door are
+-- given the job where they are (muster).  Rivals give the same orders at spots the level names.
 
 J_CLAIM, J_GUARD, J_ATTACK, J_BOW, J_SHIELD, J_ROPE, J_LADDER, J_DIG, J_AUGER, J_WALL, J_TORCH = 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11
 NJOB = 11
@@ -15,7 +16,7 @@ HK = {}                         -- hooks to draw: x, y, side
 
 function orders_init()
     for i = 1, NORD do
-        ORD[i] = { on = 0, team = 0, job = 0, t = 0, o = 0, c = 0, r = 0, d = 1, c2 = 0, r2 = 0, h = 0, out = 0, crew = 0, ax = 0, ay = 0,
+        ORD[i] = { on = 0, team = 0, job = 0, t = 0, o = 0, c = 0, r = 0, d = 1, c2 = 0, r2 = 0, h = 0, out = 0, crew = 0, home = 0, ax = 0, ay = 0,
                    stage = 0, n = 0, face = 0, pile = 0, open = 0, pd = 6, pc = 0, pr = 0, door = 1, lead = 1, go = 0 }
     end
     for i = 1, 16 do HK[i] = { x = 0, y = 0, d = 1 } end
@@ -28,7 +29,75 @@ end
 
 function supplied(j)                           -- is there anything left to do it with?
     if j == J_WALL then return stones >= WALLCOST end
-    return job_left[j] ~= 0
+    return job_left[j] ~= 0 or has_gear(j) > 0
+end
+
+-- whoever is only on his way home can be given the next order where he is --------------------
+function spare(u, j)                           -- can u, out there, take on job j?
+    if u.on == 0 or u.team == 1 or u.plan ~= P_HOME or u.ord > 0 or u.load > 0 or u.run > 0 then return false end
+    if u.st ~= S_WALK and u.st ~= S_IDLE and u.st ~= S_CLIMB then return false end
+    if u.spent > 0 and (j == J_GUARD or j == J_ATTACK) then return false end       -- has to go in for balloons
+    return carries(u) == 0
+end
+
+function hands(j)                              -- how many could be sent, at home and out there
+    local n = men_home
+    for k = 1, nu do if spare(LU[k], j) then n = n + 1 end end
+    return n
+end
+
+function has_gear(j)                           -- one who is bringing home what j needs: his number, or 0
+    if j ~= J_BOW and j ~= J_SHIELD and j ~= J_TORCH then return 0 end
+    for k = 1, nu do
+        local u = LU[k]
+        if spare(u, j) and (j == J_BOW and u.bow > 0 or j == J_SHIELD and u.shield > 0 or j == J_TORCH and u.torch > 0) then return u.i end
+    end
+    return 0
+end
+
+function stow(u)                               -- what he has with him goes back to stock
+    if u.bow > 0 then job_left[J_BOW] = job_left[J_BOW] + 1 end
+    if u.shield > 0 then job_left[J_SHIELD] = job_left[J_SHIELD] + 1 end
+    if u.torch > 0 then job_left[J_TORCH] = job_left[J_TORCH] + 1 end
+    if u.ladder > 0 and u.role == 1 then job_left[J_LADDER] = job_left[J_LADDER] + 1 end
+    u.bow = 0; u.shield = 0; u.torch = 0; u.ladder = 0
+end
+
+function outfit(u, i)                          -- one more of the crew of order i
+    local o = ORD[i]
+    local j = o.job
+    o.out = o.out + 1
+    u.plan = P_OUT; u.ord = i; u.job = j; u.role = o.out
+    u.pluck = 1
+    if j == J_GUARD then u.pluck = 3 elseif j == J_ATTACK then u.pluck = 2
+    elseif j == J_BOW then u.bow = 1
+    elseif j == J_SHIELD then u.shield = 1; u.guard = u.d
+    elseif j == J_TORCH then u.torch = 1
+    elseif j == J_LADDER then u.ladder = 1 end
+    if o.out == 1 then synth.sfx(tunes.assign); watch = u.i; job_was = 0; if demo_on == 1 then job = j end end
+end
+
+function muster(i, door)                       -- those out there who are nearer the job than the door is, or are needed
+    local o, f = ORD[i], FD[i]
+    while o.out < o.crew do
+        local q, u = 9999, nil
+        for k = 1, nu do
+            local v = LU[k]
+            if spare(v, o.job) then
+                local e = dist(f, v.tx >> 3, v.ty >> 3)
+                if e >= 0 and e < q then q = e; u = v end
+            end
+        end
+        if u == nil or (door >= 0 and q >= door and o.crew - o.out <= o.home) then break end
+        stow(u)
+        u.free = 0; u.bricks = 0; u.at = 0; u.wait = 0; u.gc = 0
+        outfit(u, i)
+        shout(W_AYE, u.x, u.y - 40)
+    end
+    local need = o.crew - o.out                -- the others come from home, as far as there are any
+    if door < 0 then need = 0 elseif need > o.home then need = o.home end
+    men_home = men_home + o.home - need
+    o.home = need; o.crew = o.out + need
 end
 
 -- where ----------------------------------------------------------------------------------
@@ -192,6 +261,7 @@ end
 -- giving one ------------------------------------------------------------------------------
 function order_give(j, x, y, team)             -- the slot, or 0
     if not spot(j, x, y, team) then return 0 end
+    if team == 0 and hands(j) == 0 then return 0 end
     local a, b = 1, 8
     if team == 1 then a = 9; b = 10 end
     for i = a, b do
@@ -202,10 +272,14 @@ function order_give(j, x, y, team)             -- the slot, or 0
             o.face = 0; o.pile = 0; o.open = 0; o.pd = 6; o.pc = 0; o.pr = 0
             o.lead = 1; o.go = 0
             if j == J_CLAIM then o.n = 0 end
-            o.crew = CREW[j]
+            o.crew = CREW[j]; o.home = 0
             if team == 0 then
-                if o.crew > men_home then o.crew = men_home end
-                men_home = men_home - o.crew
+                local n = hands(j)
+                if o.crew > n then o.crew = n end
+                o.home = o.crew                -- so many are kept back at home, till we know who is nearer
+                if o.home > men_home then o.home = men_home end
+                men_home = men_home - o.home
+                if job_left[j] == 0 then stow(U[has_gear(j)]) end
                 if j == J_WALL then stones = stones - WALLCOST elseif job_left[j] > 0 then job_left[j] = job_left[j] - 1 end
             end
             order_flood(i)
@@ -247,7 +321,7 @@ end
 function refund(o)
     if o.team == 1 then return end
     if o.job == J_WALL then stones = stones + WALLCOST elseif job_left[o.job] >= 0 then job_left[o.job] = job_left[o.job] + 1 end
-    men_home = men_home + o.crew
+    men_home = men_home + o.home; o.home = 0
 end
 
 function doors(k)                              -- sets dr_x, dr_y, dr_d; false if there is no such door
@@ -269,17 +343,18 @@ function order_tick(i)
                 if q >= 0 and (best < 0 or q < best) then best = q; o.door = k end
             end
         end
-        if best < 0 then                       -- no way there: nobody goes, nothing is spent
+        muster(i, best)
+        if o.crew == 0 then                    -- no way there: nobody goes, nothing is spent
             refund(o)
             order_refused(i)
             o.on = 0; f.on = 0
             if demo_on == 0 then shout(W_NOWAY, o.ax, o.ay - 24); synth.sfx(tunes.nope) end
             return
         end
-        if best < 8 then o.pd = best - 2 end
+        if best >= 0 and best < 8 then o.pd = best - 2 end
         if o.pd < 1 then o.pd = 1 end
         o.t = 0
-        send(i)
+        if o.out == 0 then send(i) end
         return
     end
     local late = 30
@@ -308,19 +383,12 @@ end
 
 function send(i)                               -- the next of the crew out of the door
     local o = ORD[i]
-    local j = o.job
     doors(o.door)
-    o.out = o.out + 1
     n_out = n_out + 1
+    o.home = o.home - 1
     local u = unit_new(0, dr_x, dr_y, dr_d, n_out)
-    if u == nil then men_home = men_home + 1; return end
-    u.plan = P_OUT; u.ord = i; u.job = j; u.role = o.out
-    if j == J_GUARD then u.pluck = 3 elseif j == J_ATTACK then u.pluck = 2
-    elseif j == J_BOW then u.bow = 1
-    elseif j == J_SHIELD then u.shield = 1
-    elseif j == J_TORCH then u.torch = 1
-    elseif j == J_LADDER then u.ladder = 1 end
-    if o.out == 1 then synth.sfx(tunes.assign); watch = u.i; job_was = 0; if demo_on == 1 then job = j end end
+    if u == nil then men_home = men_home + 1; o.out = o.out + 1; return end
+    outfit(u, i)
 end
 
 function done(u)                               -- his part is over
@@ -338,10 +406,7 @@ end
 function go_in(u)                              -- through our own door
     u.on = 0
     men_home = men_home + 1
-    if u.bow > 0 then job_left[J_BOW] = job_left[J_BOW] + 1 end
-    if u.shield > 0 then job_left[J_SHIELD] = job_left[J_SHIELD] + 1 end
-    if u.torch > 0 then job_left[J_TORCH] = job_left[J_TORCH] + 1 end
-    if u.ladder > 0 and u.role == 1 then job_left[J_LADDER] = job_left[J_LADDER] + 1 end
+    stow(u)
 end
 
 -- arriving: D steps from where the plan leads.  True if that settles what he does next ------------
@@ -356,19 +421,23 @@ function arrived(u, f, D)
     if u.load > 0 then return delivered(u, D) end
     if p == P_HOME then
         if D ~= 0 then return false end
-        if u.job == J_CLAIM and FL[2].st == F_LYING and u.team == 0 then flag_take(2, u.i); return true end
+        if u.job == J_CLAIM and FL[2].st == F_LYING and u.team == 0 then       -- he went back for it
+            if not near(u, FL[2].x, FL[2].y) then return false end
+            flag_take(2, u.i)
+            return true
+        end
         if u.team == 0 then go_in(u) else u.on = 0; n_rivals = n_rivals - 1 end
         return true
     end
     if p == P_RAID then
         if D == 0 and FL[1].st == F_BASE and LV.phys == 0 then enter_castle(u, 1); return true end
-        if D == 0 and FL[1].st ~= F_CARRIED then flag_take(1, u.i); return true end
+        if D == 0 and FL[1].st ~= F_CARRIED and near(u, FL[1].x, FL[1].y) then flag_take(1, u.i); return true end
         if D >= 0 and D < 3 and FL[1].st == F_CARRIED then go(u, S_IDLE); u.wait = 20; return true end
         return false
     end
     if p == P_CHASE then
         if D == 0 and FL[2].st == F_BASE then u.plan = P_HOME end
-        if D == 0 and FL[2].st == F_LYING then flag_take(2, u.i); return true end
+        if D == 0 and FL[2].st == F_LYING and near(u, FL[2].x, FL[2].y) then flag_take(2, u.i); return true end      -- the way may lead to where it was
         return false
     end
     local o = ORD[u.ord]

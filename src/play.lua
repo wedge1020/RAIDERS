@@ -275,13 +275,13 @@ function play_input()
             o.a = o.a % 3 + 1
             cata_aim(o)
             synth.sfx(tunes.creak)
-        elseif supplied(job) and men_home > 0 then
+        elseif supplied(job) and hands(job) > 0 then
             if order_give(job, cur_x, cur_y, 0) > 0 then
                 synth.sfx(tunes.pick)
                 fx_add(P_SPARK, 3, 4, sp_x, sp_y - 10, 0, -6)
             else synth.sfx(tunes.nope) end
         else
-            if men_home == 0 then shout(W_EMPTY, cur_x, cur_y - 20) end
+            if hands(job) == 0 then shout(W_EMPTY, cur_x, cur_y - 20) end
             synth.sfx(tunes.nope)
         end
     end
@@ -394,7 +394,7 @@ end
 function draw_card(j, x, on)
     local g, y = P_CARD, 321
     if on then g = P_CARD + 1; y = 318 end
-    local have = supplied(j) and men_home > 0
+    local have = supplied(j) and (men_home > 0 or hands(j) > 0)
     if not have then g = P_CARD + 2 end
     prop(g, x, y)
     if not have then alpha(110) end

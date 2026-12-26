@@ -98,7 +98,7 @@ function flags_tick()
                 if solid(c, r - 1) then f.y = f.y - 8 end
                 for j = 1, MAXU do
                     local u = U[j]
-                    if u.on == 1 and u.st == S_WALK and near(u, f.x, f.y) and carries(u) == 0 and (u.team == 1 or i == 1 or u.job == J_CLAIM) and u.load == 0 then
+                    if u.on == 1 and u.st == S_WALK and near(u, f.x, f.y) and u.free == 0 and carries(u) == 0 and (u.team == 1 or i == 1 or u.job == J_CLAIM) and u.load == 0 then
                         flag_take(i, j)
                         break
                     end
@@ -118,8 +118,9 @@ function draw_flags(cam)                       -- behind the raiders; those at b
         if f.st == F_CARRIED then
             local u = U[f.u]
             show = u.st ~= S_TOWER
-            x = draw_x(u) - cam - u.d * 4
-            y = u.dy - 9 - ((u.x >> 2) & 1)
+            draw_at(u)
+            x = at_x - cam - u.d * 4
+            y = at_y - 9 - ((u.x >> 2) & 1)
             if u.st == S_LOADED then x = x - u.d * 24; y = u.by - 9 end
         end
         if show then put_d(g, x, y, -f.d) end

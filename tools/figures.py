@@ -190,14 +190,12 @@ def rappel(t):
     """on the rope, facing the wall: t < .5 kicks off and flies, then lands and braces"""
     k = S(min(1, t * 2) * PI) if t < .5 else 0
     q = S((t - .5) * TAU) if t >= .5 else 0             # knees give when he lands
-    return dict(hip=(-3 + 1.2 * q, -9 - k), lean=-.5 - .15 * k + .1 * q, nod=.35, f1=(6 - 1.5 * k, -4 + 2.5 * k), f2=(6 - .5 * k, -10 + 2 * k),
-                h1=(-1, -13), h2=(1, -24), eb1=1, eb2=1, face="!" if k > .3 else "o",
-                mid=lambda pen, v: pen.line([v["h2"], (-.4, -18), v["h1"], (-3.5, -8), (-4.5, 2)], 1.1))
+    return dict(hip=(-4 + 1.4 * q - 3 * k, -10 - .6 * k), lean=-.36 + .12 * q + .1 * k, nod=.25, f1=(4.6 - 6 * k, -4.6 + 1.5 * k), f2=(4.6 - 5 * k, -9.6 + 2.4 * k),
+                h1=(0, -13.5), h2=(0, -23.5), eb1=1, eb2=1, face="!" if k > .3 else "o")    # his hands are on the real rope, at x = 0
 def slide(t):
     """on the rope with no wall to push at"""
     s = S(t * TAU)
-    return dict(hip=(-1, -11.5), lean=.05 * s, nod=.15, f1=(1.5, -2 - s), f2=(2.5, -4 + s), h1=(1, -17 - 1.6 * s), h2=(1, -24 + 1.6 * s), eb=1, kb=-1,
-                back=lambda pen, v: pen.line([(1, -26), (1, -14), (1.4, 6)], 1.1), face="^")
+    return dict(hip=(-1, -11.5), lean=.05 * s, nod=.15, f1=(1.5, -2 - s), f2=(2.5, -4 + s), h1=(0, -17 - 1.6 * s), h2=(0, -24 + 1.6 * s), eb=1, kb=-1, face="^")
 def walk_shield(t):                 # held to the front, eyes over the rim
     return walk(t, lean=.16, h1=(3, -13), h2=(6, -13 + .5 * S(2 * t * TAU)), front=shield(1.5, 0, .03 * S(2 * t * TAU)))
 def walk_shield_up(t):              # held flat overhead, like a tray
@@ -332,8 +330,7 @@ def tied(t):                        # on the ground, going nowhere
     return dict(hip=(-1, -1.2), lean=-.05 + .1 * s, nod=.16 - .1 * s, f1=(7.6, .4), f2=(9.4, .5), h1=(-2.4, -4.6), h2=(1.2, -4.4), kb=-1, eb1=-1, eb2=1, front=ropes(), look=1.4 * C(t * TAU), face="o")
 def rope_up(t):                     # hand over hand, walking up the wall
     s = S(t * TAU)
-    return dict(hip=(-3.4, -9.5 - .5 * abs(s)), lean=-.34 + .04 * s, nod=-.1, f1=(5.4, -5 - 2.6 * s), f2=(5.4, -5 + 2.6 * s), h1=(0, -20 + 4 * s), h2=(0, -20 - 4 * s), eb1=1, eb2=1, kb=-1,
-                back=lambda pen, v: pen.line([(0, -27), (0, -12), (-1.4, -2), (-1, 4)], 1.1), face="!" if t < .5 else "o")
+    return dict(hip=(-3.4, -9.5 - .5 * abs(s)), lean=-.34 + .04 * s, nod=-.1, f1=(5.4, -5 - 2.6 * s), f2=(5.4, -5 + 2.6 * s), h1=(0, -20 + 4 * s), h2=(0, -20 - 4 * s), eb1=1, eb2=1, kb=-1, face="!" if t < .5 else "o")
 def lying(k):                       # flat on his stomach, propped on his elbows
     return dict(hip=(-7, -.9), lean=1.22, nod=-.98 + k, f1=(-18.4, .5), f2=(-17.6, 1), h1=(5, -5.6), h2=(6.4, -5.2), kb=1, eb1=-1, eb2=-1)
 def look(t):                        # binoculars up

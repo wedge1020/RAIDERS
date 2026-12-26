@@ -110,7 +110,9 @@ function path_tick()
     local f = FD[busy]
     if f.on == 0 or f.st == 1 then busy = 0; return end      -- called off, or asked anew
     ps = f.s; pv = f.v; pcross = f.cross
-    for q = 1, 22 do
+    local many = 22                            -- nodes in one tick; fewer when the field is crowded
+    if na > 20 then many = 14 end
+    for q = 1, many do
         if qh > qt then f.st = 3; busy = 0; return end
         local i = Q[qh]
         qh = qh + 1

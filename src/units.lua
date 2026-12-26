@@ -23,7 +23,7 @@ U = {}
 function units_init()
     for i = 1, MAXU do
         U[i] = { i = i, on = 0, team = 0, st = 0, t = 0, x = 0, y = 0, d = 1, dy = 0, tx = 0, ty = 0, sub = 0, fell = 0, soft = 0, n = 0,
-                 plan = 0, ord = 0, job = 0, role = 0, load = 0, pluck = 1, foe = 0, wait = 0, bricks = 0, run = 0, free = 0, roof = 0, off = 0, up = 0,
+                 plan = 0, ord = 0, job = 0, role = 0, load = 0, pluck = 1, foe = 0, wait = 0, bricks = 0, run = 0, free = 0, spent = 0, roof = 0, off = 0, up = 0,
                  torch = 0, ladder = 0, shield = 0, guard = 1, gc = 0, bow = 0, aim = 0, at = 0,
                  px = 0, py = 0, vx = 0, vy = 0, by = 0 }
     end
@@ -40,7 +40,7 @@ function unit_new(team, x, y, d, n)
         if u.on == 0 then
             u.on = 1; u.team = team; u.st = S_WALK; u.t = 0; u.x = (x >> 3) * 8 + 4; u.y = y; u.dy = y; u.d = d
             u.tx = u.x; u.ty = y; u.sub = 0; u.fell = 0; u.soft = 0; u.n = n
-            u.plan = P_HOME; u.ord = 0; u.job = 0; u.role = 0; u.load = 0; u.pluck = 1; u.foe = 0; u.wait = 0; u.bricks = 0; u.run = 0; u.free = 0; u.roof = 0; u.off = 0; u.up = 0
+            u.plan = P_HOME; u.ord = 0; u.job = 0; u.role = 0; u.load = 0; u.pluck = 1; u.foe = 0; u.wait = 0; u.bricks = 0; u.run = 0; u.free = 0; u.spent = 0; u.roof = 0; u.off = 0; u.up = 0
             u.torch = 0; u.ladder = 0; u.shield = 0; u.guard = d; u.gc = 0; u.bow = 0; u.aim = 0; u.at = 0; u.by = 0
             return u
         end
@@ -126,13 +126,14 @@ end
 -- the men with the sacks do not, and two with a ladder manage a trot.  Home again is a stroll,
 -- except with a flag
 function pace(u)
+    if u.free > 0 then return 14 end
     if u.load > 0 then return 6 end
     if u.team == 1 then
         if u.plan == P_CHASE then return 14 end
         if carries(u) > 0 then return 10 end
         return 8
     end
-    if u.run > 0 or u.free > 0 then return 16 end
+    if u.run > 0 then return 16 end
     if carries(u) > 0 then return 13 end
     if u.job == J_CLAIM then
         if u.plan == P_OUT then return 16 end
@@ -424,7 +425,7 @@ function do_fight(u)
             toss(x, y, (x + z) // 2, y - 6, 12, 1); toss(z, w, (x + z) // 2, y - 6, 12, 0)
         end
     elseif q == 27 and last then
-        u.pluck = u.pluck - p; v.pluck = v.pluck - p
+        u.pluck = u.pluck - p; v.pluck = v.pluck - p; u.spent = 1
         if u.pluck <= 0 then lose(u, S_SOAK, W_SOAKED) else resume(u) end
         if v.pluck <= 0 then lose(v, S_SOAK, W_SPLAT) else resume(v) end
         synth.sfx(tunes.splash)
@@ -481,11 +482,11 @@ function meetings()                            -- every rival picks on the neare
     if nr == 0 then return end
     for j = 1, nr do
         local b = LR[j]
-        if b.on == 1 and free_to_fight(b.st) then
+        if b.on == 1 and b.free == 0 and free_to_fight(b.st) then
             local best, a = 999, nil
             for i = 1, nu do
                 local v = LU[i]
-                if v.on == 1 and free_to_fight(v.st) and touching(v, b) then
+                if v.on == 1 and v.free == 0 and free_to_fight(v.st) and touching(v, b) then
                     local q = v.x - b.x
                     if q < 0 then q = -q end
                     if carries(v) > 0 then q = q + 100 end
@@ -522,10 +523,11 @@ function unit_frame(u)
     if st == S_WALK then
         local e = on_edge(u)
         if e ~= 0 then
-            local r = u.ty >> 3
             local c = u.tx >> 3
             if e < 0 then c = c - u.d end
-            if cell(c, r) == LADDER then return A_RUNGS + (t // 4) % N_RUNGS end
+            if cell(c, u.ty >> 3) == LADDER then return A_RUNGS + (t // 4) % N_RUNGS end
+            c = c * 8 + 4 - u.x
+            if c > 4 or c < -4 then return A_SCOOP + 4 end          -- crouching at the edge
             if e > 0 then return A_RAPPEL + 9 + (t // 6) % 3 end
             return A_ROPEUP + (t // 3) % N_ROPEUP
         end
@@ -570,6 +572,7 @@ function unit_frame(u)
         return A_LOOK + (t // 8) % N_LOOK
     elseif st == S_FALL then return A_FALL + (t // 3) % N_FALL
     elseif st == S_IDLE or st == S_POST then
+        if u.team == 1 and PR[1].w > 0 and PR[1].u == u.i then return A_SCOOP + (t // 4) % N_SCOOP end
         if u.shield > 0 then
             if u.guard == 0 then return A_WSHUP + 3 end
             return A_WSHIELD + 3
@@ -613,13 +616,32 @@ function throw_at(t)                           -- the frame of a throw that leav
     return t
 end
 
-function draw_x(u)                             -- going down a rope he kicks off from the wall
-    if u.st ~= S_CLIMB or u.ty <= u.y then return u.x end
-    local s = wall_side(u)
-    if s == 0 or cell(u.x >> 3, u.y >> 3) == LADDER then return u.x end
-    local k = u.t % 26 - 13
-    if k < 0 then k = 0 end
-    return u.x - s * (k * (13 - k) // 5)
+-- where to draw him: at_x, at_y.  On a rope his hands are on that rope, which begins at the edge,
+-- so at the top he hangs HANG lower than his node says; the lead is made up further down
+HANG = 22
+
+function draw_at(u)
+    at_x = u.x; at_y = u.dy
+    if u.st == S_CLIMB then
+        local c, r = u.x >> 3, u.y >> 3
+        if cell(c, r) ~= ROPE then r = r - 1 end
+        if cell(c, r) ~= ROPE then return end
+        local top, len = r, 8
+        while cell(c, top - 1) == ROPE do top = top - 1 end
+        while cell(c, top + len // 8) == ROPE and len < 48 do len = len + 8 end
+        local q = u.y - top * 8
+        if q < 0 then q = 0 end
+        if q < len then at_y = u.y + HANG - HANG * q // len end
+    elseif u.st == S_WALK then
+        local e = on_edge(u)
+        if e == 0 then return end
+        local c, r = u.tx >> 3, u.ty >> 3
+        if e < 0 then c = c - u.d end
+        if cell(c, r) ~= ROPE then return end
+        local p = c * 8 + 4 - u.x
+        if p < 0 then p = -p end
+        if p <= 4 then at_x = c * 8 + 4; at_y = r * 8 + HANG - p * 4 end      -- over the edge
+    end
 end
 
 function draw_team(team, cam)
@@ -627,9 +649,10 @@ function draw_team(team, cam)
     for i = 1, na do
         local u = LA[i]
         if u.on == 1 and u.team == team and u.st ~= S_TOWER and u.up == 0 then
-            local x = draw_x(u) - cam
+            draw_at(u)
+            local x = at_x - cam
             if x > -24 and x < 664 then
-                local st, y = u.st, u.dy
+                local st, y = u.st, at_y
                 if st == S_LOADED then y = u.by; x = x - u.d * 24 end
                 if st == S_HOP and u.t > 50 then alpha(255 - (u.t - 50) * 12)
                 elseif st == S_SPLASH then

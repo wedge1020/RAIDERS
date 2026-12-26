@@ -9,14 +9,17 @@
 -- yc in the middle; LV.front ones are drawn behind their battlements.
 --
 -- PR[1] is our prison, where rivals sit, PR[2] theirs.  Everybody caught ends up there, however
--- it happened, and is free as soon as one of his own reaches the place or takes the other flag.
+-- it happened, and is free when one of his own takes the other flag or comes to the place: ours
+-- at once, theirs only after UNTIE ticks of fumbling with the knots, and only by somebody on his
+-- way to our castle, not by one who is after their flag.  The freed have no balloons: they run
+-- home, touch no flag, and nobody bothers with them (u.free).
 
 RF, PR = {}, {}
 
 function castle_init()
     for i = 1, 2 do
-        RF[i] = { x = 0, ys = 0, yc = 0, hw = 44, d = 1, front = 1, u = 0, t = 0, wet = 0, wx = 0, pos = { 0, 0, 0, 0, 0 } }
-        PR[i] = { x = 0, y = 0, d = 1 }
+        RF[i] = { x = 0, ys = 0, yc = 0, ym = 0, hw = 44, d = 1, front = 1, u = 0, t = 0, wet = 0, wx = 0, wy = 0, n = 0 }
+        PR[i] = { x = 0, y = 0, d = 1, w = 0, u = 0 }
     end
     r_guard, n_held, r_held, left_at = 0, 0, 0, 0
 end
@@ -27,11 +30,17 @@ function castle_load()
         local f, k = RF[i], i * 5 - 5
         f.x = s[k + 1]; f.ys = s[k + 2]; f.yc = s[k + 3]; f.hw = s[k + 4]; f.front = s[k + 5]
         f.u = 0; f.t = 0; f.wet = 0
-        for q = 1, 5 do f.pos[q] = 0 end
     end
     RF[1].d = home_d; RF[2].d = keep_d
     r_guard = LV.guards
     n_held, r_held, left_at = 0, 0, 0
+    for i = 1, 2 do                            -- the wall is 48 lower than the middle tower, or as low as the gate lets it
+        local f, y = RF[i], home_y
+        if i == 2 then y = keep_y end
+        f.ym = f.yc + 48
+        if f.ym > y - 53 then f.ym = y - 53 end
+    end
+    PR[1].w = 0; PR[2].w = 0
     prison_spot(PR[1], home_x, home_y, home_d)
     if LV.rn > 0 then prison_spot(PR[2], goal_x, goal_y, LV.sd) else prison_spot(PR[2], keep_x, keep_y, keep_d) end
 end
@@ -69,8 +78,12 @@ function off_y(f, off)
     return f.yc + (f.ys - f.yc) * (off - 12) // 20
 end
 
-function guard_off(f, i)                       -- where guard i faces an intruder from
-    return -f.d * (f.hw - (i - 1) * 9)
+GUARD_AT = { 50, 0, 23, 37 }    -- the far tower, the middle one, the wall between them, the far tower again
+GUARD_FLAT = { 100, 30, 64, 0 } -- the same for a flat roof, in hundredths of its half width
+function guard_off(f, i)                       -- where guard i stands: the end away from the stairs is theirs
+    if f.front == 1 and i == 2 then return -8 end          -- beside the pole, where the flag does not hide him
+    if f.front == 1 then return -f.d * GUARD_AT[i] end
+    return -f.d * f.hw * GUARD_FLAT[i] // 100
 end
 
 function do_tower(u)
@@ -95,8 +108,9 @@ function do_tower(u)
         end
         f.t = f.t + 1
         local x, y = f.x + u.off, off_y(f, u.off) - 22
+        if g > 4 then g = 4 end
         local o = guard_off(f, g)
-        local z, w = f.x + o, off_y(f, o) - 22
+        local z, w = f.x + o, guard_y(f, g) - 22
         if f.t == 1 then shout(W_HEY, x, y - 18) end
         if f.t == 21 then
             synth.sfx(tunes.arrow)
@@ -107,8 +121,8 @@ function do_tower(u)
             f.t = 0
             if k == 2 then r_guard = r_guard - 1; r_held = r_held + 1
             else men_home = men_home - 1; n_lost = n_lost + 1; n_held = n_held + 1 end
-            f.wet = 50; f.wx = o
-            u.pluck = u.pluck - 1
+            f.wet = 50; f.wx = o; f.wy = w + 22
+            u.pluck = u.pluck - 1; u.spent = 1
             shout(W_SPLAT, z, w - 18)
             if u.pluck <= 0 then u.up = k; f.u = 0; lose(u, S_SOAK, W_NONE); shout(W_SOAKED, x, y - 18) end
         end
@@ -142,21 +156,43 @@ function set_free(team)                        -- they run home, one after the o
     for i = 1, k do
         local u = unit_new(team, p.x + (i % 3 - 1) * 8, p.y, -p.d, 60 + i)
         if u == nil then return end
-        u.free = 1; u.wait = i * 14
+        u.free = 1; u.spent = 1; u.wait = i * 14
         go(u, S_IDLE)
         if team == 0 then n_held = n_held - 1; n_lost = n_lost - 1
         else r_held = r_held - 1; n_rivals = n_rivals + 1 end
     end
 end
 
+function guard_y(f, i)
+    if f.front == 1 and i == 3 then return f.ym end
+    return off_y(f, guard_off(f, i))
+end
+
+UNTIE = 120
+
 function prisons_tick()                        -- has one of theirs come for them?
     if gt % 6 ~= 0 then return end
+    local w = PR[1]
+    if w.w > 0 then                            -- a rival is at the knots; whoever soaks him stops it
+        local v = U[w.u]
+        if v.on == 1 and v.st == S_IDLE and v.team == 1 and r_held > 0 then
+            w.w = w.w - 6
+            if w.w <= 0 then w.w = 0; v.wait = 0; set_free(1) end
+        else w.w = 0 end
+    end
     for i = 1, na do
         local u = LA[i]
         if u.on == 1 and u.free == 0 and u.st < S_LOADED and (u.team == 0 and n_held > 0 or u.team == 1 and r_held > 0) then
             local p = PR[2 - u.team]
             local dx, dy = u.x - p.x, u.y - p.y
-            if dx > -16 and dx < 16 and dy > -10 and dy < 10 then set_free(u.team) end
+            if dx > -16 and dx < 16 and dy > -10 and dy < 10 then
+                if u.team == 0 then set_free(0)
+                elseif p.w == 0 and u.plan == P_RAID and (u.st == S_WALK or u.st == S_IDLE) then
+                    p.w = UNTIE; p.u = u.i
+                    shout(W_PSST, u.x, u.y - 34)
+                    snap(u); go(u, S_IDLE); u.wait = UNTIE + 6
+                end
+            end
         end
     end
 end
@@ -193,25 +229,22 @@ function draw_roof(k, cam)
         else prop(P_BANNER1 + (k - 1) * 6 + (play_t // 6) % 6, x0, f.yc) end
     end
     ioports.gpu.texture = T_BLACK + k - 1
-    if n > 5 then n = 5 end
+    if n > 4 then n = 4 end
     for i = 1, n do
-        local want, d = guard_off(f, i), f.d
-        if not busy and i % 2 == 0 then want = f.d * (f.hw - (i // 2 - 1) * 9); d = -d end
-        if not busy then d = -d end                       -- outwards
-        local at = f.pos[i]
+        local at, d = guard_off(f, i), -f.d
         local g = A_GUARD + (play_t // 6 + i * 3) % N_GUARD
-        if i % 3 == 2 and not busy then g = A_AIDLE + (play_t // 10) % N_AIDLE end
-        if at == 0 then at = want end
-        if at ~= want then
-            if at < want then at = at + 1; d = 1 else at = at - 1; d = -1 end
-            g = A_RBALL + (play_t // 4) % 10
-        elseif busy and i == n and f.t > 10 then g = A_THROW + throw_at(f.t - 10) end
-        f.pos[i] = at
-        put_d(g, x0 + at, off_y(f, at), d)
+        if busy then
+            d = f.d                                        -- all eyes on the stairs
+            if i == n and f.t > 10 then g = A_THROW + throw_at(f.t - 10) end
+        else
+            if i % 2 == 0 then d = -d end
+            if i % 3 == 2 then g = A_AIDLE + (play_t // 10) % N_AIDLE end
+        end
+        put_d(g, x0 + at, guard_y(f, i), d)
     end
     if f.wet > 0 then
         if f.wet < 16 then alpha(f.wet * 15) end
-        put_d(A_SOAKED + (play_t // 4) % N_SOAKED, x0 + f.wx, off_y(f, f.wx), f.d)
+        put_d(A_SOAKED + (play_t // 4) % N_SOAKED, x0 + f.wx, f.wy, f.d)
         opaque()
     end
     local q = 0
@@ -223,14 +256,20 @@ function draw_roof(k, cam)
             if u.st == S_SOAK then g = unit_frame(u)
             elseif u.at == 1 then
                 if u.i == f.u then if f.t > 10 then g = A_THROW + throw_at(f.t - 10) else g = A_GUARD end
-                else q = q + 1; x = x + f.d * q * 6 end
+                else q = q + 1; x = x + (q % 2 * 14 - 7) * f.d end
             elseif u.at == 2 and u.off ~= 0 then g = A_RUN + (u.t // 3) % N_RUN
             elseif u.at == 4 then
                 g = A_RUN + (u.t // 3) % N_RUN; d = f.d
                 prop(P_BANNER1 + (k - 1) * 6 + (play_t // 6) % 6, x0 + x - d * 4, off_y(f, x) - 9)
                 ioports.gpu.texture = T_BLACK + u.team
             end
-            put_d(g, x0 + x, off_y(f, x), d)
+            local y, a = off_y(f, x), x
+            if a < 0 then a = -a end
+            if f.front == 1 and a > 12 and a < 32 then     -- from one tower to the other: a leap
+                y = y - (a - 12) * (32 - a) // 9
+                g = A_RUN + 2
+            end
+            put_d(g, x0 + x, y, d)
         end
     end
 end

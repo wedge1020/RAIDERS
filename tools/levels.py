@@ -210,7 +210,7 @@ l.box(WOOD, 32, 19, 33, 29).box(STONE, 43, 30, 45, 39).box(STONE, 58, 30, 60, 39
 l.box(EARTH, 68, 17, 80, 29).box(EARTH, 71, 15, 78, 16)
 l.archer(87, 30)
 l.rivals = (5, 200, 900)
-l.sol = [("torch", 260, 200, 60), ("ladder", 416, 232, 500), ("dig", 534, 226, 900), ("guard", 468, 226, 1700), ("guard", 460, 226, 1700), ("guard", 452, 226, 1700), ("recall", 560, 226, 2090), ("shield", 690, 226, 3700), ("claim", 0, 0, 4300)]
+l.sol = [("torch", 260, 200, 60), ("ladder", 416, 232, 500), ("dig", 534, 226, 900), ("guard", 468, 226, 1700), ("guard", 460, 226, 1700), ("guard", 452, 226, 1700), ("shield", 690, 226, 3700), ("claim", 0, 0, 4300)]
 
 l = level("TWO HOUSES", "THEIR GATE IS SHUT. SO ARE THEY, BEHIND IT.", "THE LEVER IS ON THEIR ROOF. SO IS THE BAD IDEA.",
           13, 9, 12, time=420, chase=0, bg=2, guards=2)
