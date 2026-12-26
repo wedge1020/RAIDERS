@@ -91,7 +91,10 @@ function dist(f, c, r)                         -- steps to the goal, or -1
     return d
 end
 
+rest = 0                        -- 1: an order was looked up in this tick, which is work enough
+
 function path_tick()
+    if rest == 1 then rest = 0; return end
     if busy == 0 then
         for q = 1, FP do
             next_f = next_f % FP + 1
@@ -110,8 +113,8 @@ function path_tick()
     local f = FD[busy]
     if f.on == 0 or f.st == 1 then busy = 0; return end      -- called off, or asked anew
     ps = f.s; pv = f.v; pcross = f.cross
-    local many = 22                            -- nodes in one tick; fewer when the field is crowded
-    if na > 20 then many = 14 end
+    local many = 22                            -- nodes in one tick; fewer in a crowd or a fire
+    if na > 14 or n_fire > 0 then many = 12 end
     for q = 1, many do
         if qh > qt then f.st = 3; busy = 0; return end
         local i = Q[qh]

@@ -233,6 +233,44 @@ def sails(c, t):               # t = 0..1 is a quarter turn, which looks the sam
         stroke(c, [(0, 0), (23, 0)], 2.2, line); c.restore()
     c.new_path(); c.arc(0, 0, 2.6, 0, TAU); c.set_source_rgb(*line); c.fill()
 
+# what moves in the sky: clouds, the sun's rays, glints on the stars.  They are kept to the right of
+# the backgrounds, on the same texture, and drawn by backdrop() in src/draw.lua
+SOFT, FLUFF = (.70, .665, .60), (.945, .925, .88)
+SUN = (610, 66)
+PUFFS = [((-22, 0, 9), (-9, -7, 12), (8, -5, 13), (22, 1, 9)), ((-24, 1, 8), (-12, -4, 10), (3, -9, 13), (19, -1, 10)),
+         ((-15, 0, 9), (-2, -6, 11), (13, 0, 9)), ((-30, 1, 8), (-18, -5, 11), (-2, -9, 13), (14, -5, 11), (28, 1, 8))]
+CLOUDS = [[], [], []]          # for each background: shape, where it starts, height, speed
+STARS = []                     # the ones that twinkle
+
+def cloud(c, shape, s):        # flat below, at y = 8 s
+    puffs = PUFFS[shape]; a, b = puffs[0][0] - 3, puffs[-1][0] + 3
+    c.save(); c.rectangle(-60, -60, 120, 60 + 8 * s); c.clip()
+    for g, col in ((1.6, SOFT), (0, FLUFF)):
+        for dx, dy, q in puffs: c.new_path(); c.arc(dx * s, dy * s, q * s + g, 0, TAU); c.set_source_rgb(*col); c.fill()
+    c.set_source_rgb(*FLUFF); c.rectangle(a * s, -2, (b - a) * s, 9 * s); c.fill(); c.restore()
+    stroke(c, [((a - 2) * s, 8 * s), ((b + 2) * s, 8 * s)], 1.6, SOFT)
+
+def rays(c, t):                # they stretch and shrink in turn, round and round
+    for i in range(14):
+        a = i * TAU / 14; b = 36.5 + i % 2 * 6 + 3.6 * math.sin((t - i / 7) * TAU)
+        stroke(c, [(math.cos(a) * 30.5, math.sin(a) * 30.5), (math.cos(a) * b, math.sin(a) * b)], 1.6, SOFT)
+
+def glint(c, k):
+    w = (2.6, 3.8, 5.2)[k]; col = (1, .99, .95)
+    for x, y in ((1, 0), (0, 1)): stroke(c, [(-w * x, -w * y), (w * x, w * y)], 1.2, col)
+    c.new_path(); c.arc(0, 0, 1 + .35 * k, 0, TAU); c.set_source_rgb(*col); c.fill()
+
+SIZES = (1.0, 1.25, .85, 1.15) # of the four clouds: the bigger, the nearer, the faster
+
+def sky_sprites(c):            # returns their x, y, w, h and hot spot; clouds 1..4, rays 5..16, glints 17..19
+    reg = []
+    def add(x, y, w, h, hx, hy, f, *a):
+        c.save(); c.rectangle(x, y, w, h); c.clip(); c.translate(x + hx, y + hy); f(c, *a); c.restore(); reg.extend((x, y, w, h, hx, hy))
+    for i, s in enumerate(SIZES): add(834 + i % 2 * 95, 1 + i // 2 * 44, 93, 42, 46, 29, cloud, i, s)
+    for i in range(12): add(834 + i % 2 * 95, 92 + i // 2 * 95, 93, 93, 46, 46, rays, i / 12)
+    for i in range(3): add(834 + i * 16, 664, 14, 14, 7, 7, glint, i)
+    return reg
+
 def background(c, kind, R):
     c.save(); c.rectangle(0, 0, 832, 320); c.clip()
     top = {0: SKY, 1: (.80, .775, .72), 2: (.86, .85, .83)}[kind]
@@ -241,16 +279,18 @@ def background(c, kind, R):
     soft = (.70, .665, .60)
     if kind == 0:
         c.new_path(); c.arc(610, 66, 24, 0, TAU); c.set_source_rgb(.95, .935, .89); c.fill_preserve(); c.set_source_rgb(*soft); c.set_line_width(1.6); c.stroke()
-        for i in range(14): a = i * TAU / 14; stroke(c, [(610 + math.cos(a) * 31, 66 + math.sin(a) * 31), (610 + math.cos(a) * (38 + i % 2 * 6), 66 + math.sin(a) * (38 + i % 2 * 6))], 1.6, soft)
     if kind == 1:
         c.new_path(); c.arc(250, 60, 26, 0, TAU); c.set_source_rgb(.96, .945, .90); c.fill()
         for x, y, r in ((242, 52, 5), (258, 66, 7), (256, 48, 3)): c.new_path(); c.arc(x, y, r, 0, TAU); c.set_source_rgb(.90, .88, .83); c.fill()
-        for _ in range(46): x, y = R.uniform(0, 832), R.uniform(4, 150); stroke(c, [(x - 1.6, y), (x + 1.6, y)], 1, (.95, .935, .9)); stroke(c, [(x, y - 1.6), (x, y + 1.6)], 1, (.95, .935, .9))
+        for n in range(46):
+            x, y = R.uniform(0, 832), R.uniform(4, 150)
+            if math.hypot(x - 250, y - 60) < 34: continue
+            if n % 2 == 0 and y < 140: STARS.extend((round(x), round(y))); x, y = round(x) + .5, round(y) + .5
+            stroke(c, [(x - 1.6, y), (x + 1.6, y)], 1, (.95, .935, .9)); stroke(c, [(x, y - 1.6), (x, y + 1.6)], 1, (.95, .935, .9))
     for i in range(6 if kind != 1 else 3):
         x, y, s = 60 + i * 150 + R.uniform(-30, 30), R.uniform(30, 105), R.uniform(.8, 1.3)
-        for g, col in ((1.6, soft), (0, (.945, .925, .88))):
-            for dx, dy, r in ((-22, 0, 9), (-9, -7, 12), (8, -5, 13), (22, 1, 9)): c.new_path(); c.arc(x + dx * s, y + dy * s, r * s + g, 0, TAU); c.set_source_rgb(*col); c.fill()
-        c.set_source_rgb(.945, .925, .88); c.rectangle(x - 24 * s, y - 2, 48 * s, 9 * s); c.fill(); stroke(c, [(x - 26 * s, y + 8 * s), (x + 27 * s, y + 8 * s)], 1.6, soft)
+        q = (i * 3 + kind) % 4                      # not painted here: they drift
+        CLOUDS[kind].extend((q, round(x), round(min(y, 98)), round((SIZES[q] - .55) * 14) + i % 3))
     def ridge(base, amp, col, seed, jag):
         q = random.Random(seed); ph = [q.uniform(0, 6) for _ in range(4)]
         def f(x):
@@ -519,6 +559,9 @@ def main():
     out.append("PROP_COUNT = %d" % len(sh.reg)); out.append("PROPS = { " + ", ".join(str(int(v)) for r in sh.reg for v in r) + " }")
     s, c = surf(1024, 1024)
     for k in range(3): c.save(); c.translate(0, k * 324); background(c, k, random.Random(40 + k)); c.restore()
+    out.append("SKY_R = { " + ", ".join(map(str, sky_sprites(c))) + " }")
+    out.append("CLOUDS = { " + ", ".join("{ " + ", ".join(map(str, q)) + " }" for q in CLOUDS) + " }   -- shape, start, height, speed")
+    out.append("STARRY = { " + ", ".join(map(str, STARS)) + " }"); out.append("SUN_X, SUN_Y = %d, %d" % SUN)
     save(s, "backs.png"); out.append("MILL_X, MILL_Y = %d, %d" % tuple(MILL))
     s, c = surf(1024, 648); c.save(); c.rectangle(0, 0, 1024, 320); c.clip(); earth_tex(c, random.Random(9), 1024, 320, BACK, BACK_HI, (.74, .705, .635), 1000); c.restore()
     c.save(); c.translate(0, 324); c.rectangle(0, 0, 1024, 320); c.clip(); room_tex(c, random.Random(77)); c.restore(); save(s, "backwall.png")

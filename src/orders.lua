@@ -260,6 +260,7 @@ end
 
 -- giving one ------------------------------------------------------------------------------
 function order_give(j, x, y, team)             -- the slot, or 0
+    rest = 1
     if not spot(j, x, y, team) then return 0 end
     if team == 0 and hands(j) == 0 then return 0 end
     local a, b = 1, 8

@@ -311,11 +311,10 @@ function draw_world()
         if c > 384 then c = 384 end
     end
     ground_update_rows()
-    local bgx, bgy = c // 2, LV.bg * 324
-    backdrop(LV.bg, bgx, play_t)
+    backdrop(LV.bg, c // 2, play_t + level * 1700)     -- no two levels start with the same sky
     -- behind the battlements, so before the castles are
     for i = 1, 2 do if RF[i].front == 1 then draw_roof(i, c) end end
-    draw_ground(level, c, bgy, bgx)
+    draw_ground(level, c)
     draw_things(c)
     -- the moat laps
     if LV.moat > 0 then

@@ -168,7 +168,7 @@ function ground_update_rows()                  -- at most three rows a frame
     end
 end
 
-function draw_ground(level, cam, bgy, bgx)
+function draw_ground(level, cam)
     local lt, ly = T_LEV1 + (level - 1) // 3, ((level - 1) % 3) * 324
     blit(lt, cam, ly, 640, 320, 0, 0)
     local ey = PROPS[P_EDGE * 6 + 2]
@@ -185,11 +185,11 @@ function draw_ground(level, cam, bgy, bgx)
                     elseif k == RUN_EARTH then
                         blit(T_WALL, x + cam, y, w, 8, x, y)
                     elseif k == RUN_TUFT then
-                        blit(T_BACKS, x + bgx, bgy + y - 7, w, 7, x, y - 7)
+                        sky_patch(x, y - 7, w, 7)
                     elseif k == RUN_ROOM then
                         blit(T_WALL, x + cam, 324 + y, w, 8, x, y)
                     elseif k == RUN_SKY then
-                        blit(T_BACKS, x + bgx, bgy + y, w, 8, x, y)
+                        sky_patch(x, y, w, 8)
                     else
                         local g = P_LADDER * 6
                         if k == RUN_RUNGS then g = P_RUNGS * 6; w = 8 end

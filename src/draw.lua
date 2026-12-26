@@ -46,10 +46,78 @@ function blit(tex, sx, sy, w, h, x, y)
     ioports.gpu.draw()
 end
 
--- the background, off pixels along, with the windmill at work (only background 0 has one)
+-- the sky ----------------------------------------------------------------------------
+-- Background k, off pixels along, at time t.  What moves in it lies on the same texture: clouds
+-- that drift (the bigger, the faster), the rays of the sun (only in background 0, like the
+-- windmill) and glints on the stars of background 1
+SKY_W = 960                     -- a cloud that has left on the right comes back on the left after so much
+
+SKY = {}                        -- what is up there now, five numbers each: which of SKY_R, left, top, right, bottom
+for i = 1, 160 do SKY[i] = 0 end
+sky_n, sky_k, sky_at, sky_off = 0, -1, -1, 0
+
+function sky_add(n, x, y)                      -- hot spot at x, y of the background
+    local q, i = n * 6, sky_n
+    x = x - SKY_R[q - 1]; y = y - SKY_R[q]
+    SKY[i + 1] = n; SKY[i + 2] = x; SKY[i + 3] = y
+    SKY[i + 4] = x + SKY_R[q - 3]; SKY[i + 5] = y + SKY_R[q - 2]
+    sky_n = i + 5
+    if y < sky_top then sky_top = y end
+    if SKY[i + 5] > sky_low then sky_low = SKY[i + 5] end
+end
+
+function sky_list(k, t)                        -- worked out anew every fourth frame, it moves slowly enough
+    if k == sky_k and t // 4 == sky_at then return end
+    sky_k = k; sky_at = t // 4; sky_n = 0
+    sky_top = 320; sky_low = 0
+    if k == 0 then sky_add(5 + (t // 9) % 12, SUN_X, SUN_Y) end
+    if k == 1 then
+        for i = 1, #STARRY, 2 do                 -- each in its own time
+            local p = (t + i * 53) % (170 + i % 7 * 26)
+            if p < 40 then
+                p = p // 8
+                if p > 2 then p = 4 - p end
+                sky_add(17 + p, STARRY[i], STARRY[i + 1])
+            end
+        end
+    end
+    local l = CLOUDS[k + 1]
+    for i = 1, #l, 4 do
+        sky_add(l[i] + 1, (l[i + 1] + 60 + t * l[i + 3] // 96) % SKY_W - 60, l[i + 2])
+    end
+end
+
 function backdrop(k, off, t)
+    sky_off = off
+    sky_list(k, t)
     blit(T_BACKS, off, k * 324, 640, 320, 0, 0)
+    sky_moves(0, 0, 640, 320)
     if k == 0 then prop(P_SAILS + (t // 5) % 24, MILL_X - off, MILL_Y) end
+end
+
+function sky_patch(x, y, w, h)                 -- the same again, but only this much of it: where ground is gone
+    blit(T_BACKS, x + sky_off, sky_k * 324 + y, w, h, x, y)
+    if y < sky_low and y + h > sky_top then sky_moves(x, y, w, h) end
+end
+
+function sky_moves(x, y, w, h)                 -- what is up there, as far as it lies in this part of the screen
+    local x2, y2 = x + w + sky_off, y + h
+    x = x + sky_off                            -- from here on in the background's own pixels
+    for i = 1, sky_n, 5 do
+        local t, b = SKY[i + 2], SKY[i + 4]
+        if t < y2 and b > y then
+            local l, r = SKY[i + 1], SKY[i + 3]
+            if l < x2 and r > x then
+                local q = SKY[i] * 6
+                local u, v = SKY_R[q - 5] - l, SKY_R[q - 4] - t
+                if l < x then l = x end
+                if t < y then t = y end
+                if r > x2 then r = x2 end
+                if b > y2 then b = y2 end
+                blit(T_BACKS, u + l, v + t, r - l, b - t, l - sky_off, t)
+            end
+        end
+    end
 end
 
 -- region n of the selected texture, unscaled, in the current colour
