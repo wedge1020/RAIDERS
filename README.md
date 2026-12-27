@@ -43,9 +43,16 @@ Guards, slingers and shields stay until they are called home; a slingshot or
 a shield that comes home can go out again, and a guard comes out with three
 balloons again.
 
+**The chase.** In many levels some of the rivals at their fire do not march,
+but come out with two balloons each as soon as your man leaves with their
+flag. A running figure at the edge of the screen is one of them, out of view.
+Leave a guard or two on the way.
+
 **Who goes.** An order is taken by whoever is nearest, out of the men at home
 and those who are walking home with nothing left to do. One who has thrown
-balloons has to go in for more before he can guard or attack again.
+balloons has to go in for more before he can guard or attack again. Ladders
+are kept at home: two men carry one out, or, with only one at home, he brings
+it alone and the nearest man helps to put it up.
 
 **On the quiet.** A claim is a leapfrog. The man in the lead dashes ahead,
 drops flat and looks round with his binoculars while the other lies and waits
@@ -68,11 +75,9 @@ guard up there has one balloon. Theirs are part of the level; yours are the
 lookouts, a third of whoever is at home, up to four.
 
 **Prisoners.** Anybody soaked, splashed, squashed or dropped is tied up with
-rope and sits by the stake past the other side's camp fire. All of a side's
-prisoners are free when one of theirs takes the flag off the other roof or
-reaches that stake. A rival needs two seconds for the knots there, and only
-one on his way to your castle stops for it, not one chasing his flag. The
-freed have no balloons: they run home and leave flags and fights alone. If
+rope and sits by the stake past the other side's camp fire. Yours
+are free as soon as one of you reaches that stake or takes their flag; they
+have no balloons, and run home. A rival who has been caught stays caught. If
 all of your raiders are prisoners at once, you have lost.
 
 **The flags.** A flag is heavy, so whoever carries one is a little slower

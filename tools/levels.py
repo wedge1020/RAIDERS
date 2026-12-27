@@ -254,7 +254,7 @@ l.home = (64, 168, 1)
 l.box(EARTH, 0, 30, 127, 39).box(EARTH, 0, 21, 44, 30).box(STONE, 43, 21, 45, 30)
 l.ramp(EARTH, 66, 30, 74, 26, 30).ramp(EARTH, 75, 26, 83, 30, 30)
 l.rivals = (9, 150, 60); l.kit = ["ladder", "none", "balloons"]; l.spots = [("ladder", 372, 200)]
-l.sol = [("bow", 330, 154, 60), ("bow", 300, 154, 100), ("guard", 270, 154, 300), ("rope", 372, 200, 2300), ("guard", 890, 226, 2700), ("guard", 910, 226, 2700), ("claim", 0, 0, 3000)]
+l.sol = [("bow", 330, 154, 60), ("bow", 300, 154, 100), ("guard", 270, 154, 300), ("rope", 372, 200, 2300), ("guard", 890, 226, 2700), ("guard", 910, 226, 2700), ("claim", 0, 0, 4000)]
 
 l = level("MEANWHILE, DOWNSTAIRS", "YOU GO UPSTAIRS. THEY COME DOWNSTAIRS.", "DIGGERS BRING HOME STONES. BUILDERS KNOW WHERE THEY GO.",
           15, 11, 14, dig=1, shield=1, bow=1, wall=1, chase=2, bg=1, guards=1)

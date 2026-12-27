@@ -18,7 +18,7 @@ function path_init()
     for k = 1, FP do
         local v = {}
         for i = 1, 5120 do v[i] = 0 end
-        FD[k] = { v = v, s = 0, on = 0, st = 0, ver = 0, cross = 0, n = 0, c = { 0, 0, 0, 0 }, r = { 0, 0, 0, 0 } }
+        FD[k] = { v = v, s = 1, on = 0, st = 0, ver = 0, cross = 0, n = 0, c = { 0, 0, 0, 0 }, r = { 0, 0, 0, 0 } }
     end
     stamp = 0
 end

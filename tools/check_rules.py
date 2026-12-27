@@ -77,16 +77,17 @@ function rule_tests()
     fresh(8); n_lost = LV.n; tick(2); T[22] = over * 10 + why
     fresh(8); r_held = 5; r = man(1, PR[1].x + 90, P_CHASE); FL[2].st = F_LYING; FL[2].x = PR[1].x - 60; FL[2].y = 240
     for i = 1, 400 do tick(1); if r.x < PR[1].x - 18 then T[23] = 1 end end T[23] = T[23] * 10 + r_held
-    fresh(8); r_held = 5; r = man(1, PR[1].x + 40, P_RAID); tick(100); T[24] = r_held * 100
-    tick(140); T[24] = T[24] + r_held; g = man(0, 500, P_STAY); FL[2].st = F_LYING; FL[2].x = 460; FL[2].y = 240; tick(700)
-    T[24] = T[24] + alive(g) * 10 + FL[2].st * 1000
+    fresh(8); r_held = 5; r = man(1, PR[1].x + 90, P_RAID); tick(400); T[24] = nr * 10 + r_held
+    fresh(8); g = man(0, 300, P_STAY); r = man(1, 340, P_CHASE); r.pluck = 2; taken = gt; tick(2); tick(200); T[28] = over * 100 + n_lost * 10; if g.st == S_IDLE then T[28] = T[28] + 1 end
+    fresh(2); men_home = 2; g = man(0, 300, P_HOME); tick(1); order_give(J_LADDER, 432, 230, 0); tick(200); T[29] = g.ladder * 10 + g.role
+    for i = 1, nu do if LU[i].ladder > 0 then T[29] = T[29] + 100; recall(LU[i]) end end play_t = 5; draw_world(); tick(2); draw_world(); T[29] = T[29] + 1000
     fresh(8); g = man(0, 500, P_HOME); order_give(J_GUARD, 560, 226, 0); tick(200); T[25] = LV.n - men_home; if g.plan == P_STAY and g.pluck == 3 then T[25] = T[25] + 10 end
     fresh(8); g = man(0, 500, P_HOME); g.spent = 1; order_give(J_GUARD, 560, 226, 0); tick(200); if g.plan == P_HOME then T[26] = 1 end
     fresh(8); g = man(0, 500, P_HOME); order_give(J_ATTACK, 900, 210, 0); tick(200); T[27] = ours_out() * 10 + g.role
     test_end()
 end
 T = {}
-for i = 1, 27 do T[i] = 0 end
+for i = 1, 29 do T[i] = 0 end
 '''
 WANT = [("a rival takes our flag", {1}), ("he is stopped and drops it", {2}), ("it stays where it fell", {2}), ("a claim crew walks it home, and goes in", {0}),
         ("their chaser carries theirs back", {0}), ("a shield stops a balloon from the front", {1}), ("it goes up for one from above", {1}),
@@ -95,8 +96,8 @@ WANT = [("a rival takes our flag", {1}), ("he is stopped and drops it", {2}), ("
         ("a claim is a leapfrog: each in turn lies down with the binoculars", {11, 21, 22, 32, 33}), ("flat on the ground, balloons and rivals go by", {11}),
         ("a lookout on our roof and a rival soak each other; the flag stays", {11}), ("their guard costs one man, who is free when the flag is taken", {110}),
         ("one of us at their camp sets our prisoners free", {0}), ("and they go home", {1}), ("all caught: lost at once", {23}),
-        ("a chaser runs past the prison and frees nobody", {15}), ("a raider needs a while at the knots; the freed leave men and flags alone", {2510}),
-        ("the nearest man on his way home takes the order", {11}), ("but one who has thrown his balloons goes home first", {1}), ("a crew is made up of him and men from home", {31})]
+        ("a chaser runs past the prison and frees nobody", {15}), ("nor does a raider: the caught stay caught", {15, 5}),
+        ("the nearest man on his way home takes the order", {11}), ("but one who has thrown his balloons goes home first", {1}), ("a crew is made up of him and men from home", {31}), ("after a win nobody throws any more", {101}), ("one ladder: carried from home, helped by whoever is out, and it can be called back", {1102})]
 d = tempfile.mkdtemp(prefix="rules_")
 try:
     out = "".join("    T%d = T[%d]\n" % (i, i) for i in range(1, len(WANT) + 1))

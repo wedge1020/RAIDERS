@@ -42,6 +42,7 @@ end
 
 function hands(j)                              -- how many could be sent, at home and out there
     local n = men_home
+    if j == J_LADDER and n == 0 then return 0 end          -- the ladders are at home
     for k = 1, nu do if spare(LU[k], j) then n = n + 1 end end
     return n
 end
@@ -63,7 +64,7 @@ function stow(u)                               -- what he has with him goes back
     u.bow = 0; u.shield = 0; u.torch = 0; u.ladder = 0
 end
 
-function outfit(u, i)                          -- one more of the crew of order i
+function outfit(u, i, far)                          -- one more of the crew of order i
     local o = ORD[i]
     local j = o.job
     o.out = o.out + 1
@@ -73,13 +74,17 @@ function outfit(u, i)                          -- one more of the crew of order 
     elseif j == J_BOW then u.bow = 1
     elseif j == J_SHIELD then u.shield = 1; u.guard = u.d
     elseif j == J_TORCH then u.torch = 1
-    elseif j == J_LADDER then u.ladder = 1 end
+    elseif j == J_LADDER then                  -- two from home have an end each; one who was out there
+        if far == 1 then u.role = 2; o.go = 1  -- goes ahead with empty hands, and helps to put it up
+        else u.ladder = 1; if o.go == 1 then u.role = 1 end end
+    end
     if o.out == 1 then synth.sfx(tunes.assign); watch = u.i; job_was = 0; if demo_on == 1 then job = j end end
 end
 
 function muster(i, door)                       -- those out there who are nearer the job than the door is, or are needed
     local o, f = ORD[i], FD[i]
-    while o.out < o.crew do
+    local own = o.job == J_LADDER              -- only if there are not enough at home
+    while o.out < o.crew and not (own and (door < 0 or o.crew - o.out <= o.home)) do
         local q, u = 9999, nil
         for k = 1, nu do
             local v = LU[k]
@@ -91,7 +96,7 @@ function muster(i, door)                       -- those out there who are nearer
         if u == nil or (door >= 0 and q >= door and o.crew - o.out <= o.home) then break end
         stow(u)
         u.free = 0; u.bricks = 0; u.at = 0; u.wait = 0; u.gc = 0
-        outfit(u, i)
+        outfit(u, i, 1)
         shout(W_AYE, u.x, u.y - 40)
     end
     local need = o.crew - o.out                -- the others come from home, as far as there are any
@@ -355,7 +360,7 @@ function order_tick(i)
         if best >= 0 and best < 8 then o.pd = best - 2 end
         if o.pd < 1 then o.pd = 1 end
         o.t = 0
-        if o.out == 0 then send(i) end
+        if o.out == 0 or (o.job == J_LADDER and o.home > 0) then send(i) end
         return
     end
     local late = 30
@@ -389,7 +394,7 @@ function send(i)                               -- the next of the crew out of th
     o.home = o.home - 1
     local u = unit_new(0, dr_x, dr_y, dr_d, n_out)
     if u == nil then men_home = men_home + 1; o.out = o.out + 1; return end
-    outfit(u, i)
+    outfit(u, i, 0)
 end
 
 function done(u)                               -- his part is over
@@ -833,12 +838,10 @@ function draw_works(cam)                       -- behind the raiders: hooks, hea
                 put_d(P_HOOK, fx + (hx - fx) * k // 19, fy + (hy - fy) * k // 19 - k * (19 - k) // 6, -u.d)
             elseif u.st == S_LADDER then draw_heave(u, ORD[u.ord], x)
             elseif u.ladder > 0 and u.role < 2 then                -- one ladder, two men
-                local v = nil
-                for q = 1, na do if LA[q].on == 1 and LA[q].ord == u.ord and LA[q].i ~= u.i and LA[q].ladder > 0 then v = LA[q] end end
+                local v = mate(u)
                 local mx, my = u.x, u.dy
-                if v then
-                    if v.x - u.x < 100 and u.x - v.x < 100 and v.dy - u.dy < 24 and u.dy - v.dy < 24 then mx = (u.x + v.x) // 2; my = (u.dy + v.dy) // 2 end
-                end
+                if v then mx = (u.x + v.x) // 2; my = (u.dy + v.dy) // 2
+                elseif u.ord > 0 and ORD[u.ord].out < ORD[u.ord].crew then mx = u.x - u.d * 44 end             -- the other is still indoors
                 put(P_LADDER, mx - cam - 56, my - 31 - ((u.x >> 3) & 1))
             elseif u.st == S_AUGER then
                 local h = u.bricks * 8 + (u.t % 26) * 8 // 26

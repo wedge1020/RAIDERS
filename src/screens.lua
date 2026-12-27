@@ -231,13 +231,22 @@ function intro_frame()                         -- look from their keep back to o
     end
 end
 
+step_at = 0
+
 function play_frame()
     play_t = play_t + 1
     if demo_on == 0 then play_input() end
     local steps = 1
     if btn(7) then steps = 3 end
     if frozen == 1 then steps = 0 end
-    for i = 1, steps do sim_tick() end
+    for i = 1, steps do                        -- hurrying: as many ticks as fit into the frame
+        local t = system.cycles()
+        if i > 1 and t + (t - step_at) * 3 // 2 + draw_cost > FULL * 86 // 100 then break end
+        step_at = t
+        sim_tick()
+    end
+    if demo_on == 0 then aim_tick() end
+    local drawn = system.cycles()
     if demo_on == 1 then
         -- watch whoever was sent out last, or the flag
         local best = cur_x
@@ -250,6 +259,8 @@ function play_frame()
     draw_world()
     if demo_on == 0 and over == 0 then draw_cursor() end
     draw_hud()
+    drawn = system.cycles() - drawn
+    if drawn > 0 then draw_cost = drawn end
     if demo_on == 1 and (play_t // 30) % 2 == 0 then tag(P_FONTBI, 320, 8, TX[X_THIS_IS]) end
     if frozen == 1 then
         rectfill(0, 0, 639, 3, rgba(220, 70, 20)); rectfill(0, 312, 639, 315, rgba(220, 70, 20))

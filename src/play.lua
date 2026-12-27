@@ -40,6 +40,7 @@ function level_start(n, demo)
     cur_x, cur_y, cur_v = home_x + home_d * 70, home_y - 14, 0
     target, tcata, aimed = 0, 0, 0
     job_show = 0
+    aim_cost, draw_cost = 0, 0         -- what the last ones took, in cycles
     cam = keep_x - 320
     clamp_cam()
 end
@@ -52,6 +53,8 @@ end
 -- the fields everybody shares ------------------------------------------------------------
 function fields_start()
     next_f = 0
+    stamp = stamp + 1; busy = 0                -- nothing known yet: forget the ways of the last level
+    for k = 1, FP do FD[k].s = stamp * FAR end
     local f = FD[FH]
     field_open(f, 0)
     field_seed(f, home_x >> 3, home_y >> 3)
@@ -106,7 +109,10 @@ function spawn_tick()
     if left_at > 0 and chasers < LV.chase and gt >= left_at + 80 + chasers * 40 then
         chasers = chasers + 1
         local u = unit_new(1, keep_x, keep_y, keep_d, 50 + chasers)
-        if u then n_rivals = n_rivals + 1; u.plan = P_CHASE; u.pluck = 2 end
+        if u then
+            n_rivals = n_rivals + 1; u.plan = P_CHASE; u.pluck = 2
+            shout(W_THIEF, u.x, u.y - 44); synth.sfx(tunes.alarm)
+        end
     end
 end
 
@@ -170,7 +176,7 @@ function sim_tick()
         if u.on == 1 and (over ~= 1 or u.st >= S_LOADED or u.st == S_FALL or u.team == 1) then unit_tick(u) end
     end
     for i = 1, NORD do if ORD[i].on == 1 then order_tick(i) end end
-    if gt % 2 == 0 then meetings() end
+    if gt % 2 == 0 and over == 0 then meetings() end
     things_tick()
     flags_tick()
     prisons_tick()
@@ -193,6 +199,10 @@ function judge()
         for i = 1, MAXU do                     -- everybody down tools
             local u = U[i]
             if u.on == 1 and u.team == 0 and u.st < S_LOADED and u.st ~= S_FALL then go(u, S_IDLE) end
+            if u.on == 1 and u.team == 1 and u.st < S_LOST then        -- and they have had enough: home, and no more throwing
+                u.plan = P_HOME; u.ord = 0; u.free = 1; u.wait = 0
+                if u.st < S_LOADED and u.st ~= S_FALL and u.st ~= S_CLIMB then snap(u); go(u, S_IDLE) end
+            end
         end
     end
     if over == 2 then n_in = LV.n - n_lost; synth.play(tunes.lose) end
@@ -226,11 +236,25 @@ function find_target()
         local dx, dy = o.x - cur_x, o.y - 14 - cur_y
         if dx * dx + dy * dy < 500 then tcata = i end
     end
-    if tcata == 0 and (play_t % 3 == 0 or aimed == 0 or job_was ~= job) then
-        job_was = job
-        aimed = 0
-        if spot(job, cur_x, cur_y, 0) then aimed = 1; aim_x = sp_x; aim_y = sp_y end
-    end
+end
+
+FULL = 250000                   -- cycles in a frame
+aim_late, aim_most = 0, 30000
+
+function aim_tick()                            -- where the order would be carried out: a long search, so only
+    if tcata > 0 or over > 0 then return end   -- when this frame has the time for it
+    aim_late = aim_late + 1
+    if aim_late < 3 and job_was == job then return end
+    local t = system.cycles()
+    if job_was ~= job then aim_cost = aim_most end                 -- another order may take longer to look up
+    if t + aim_cost + aim_cost // 4 + draw_cost > FULL * 88 // 100 then return end
+    aim_late = 0
+    job_was = job
+    aimed = 0
+    if spot(job, cur_x, cur_y, 0) then aimed = 1; aim_x = sp_x; aim_y = sp_y end
+    t = system.cycles() - t
+    if t > aim_cost then aim_cost = t elseif t >= 0 then aim_cost = (aim_cost * 3 + t) // 4 end
+    if t > aim_most then aim_most = t end
 end
 
 function next_job(d)
@@ -333,7 +357,11 @@ function draw_world()
     if taken == 0 then draw_flags(c) else draw_won(c) end
     for i = 1, 2 do if RF[i].front == 0 then draw_roof(i, c) end end
     draw_camp(home_x, home_y, home_d, men_home - watch_of(men_home), 0, c)
-    if LV.rn > r_out then draw_camp(goal_x, goal_y, LV.sd, LV.rn - r_out, 1, c) end
+    -- theirs: those who will march, and at their castle those who will come after a stolen flag
+    local wait, watchers = LV.rn - r_out, LV.chase - chasers
+    if goal_x == keep_x and goal_y == keep_y then wait = wait + watchers; watchers = 0 end
+    if wait > 0 then draw_camp(goal_x, goal_y, LV.sd, wait, 1, c) end
+    if watchers > 0 then draw_camp(keep_x, keep_y, keep_d, watchers, 1, c) end
     draw_prisons(c)
     draw_works(c)
     draw_team(1, c)

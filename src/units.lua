@@ -141,7 +141,7 @@ function pace(u)
         return 8
     end
     if u.plan ~= P_OUT then return 8 end
-    if u.job == J_LADDER then return 11 end
+    if u.job == J_LADDER and u.ladder > 0 then return 11 end
     if u.job == J_DIG and u.role > 1 then return 8 end
     return 16
 end
@@ -517,6 +517,18 @@ function wall_side(u)                          -- on a rope or ladder: which way
     return 0
 end
 
+function mate(u)                               -- whoever has the other end of the ladder, or nil
+    for q = 1, na do
+        local v = LA[q]
+        if v.on == 1 and v.ord == u.ord and v.i ~= u.i and v.ladder > 0 and v.st < S_FIGHT then
+            local dx, dy = v.x - u.x, v.dy - u.dy
+            if dx < 116 and dx > -116 and dy < 24 and dy > -24 then return v end
+            return nil
+        end
+    end
+    return nil
+end
+
 function unit_frame(u)
     local st, t = u.st, u.t
     if over == 1 and st < S_POST and u.team == 0 then return A_CHEER + (play_t // 4 + u.n * 3) % N_CHEER end
@@ -546,7 +558,7 @@ function unit_frame(u)
         local f = ((u.x * u.d) >> 1) % 12
         if u.load > 0 then return A_WSACK + f end
         if u.torch > 0 then return A_WTORCH + f end
-        if u.ladder > 0 then return A_WLADDER + f end
+        if u.ladder > 0 and (u.role < 2 or mate(u)) then return A_WLADDER + f end
         if u.bow > 0 then return A_WBOW + f end
         if u.shield > 0 then
             if u.guard == 0 then return A_WSHUP + f end
@@ -572,7 +584,6 @@ function unit_frame(u)
         return A_LOOK + (t // 8) % N_LOOK
     elseif st == S_FALL then return A_FALL + (t // 3) % N_FALL
     elseif st == S_IDLE or st == S_POST then
-        if u.team == 1 and PR[1].w > 0 and PR[1].u == u.i then return A_SCOOP + (t // 4) % N_SCOOP end
         if u.shield > 0 then
             if u.guard == 0 then return A_WSHUP + 3 end
             return A_WSHIELD + 3

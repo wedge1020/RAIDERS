@@ -34,12 +34,11 @@ function flag_take(i, j)                       -- unit j takes flag i; field_of(
         shout(W_PHEW, x, y)
     elseif i == 2 then
         synth.sfx(tunes.horn)
-        set_free(0)
+        set_free()
         if grabbed == 0 then grabbed = gt end
         shout(W_OURS, x, y)
     else
         synth.sfx(tunes.alarm)
-        set_free(1)
         shout(W_THIEF, x, y)
     end
 end
@@ -128,6 +127,17 @@ function draw_flags(cam)                       -- behind the raiders; those at b
 end
 
 function draw_lost_sight()                     -- a flag on the move out of view: a marker at the edge
+    if chasers > 0 and FL[2].st > F_BASE and (play_t // 8) % 3 > 0 then        -- and whoever is after it
+        ioports.gpu.texture = T_WHITE
+        for i = 1, nr do
+            local u = LR[i]
+            if u.on == 1 and u.plan == P_CHASE and u.st < S_LOST and (u.x < cam - 8 or u.x > cam + 648) then
+                local x, d = 16, 1
+                if u.x > cam then x = 624; d = -1 end
+                put_d(A_RBALL + (play_t // 4) % 10, x, u.dy, d)
+            end
+        end
+    end
     if (play_t // 10) % 3 == 0 then return end
     ioports.gpu.texture = T_PROPS
     for i = 1, 2 do
