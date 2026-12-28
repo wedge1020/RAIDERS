@@ -168,6 +168,45 @@ song finale loop tempo=148
 7: @drone o3 l1 [d | d | <g> | <a>]2 [d | c | <b-> | <a>]2 f | g | d | d | <b-> | c | <a> | d
 end
 
+# 10: the night watch, trying not to hum
+song night loop tempo=100
+1: @fife o5 l8 a4. g e4 d4 | f4. e d2 | g4. f e4 c4 | e2. r4
+1: @fife o5 l8 a4. g e4 d4 | f4. g a4 >c4< | b-4 a g f4 e4 | d2. r4
+1: @krum o4 l8 d4 f a >d4 c4 | <b-4 a g a2 | g4 b- >d< g4 f4 | e4 g4 a2
+1: @krum o4 l8 d4 f a >d4 e4 | f4 e d c4 <a4 | b-4 g4 a4 c+4 | d2. r4
+2: @harp o4 l8 [d a >d f d< a f a | <b-> f b- >d< b- f d f | c g >c e c< g e g | <a> e a >c+< a e c+ e]4
+3: @bass o2 l2 [d a | <b-> f | c g | <a> e]4
+4: @choir o3 l1 [a b- g a]4
+5: @tom l8 [c r r r r r c r]16
+6: @tamb l8 [r r r r c r r r]16
+end
+
+# 11: downstairs, with an echo
+song dungeon loop tempo=84
+1: @lute o4 l8 [d r a r g+ r a r | f r e r d r c+ r | d r f r a r >c< r | b- a g+ a r2]2
+1: @krum o3 l8 d4. f e4 d4 | c+4. e d2 | f4. a g4 f4 | e4 c+4 <a2>
+1: @krum o4 l8 d4. e f4 d4 | g4. f e2 | f e d c+ d4 <b-4 | a2 >d4 r4
+2: @bass o2 l4 [d r r d | <a> r r <a> | <b-> r r g | <a> r <a> r]4
+3: @drone o3 l1 [d c+ d <a>]4
+4: @tabor l4 [c r r r | r r c r]8
+5: @tom l8 [r r r r r c c r | r r r r r r c c]8
+6: @harp o5 l8 [r1 | r4 r e r c+ r4 | r1 | r2 r8 a g+ r]4
+end
+
+# 12: a long way with a flag, and no bench
+song relay loop tempo=160
+1: @fife o5 l8 [d d a a g f e d | c d e c g4 e4 | f f >c< c b- a g f | e f g e a4 r4]2
+1: @krum o4 l8 f4 a4 >d4 c < a | b-4 g4 >d4 <b- g | e4 g4 >c4< b- g | a4 e4 c+4 e4
+1: @krum o4 l8 f4 a4 >d4 e4 | f e d c <b-4 g4 | a b- >c< a >e4 c+4 | d2. r4
+2: @lute o4 l8 [d a f a d a f a | c g e g c g e g | f >c< a >c< f >c< a >c< | e a c+ a e a c+ a]2
+2: @lute o4 l8 [d a f a d a f a | <g> d <b-> d <g> d <b-> d | c g e g c g e g | e a c+ a e a c+ a]2
+3: @bass o2 l8 [d r d a d r a r | c r c g c r g r | f r f c f r c r | <a> r <a> r <a> r <a> r]2
+3: @bass o2 l8 [d r d a d r a r | <g> r <g> r <g> r <g> r | c r c g c r g r | <a> r <a> r <a> r <a> r]2
+4: @tabor l8 [c r r c c r r c]16
+5: @snare l8 [r r c r r r c r]16
+6: @tamb l8 [c c c c]32
+end
+
 song win tempo=140
 1: @fife o5 l8 d d d4 f4 a4 | g f g a >d2
 2: @krum o4 l8 a a a4 >d4 f4 | d d d e f+2

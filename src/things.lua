@@ -8,7 +8,7 @@ MAXO, MAXF, MAXB, MAXA, MAXS, MAXT = 14, 48, 6, 12, 8, 14
 O, F, B, A, W, TS = {}, {}, {}, {}, {}, {}
 
 function things_init()
-    for i = 1, MAXO do O[i] = { ver = 0, lc = 0, lr = 0, k = 0, x = 0, y = 0, d = 1, a = 0, b = 0, c = 0, st = 0, t = 0, u = 0 } end
+    for i = 1, MAXO do O[i] = { gone = 0, gk = 0, ver = 0, lc = 0, lr = 0, k = 0, x = 0, y = 0, d = 1, a = 0, b = 0, c = 0, st = 0, t = 0, u = 0 } end
     for i = 1, MAXF do F[i] = { on = 0, g = 0, n = 0, sp = 1, t = 0, px = 0, py = 0, vx = 0, vy = 0 } end
     for i = 1, MAXB do B[i] = { on = 0, px = 0, py = 0, vx = 0, vy = 0, t = 0 } end
     for i = 1, MAXA do A[i] = { on = 0, team = 1, air = 0, px = 0, py = 0, vx = 0, vy = 0, d = 1 } end
@@ -30,7 +30,7 @@ function things_load(lv)
         local o, k = O[i], i * 7 - 6
         o.k = ob[k]; o.x = ob[k + 1]; o.y = ob[k + 2]; o.d = ob[k + 3]
         o.a = ob[k + 4]; o.b = ob[k + 5]; o.c = ob[k + 6]
-        o.st = 0; o.t = 0; o.u = 0; o.lc = 0; o.lr = 0; o.ver = 0
+        o.gone = 0; o.st = 0; o.t = 0; o.u = 0; o.lc = 0; o.lr = 0; o.ver = 0
         if o.k == K_CATA then n_cata = i end
         if o.k == K_LEVER then                 -- a = column, b = top row, c = height of its gate
             for r = o.b, o.b + o.c - 1 do set_cell(o.a, r, STONE) end
@@ -370,6 +370,7 @@ end
 function archer_out(o)                         -- a slinger or a catapult crew is caught
     o.st = 9; o.t = 0
     r_held = r_held + 1
+    o.gone = gt; o.gk = o.k
     shout(W_SPLAT, o.x, o.y - 40); synth.sfx(tunes.splash)
 end
 
@@ -425,9 +426,7 @@ function arrows_tick()
 end
 
 function lobber_tick(o)                        -- a, b = speed, c = ticks between boulders
-    if o.st == 9 then
-        return
-    end
+    if o.st == 9 then return end
     if beset(o) then archer_out(o); return end
     if o.t >= o.c then
         o.t = 0

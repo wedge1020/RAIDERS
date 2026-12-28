@@ -11,7 +11,7 @@ src/level_data.lua.  gen_art.py paints each level from the same grids.
 
 Solutions: every level carries one, played by SHOW ME HOW in the pause menu and
 by `make check`, which proves in v32sim that the level can be won.  A step is
-  (job, x, y, not_before_tick [, men])
+  (job, x, y, not_before_tick [, men])        -200: 200 ticks after all before it is done
 "give this order with the cursor at x, y", as soon as there are `men` in the camp
 (the whole crew if left out); one that is refused is tried again a second later. Or
   ("aim", catapult, range, tick)       ("recall", x, y, tick)
@@ -48,7 +48,12 @@ class Level:
         s.spots = []                   # (kit, x, y): where a rival with a rope, ladder or torch puts it to use
         s.post = None                  # where our flag stands, if not on the roof: somewhere it can be walked to
         s.obj, s.sol = [], []
-        s.song = 1                     # 1 march, 2 sneak, 3 castle, 4 battle, 5 fair, 6 mine, 7 siege, 8 fronts, 9 finale
+        s.again = 0                    # 1: rivals who were freed, or came home, march again
+        s.most = 0                     # no more rivals than this under way at once
+        s.held = s.rheld = 0           # prisoners from the start: ours at their place, theirs at ours
+        s.jail = None                  # x, y, way: where ours are kept, if not past their camp fire
+        s.endless = 0
+        s.song = 1                     # 1 march, 2 sneak, 3 castle, 4 battle, 5 fair, 6 mine, 7 siege, 8 fronts, 9 finale, 10 night, 11 dungeon, 12 relay
         s.inside = [[0] * W for _ in range(H)]
         s.style = ("front", "front")   # home, keep: a castle front, or a "door" inside one
         s.view = None                  # what the level card shows: x, y
@@ -394,10 +399,332 @@ l.archer(100, 13).archer(110, 13, -1, True)
 l.rivals = (14, 150, 160); l.kit = ["none", "torch", "shield", "balloons"]; l.spots = [("torch", 400, 240)]
 l.sol = [("bow", 240, 226, 60), ("bow", 220, 226, 60), ("guard", 300, 226, 80), ("ladder", 404, 154, 200), ("dig", 554, 138, 700), ("guard", 280, 226, 600), ("wall", 330, 226, 1300), ("rope", 656, 130, 1500), ("shield", 790, 90, 2800), ("shield", 870, 90, 3000), ("guard", 890, 90, 4300), ("guard", 870, 90, 4300), ("attack", 930, 74, 4350), ("claim", 0, 0, 4600)]
 
+# ================================================================== the long way round: more floors, more doors, no hurry
+# steps by cell instead of by pixel: column, floor row, when
+def G(c, r, t=-1, *m): return ("guard", c * 8 + 4, r * 8 - 14, t) + m
+def K(c, r, t=-1, *m): return ("attack", c * 8 + 4, r * 8 - 14, t) + m
+def B(c, r, t=-1, *m): return ("bow", c * 8 + 4, r * 8 - 14, t) + m
+def S(c, r, t=-1, *m): return ("shield", c * 8 + 4, r * 8 - 14, t) + m
+def A(c, r, t=-1, *m): return ("auger", c * 8 + 4, r * 8 - 14, t) + m
+def D(c, r, t=-1, *m): return ("dig", c * 8 + 4, r * 8 - 14, t) + m
+def M(c, r, t=-1, *m): return ("wall", c * 8 + 4, r * 8 - 14, t) + m
+def X(c, r, t=-1, *m): return ("rope", c * 8 + 4, r * 8 + 4, t) + m          # c: the column it hangs in, r: about half way down
+def Y(c, r, t=-1, *m): return ("ladder", c * 8 + 4, r * 8, t) + m            # the middle of the gap, or the foot of the wall
+def T(c, r, t=-1, *m): return ("torch", c * 8 + 4, r * 8 + 4, t) + m
+def C(t=-1, *m): return ("claim", 0, 0, t) + m
+def V(c, r, t=-1): return ("recall", c * 8 + 4, r * 8 - 14, t)
+def slab(l, r, h=2, k=STONE, c0=0, c1=127): return l.box(k, c0, r, c1, r + h - 1)
+
+l = level("BACK FOR SECONDS", "SET ONE OF THEM FREE, AND HE COMES BACK FOR MORE.", "NOBODY IS COUNTING THE MINUTES. MIND YOUR STAKE.",
+          12, 8, 11, time=0, bow=2, dig=1, chase=2, bg=0, guards=1)
+l.song = 12; l.again = 1; l.most = 3
+l.box(EARTH, 0, 30, 127, 39).box(EARTH, 54, 15, 66, 29).box(EARTH, 57, 13, 63, 14)
+l.rivals = (6, 300, 60); l.kit = ["none", "balloons", "none"]
+l.sol = [B(38, 30, 60), B(36, 30, 60), G(42, 30, 100), D(53, 30, 200), G(44, 30, -300), G(108, 30, -2300), G(110, 30, -1), C(-300)]
+
+l = level("THE DUNGEON", "SIX OF US ARE DOWNSTAIRS, STUDYING ROPE.", "TWO ARE LEFT. ONE HAS AN AUGER. IT IS A START.",
+          8, 5, 8, time=0, auger=1, rope=2, torch=1, dig=1, fight=1, chase=2, bg=1, guards=2)
+l.song = 11; l.view = (330, 130); l.held = 6; l.jail = (780, 256, 1)
+l.home = (64, 120, 1); l.keep = (960, 120, -1)
+l.box(EARTH, 0, 15, 127, 39).box(STONE, 0, 15, 26, 19).box(STONE, 56, 15, 127, 20).box(EARTH, 62, 5, 70, 14)
+l.room(30, 21, 60, 24).room(50, 24, 104, 31).box(STONE, 30, 25, 49, 31).box(STONE, 50, 32, 104, 33)
+l.box(WOOD, 76, 24, 77, 31).box(STONE, 50, 21, 104, 23).room(46, 21, 53, 24).ramp(STONE, 50, 25, 57, 32, 33)
+l.sol = [A(38, 15, 60), X(37, 20, -60), X(39, 20, -1), T(76, 28, -60), G(97, 32, -500), D(61, 15, -500), K(120, 11, -200), G(104, 15, -1), G(106, 15, -1), C(-300)]
+
+l = level("THREE FLOORS DOWN", "UP HERE IT IS QUITE PLEASANT. SO THEY LIVE DOWN THERE.", "EVERY HOLE YOU FALL DOWN HAS TO BE CLIMBED AGAIN.",
+          11, 7, 10, time=0, auger=2, rope=2, shield=1, chase=2, bg=0, guards=1)
+l.song = 6; l.style = ("front", "door"); l.view = (420, 110)
+l.home = (64, 120, 1); l.keep = (960, 280, -1)
+slab(l, 15); slab(l, 25); slab(l, 35, 5)
+l.box(EARTH, 90, 15, 99, 16).box(EARTH, 28, 25, 37, 26).box(STONE, 116, 10, 127, 14); l.kroof = (976, 80, 40)
+l.archer(44, 25, 1).box(STONE, 0, 17, 6, 34)
+l.sol = [A(95, 15, 60), S(46, 25, -60), A(33, 25, -60), X(94, 20, -60), X(34, 30, -1), G(108, 35, -100), G(110, 35, -1), C(-400)]
+
+l = level("THE TOLL ROAD", "THREE MOATS, ONE BRIDGE, NO CHANGE GIVEN.", "THEY WOULD RATHER BURN THE BRIDGE THAN PAY.",
+          14, 9, 12, time=0, ladder=1, bow=2, chase=2, bg=2, guards=1)
+l.song = 12; l.again = 1; l.most = 4
+l.box(EARTH, 0, 30, 127, 39).box(AIR, 30, 30, 41, 39).box(MOAT, 30, 36, 41, 39).box(WOOD, 30, 30, 41, 30)
+for a, b in ((56, 67), (86, 96)): l.box(AIR, a, 30, b, 39).box(MOAT, a, 36, b, 39)
+for a in (28, 42, 54, 68, 84, 97): l.box(STONE, a, 30, a + 1, 39)
+l.catapult(84, 30, 1, 1).catapult(99, 30, -1, 1)
+l.rivals = (7, 260, 200); l.kit = ["none", "torch", "none", "balloons"]; l.spots = [("torch", 290, 240)]
+l.sol = [B(46, 30, 60), B(44, 30, 60), G(50, 30, 80), G(52, 30, 80), Y(61, 30, -200), G(76, 30, -2300), G(107, 30, -100), G(109, 30, -1), C(-400)]
+
+l = level("NIGHT SHIFT", "TWO FLOORS, TWO DOORS, AND NOBODY SLEEPS.", "WHOEVER THEY GET BACK WORKS TOMORROW NIGHT TOO.",
+          16, 11, 14, time=0, bow=3, shield=1, rope=2, wall=1, stones=4, chase=2, bg=1, guards=2)
+l.song = 10; l.view = (420, 100); l.again = 1; l.most = 5
+l.home = (64, 128, 1); l.home2 = (64, 256, 1); l.keep = (960, 128, -1); l.sally = (960, 256, -1); l.sally2 = (870, 128, -1, 3)
+slab(l, 16, 3); l.box(EARTH, 0, 32, 127, 39).box(STONE, 58, 4, 63, 15)
+l.archer(92, 16)
+l.rivals = (10, 220, 100); l.kit = ["none", "balloons", "none", "shield"]
+l.sol = [B(34, 32, 60), B(32, 32, 60), G(38, 32, 80), G(40, 32, 80), M(46, 32, 120), X(57, 10, 400), X(64, 10, -60), S(93, 16, -60), G(100, 16, -60), G(102, 16, -1), K(120, 12, -1400), C(-200)]
+
+l = level("ROPE WALKERS", "THREE TOWERS. NOT ONE OF THEM HAS A LIFT.", "WHAT HANGS THERE STAYS THERE. PLAN THE WAY BACK.",
+          11, 8, 10, time=0, rope=6, shield=1, chase=2, bg=0, guards=1)
+l.song = 5; l.view = (430, 110)
+l.box(EARTH, 0, 30, 127, 39).box(STONE, 32, 15, 40, 29).box(STONE, 58, 13, 68, 29).box(STONE, 86, 16, 94, 29)
+l.archer(66, 13, -1).teeth(33, 39, 14)
+l.sol = [X(31, 22, 60), X(41, 22, -30), X(57, 22, -30), S(65, 13, -30), X(69, 22, -200), X(85, 22, -30), X(95, 22, -30), G(106, 30, -30), G(108, 30, -1), C(-400)]
+
+l = level("THE QUARRY", "WE ARE OUT OF WALLS. THERE IS A HILL FULL OF THEM.", "DIG FIRST. THEY WILL NOT WAIT FOR EVER.",
+          14, 9, 12, time=0, dig=2, wall=1, bow=2, chase=2, bg=2, guards=2)
+l.song = 7; l.view = (330, 130); l.again = 1; l.most = 5
+l.box(EARTH, 0, 30, 127, 39).box(EARTH, 26, 14, 38, 29).box(EARTH, 29, 12, 35, 13)
+l.ramp(EARTH, 74, 30, 82, 26, 30).ramp(EARTH, 83, 26, 91, 30, 30)
+l.rivals = (9, 170, 1500); l.kit = ["none", "shield", "balloons", "none"]
+l.sol = [B(20, 30, 60), B(18, 30, 60), G(22, 30, 100), D(25, 30, 200), M(44, 30, -30), G(24, 30, -30), G(108, 30, -3600), G(110, 30, -1), K(120, 26, -1), C(-300)]
+
+l = level("PRISONER EXCHANGE", "THEY HAVE FIVE OF OURS. WE HAVE SIX OF THEIRS.", "WHOEVER REACHES THE OTHER STAKE FIRST HAS MORE FRIENDS.",
+          13, 8, 11, time=0, bow=2, shield=1, chase=2, bg=0, guards=2)
+l.song = 8; l.view = (430, 120); l.again = 1; l.most = 4; l.held = 5; l.rheld = 6
+l.box(EARTH, 0, 30, 127, 39).ramp(EARTH, 48, 30, 58, 24, 30).box(EARTH, 59, 24, 68, 30).ramp(EARTH, 69, 24, 79, 30, 30).box(STONE, 61, 24, 66, 28)
+l.rivals = (5, 260, 60); l.kit = ["balloons", "none"]
+l.sol = [B(34, 30, 60), B(32, 30, 60), G(40, 30, 60), G(38, 30, 200), G(97, 30, -2000), G(100, 30, -1), G(102, 30, -300), K(120, 26, -300), C(-300)]
+
+l = level("CHIMNEY SWEEPS", "THE FLOORS ARE WOOD. SO IS THE WAY IN.", "BURN IT DOWN ONE STOREY AT A TIME.",
+          12, 8, 11, time=0, torch=2, dig=1, chase=2, bg=1, guards=2)
+l.song = 3; l.style = ("front", "door"); l.view = (420, 120)
+l.home = (64, 120, 1); l.keep = (836, 280, -1); l.back = (64, 280)
+l.box(EARTH, 0, 15, 27, 26).box(STONE, 26, 15, 112, 39).box(STONE, 0, 35, 127, 39).room(29, 17, 109, 24).room(0, 27, 109, 34)
+l.room(31, 15, 34, 16).box(WOOD, 31, 15, 34, 15).box(WOOD, 29, 25, 67, 25).box(STONE, 68, 17, 71, 26).box(EARTH, 68, 27, 71, 34).box(STONE, 72, 25, 109, 26).room(29, 26, 67, 26).box(STONE, 29, 25, 35, 25)
+l.box(STONE, 113, 10, 127, 39); l.kroof = (960, 80, 40); l.box(STONE, 110, 15, 113, 15)
+l.sol = [T(33, 15, 60), T(38, 25, -500), D(67, 35, -600), G(88, 35, -100), G(90, 35, -1), K(104, 31, -200), C(-300)]
+
+l = level("THE GREAT WALL", "IT CAN BE SEEN FROM SPACE, OR AT LEAST FROM HERE.", "EVERY GATE HAS A LEVER. EVERY LEVER HAS A VIEW.",
+          14, 9, 12, time=0, ladder=1, rope=1, bow=2, chase=2, bg=0, guards=2)
+l.song = 7; l.view = (440, 120); l.again = 1; l.most = 4
+l.box(EARTH, 0, 30, 127, 39).box(STONE, 60, 3, 66, 25).box(STONE, 48, 18, 59, 20).box(STONE, 88, 3, 93, 25).box(STONE, 67, 15, 79, 17).room(60, 26, 66, 29).room(88, 26, 93, 29).box(STONE, 60, 30, 66, 32).box(STONE, 88, 30, 93, 32)
+l.lever(52, 18, 63, 26, 4).lever(75, 15, 90, 26, 4)
+l.rivals = (8, 240, 60); l.kit = ["none", "balloons", "shield"]
+l.sol = [Y(47, 24, 60), G(52, 18, -30), B(44, 30, -1), B(42, 30, -1), G(47, 30, -1), X(80, 22, -200), G(75, 15, -30), G(48, 30, -1), G(107, 30, -3400), G(109, 30, -1), K(120, 26, -200), C(-300)]
+
+l = level("CHANGE HERE", "THREE CATAPULTS OUT, THREE CATAPULTS HOME.", "WHAT CARRIES YOU CARRIES THEM. AIM THE LAST ONE LAST.",
+          14, 9, 12, time=0, bow=2, chase=2, bg=2, guards=1)
+l.song = 12; l.view = (420, 130); l.again = 1; l.most = 4
+l.box(MOAT, 0, 36, 127, 39).box(STONE, 0, 30, 24, 39).box(EARTH, 2, 30, 22, 34).box(STONE, 36, 30, 49, 39).box(EARTH, 38, 30, 47, 34).box(STONE, 62, 30, 75, 39).box(EARTH, 64, 30, 73, 34).box(STONE, 90, 30, 127, 39).box(EARTH, 92, 30, 125, 34)
+l.catapult(21, 30, 1, 1).catapult(47, 30, 1, 1).catapult(73, 30, 1, 1).catapult(92, 30, -1, 1).catapult(65, 30, -1, 1).catapult(39, 30, -1, 1)
+l.rivals = (8, 230, 60); l.kit = ["none", "balloons", "none"]
+l.sol = [("aim", 1, 2, 60), ("aim", 6, 2, 70), B(42, 30, 100), B(40, 30, 100), G(44, 30, 200), ("aim", 2, 2, -30), ("aim", 5, 2, -30), ("aim", 4, 2, -30), ("aim", 3, 2, -30), G(107, 30, -3000), G(109, 30, -1), C(-400)]
+
+l = level("SHORT FUSES", "FOUR KEGS. FOUR PLUGS. YOU MAY NOT WANT ALL FOUR.", "A HOLE LETS YOU OUT. IT ALSO LETS THEM IN.",
+          15, 10, 13, time=0, torch=3, bow=2, wall=1, stones=8, chase=2, bg=2, guards=2)
+l.song = 6; l.view = (420, 120); l.again = 1; l.most = 4
+l.home = (64, 120, 1); l.home2 = (64, 256, 1); l.keep = (960, 120, -1); l.sally = (960, 256, -1); l.sally2 = (880, 120, -1, 2)
+slab(l, 15, 3).box(EARTH, 0, 32, 127, 39)
+l.box(EARTH, 46, 4, 49, 14).keg(44, 15).box(EARTH, 80, 4, 83, 14).keg(78, 15).box(EARTH, 56, 18, 59, 31).keg(61, 32).box(EARTH, 86, 18, 89, 31).keg(91, 32)
+l.rivals = (10, 230, 300); l.kit = ["torch", "torch", "none", "balloons", "none"]; l.spots = [("torch", 732, 242), ("torch", 492, 242)]
+l.sol = [B(34, 32, 60), B(32, 32, 60), G(38, 32, 80), G(40, 32, 80), T(44, 15, 2600), T(78, 15, -300), G(60, 15, -200), G(104, 15, -3000), G(106, 15, -1), K(120, 11, -200), C(-300)]
+
+l = level("THE AQUEDUCT", "A FINE VIEW, A STIFF BREEZE, AND ROCKS.", "MEND IT AS YOU GO. LOOK UP AS YOU MEND.",
+          14, 9, 12, time=0, ladder=2, shield=2, fight=1, chase=2, bg=0, guards=1)
+l.song = 7; l.view = (430, 100)
+l.home = (64, 120, 1); l.keep = (960, 120, -1)
+l.box(STONE, 0, 15, 127, 18).box(MOAT, 0, 36, 127, 39)
+for c in (2, 16, 32, 52, 66, 85, 102, 118): l.box(STONE, c, 19, c + 4, 39)
+l.box(AIR, 40, 15, 49, 18).box(AIR, 74, 15, 82, 18)
+l.lobber(106, 15, -1, -64, -126, 150).lobber(62, 15, -1, -48, -110, 170)
+l.sol = [Y(45, 15, 60), S(60, 15, -60), Y(78, 15, -300), S(104, 15, -60), G(110, 15, -100), G(108, 15, -1), C(-400)]
+
+l = level("THE BACK STAIRS", "THEY LIVE UPSTAIRS AND DROP IN WHEN THEY LIKE.", "COMING DOWN IS EASY. ASK ANY OF THEM.",
+          16, 11, 14, time=0, rope=2, bow=3, shield=1, wall=1, stones=4, chase=2, bg=1, guards=2)
+l.song = 3; l.style = ("door", "front"); l.view = (430, 120); l.again = 1; l.most = 5
+l.home = (64, 280, 1); l.keep = (960, 120, -1)
+slab(l, 15).box(STONE, 0, 25, 127, 26).box(STONE, 0, 35, 127, 39).room(0, 17, 127, 24).room(0, 27, 127, 34)
+l.room(30, 15, 34, 16).room(92, 25, 96, 26)
+l.roof = (64, 120, 40); l.archer(58, 15, -1)
+l.rivals = (9, 260, 60); l.kit = ["none", "balloons", "none"]
+l.sol = [B(40, 35, 60), B(38, 35, 60), G(46, 35, 80), G(48, 35, 80), B(42, 35, 100), X(92, 30, -5200), X(34, 20, -60), S(57, 15, -60), G(104, 15, -60), G(106, 15, -1), K(120, 11, -200), C(-300)]
+
+l = level("THE ISLAND", "WATER ON BOTH SIDES AND COMPANY FROM BOTH SIDES.", "ONE TORCH, ONE LADDER. BURN ONE BRIDGE, KEEP THE OTHER.",
+          16, 11, 14, time=0, torch=1, ladder=1, bow=3, chase=2, bg=2, guards=2)
+l.song = 4; l.view = (330, 130); l.again = 1; l.most = 6
+l.home = (510, 240, 1); l.sally2 = (40, 240, 1, 2)
+l.box(EARTH, 0, 30, 127, 39).box(AIR, 32, 30, 43, 39).box(MOAT, 32, 36, 43, 39).box(AIR, 84, 30, 95, 39).box(MOAT, 84, 36, 95, 39).box(WOOD, 32, 30, 43, 30).box(WOOD, 84, 30, 95, 30)
+for c in (30, 44, 82, 96): l.box(STONE, c, 30, c + 1, 39)
+l.rivals = (12, 170, 60); l.kit = ["none", "none", "balloons", "none"]
+l.sol = [T(38, 30, 60), B(74, 30, 60), B(76, 30, 60), G(79, 30, 80), G(81, 30, 80), B(50, 30, 100), G(106, 30, -3200), G(108, 30, -1), K(120, 26, -200), C(-300)]
+
+l = level("HALF TIME", "SOME OF US ARE IN THE CELLAR. THE KEY IS ON THE ROOF.", "WHO SAID THIS WAS A SHORT RAID?",
+          16, 11, 14, time=0, rope=4, auger=1, bow=2, shield=1, dig=1, chase=3, bg=0, guards=3)
+l.song = 9; l.view = (400, 110); l.held = 8; l.jail = (612, 272, 1)
+l.home = (64, 160, 1); l.keep = (960, 160, -1); l.jail = (692, 272, 1)
+l.box(EARTH, 0, 20, 127, 39).box(STONE, 0, 20, 24, 23).box(STONE, 66, 20, 127, 24).box(STONE, 40, 6, 50, 19).box(EARTH, 90, 9, 96, 19)
+l.room(52, 26, 98, 33).box(STONE, 52, 31, 61, 34).ramp(STONE, 62, 31, 66, 34, 35).box(STONE, 67, 34, 98, 35).box(STONE, 66, 24, 98, 25)
+l.lever(45, 6, 74, 26, 8).archer(80, 20, -1)
+l.sol = [X(39, 13, 60), G(45, 6, -30), X(51, 13, -60), S(79, 20, -60), A(58, 20, -60), X(57, 26, -60), X(59, 26, -1), G(84, 34, -60), D(89, 20, -400), G(106, 20, -60), G(108, 20, -1), K(120, 16, -200), C(-300)]
+
+l = level("SNAKES AND LADDERS", "NO SNAKES TODAY. THEY ARE ON THE OTHER TEAM.", "FOUR LADDERS, SIX PLACES FOR ONE. COUNT TWICE.",
+          13, 9, 12, time=0, ladder=4, bow=1, shield=1, chase=2, bg=1, guards=2)
+l.song = 5; l.view = (420, 120)
+l.home = (64, 264, 1); l.keep = (960, 112, -1)
+l.box(EARTH, 0, 33, 127, 39).box(EARTH, 34, 24, 60, 26).box(STONE, 34, 24, 36, 26).box(STONE, 58, 24, 60, 26)
+l.box(STONE, 70, 24, 127, 26).box(STONE, 20, 14, 44, 16).box(STONE, 54, 14, 84, 16).box(STONE, 95, 14, 127, 16)
+l.archer(82, 14, -1)
+l.sol = [Y(33, 28, 60), Y(45, 19, -30), Y(49, 14, -30), S(81, 14, -60), Y(89, 14, -60), G(107, 14, -60), G(109, 14, -1), K(120, 10, -200), C(-300)]
+
+l = level("THE LONG FUSE", "THE KEG IS OVER THERE. YOUR MATCHES ARE OVER HERE.", "FIRE WALKS ALONG A BEAM. RAIDERS WALK ALONG BEHIND IT.",
+          12, 8, 11, time=0, torch=1, ladder=1, bow=1, chase=2, bg=2, guards=1)
+l.song = 2; l.view = (400, 120)
+l.box(EARTH, 0, 30, 127, 39).box(AIR, 40, 30, 52, 39).box(MOAT, 40, 36, 52, 39).box(STONE, 38, 30, 39, 39).box(STONE, 53, 30, 54, 39)
+l.box(WOOD, 34, 25, 70, 25).box(WOOD, 34, 26, 34, 29).box(WOOD, 70, 26, 70, 29).box(EARTH, 74, 14, 77, 29).box(EARTH, 75, 12, 77, 13).box(STONE, 66, 30, 84, 32).keg(72, 30)
+l.sol = [T(34, 28, 60), Y(46, 30, -900), G(107, 30, -200), G(109, 30, -1), C(-300)]
+
+l = level("ROOFTOPS", "THE STREETS ARE FULL OF WATER. THE ROOFS ARE LOVELY.", "JUMP DOWN. CLIMB UP. DO NOT WAKE THE CAT.",
+          13, 9, 12, time=0, rope=3, ladder=2, shield=1, bow=1, chase=2, bg=1, guards=2)
+l.song = 10; l.view = (420, 120)
+l.home = (64, 144, 1); l.keep = (960, 160, -1)
+l.box(MOAT, 0, 36, 127, 39)
+for a, r, b in ((0, 18, 24), (33, 18, 46), (47, 26, 58), (59, 13, 70), (71, 22, 80), (90, 22, 94), (95, 21, 98), (99, 20, 127)): l.box(STONE, a, r, b, 39)
+l.archer(69, 13, -1).box(STONE, 36, 17, 36, 17).box(STONE, 43, 17, 43, 17)
+l.sol = [Y(29, 18, 60), X(58, 20, -30), X(47, 22, -1), S(68, 13, -60), X(71, 18, -60), Y(85, 22, -60), G(107, 20, -60), G(109, 20, -1), K(120, 16, -200), C(-300)]
+
+l = level("THE LOCKSMITH", "THREE GATES. THE LEVERS HAVE BEEN PUT AWAY TIDILY.", "THE FIRST OPENS THE SECOND FLOOR. THE SECOND OPENS THE THIRD.",
+          14, 9, 12, time=0, rope=3, auger=1, bow=2, chase=2, bg=0, guards=2)
+l.song = 3; l.style = ("front", "door"); l.view = (420, 110); l.again = 1; l.most = 3
+l.home = (64, 120, 1); l.keep = (960, 280, -1)
+slab(l, 15).box(STONE, 0, 25, 127, 26).box(STONE, 0, 35, 127, 39).room(8, 17, 121, 24).room(8, 27, 121, 34).box(STONE, 0, 15, 7, 39).box(STONE, 122, 9, 127, 39)
+l.box(EARTH, 44, 15, 52, 16).box(STONE, 70, 17, 72, 24).box(AIR, 71, 21, 71, 24).box(STONE, 70, 21, 72, 24).box(AIR, 70, 21, 72, 24).room(70, 21, 72, 24)
+l.box(STONE, 60, 27, 62, 34).room(60, 31, 62, 34).room(96, 25, 99, 26).box(STONE, 100, 27, 102, 34).room(100, 31, 102, 34)
+l.lever(30, 25, 71, 21, 4).lever(88, 25, 61, 31, 4).lever(20, 35, 101, 31, 4); l.kroof = (992, 72, 24)
+l.sol = [A(48, 15, 60), G(24, 25, -60), X(47, 20, -1), G(86, 25, -60), X(96, 30, -60), G(18, 35, -1), V(18, 35, -30), G(105, 35, -60), G(107, 35, -1), K(120, 31, -200), C(-300)]
+
+l = level("ROLLING STONES", "THREE CATAPULTS, NO SATISFACTION.", "UNDER IT, BEHIND IT OR BENEATH A SHIELD.",
+          15, 10, 13, time=0, shield=2, dig=1, auger=1, rope=1, fight=1, chase=2, bg=2, guards=2)
+l.song = 7; l.view = (430, 120)
+l.box(EARTH, 0, 30, 127, 39).box(STONE, 26, 30, 127, 32).box(EARTH, 62, 14, 70, 29).box(EARTH, 64, 12, 68, 13)
+l.lobber(84, 30, -1, -64, -126, 110).lobber(90, 30, -1, -64, -126, 140).lobber(106, 30, -1, -48, -110, 120)
+l.sol = [D(61, 30, 60), S(82, 30, -60), S(88, 30, -60), K(106, 30, -300), G(110, 30, -100), G(108, 30, -1), K(120, 26, -200), C(-300)]
+
+l = level("THE CHANNEL", "SOMEBODY HAS ORDERED A VERY LONG TUNNEL.", "THEY ARE WAITING AT THE OTHER END WITH FLAGS OUT.",
+          16, 11, 14, time=0, dig=2, bow=2, wall=1, shield=1, chase=2, bg=0, guards=2)
+l.song = 6; l.view = (430, 120); l.again = 1; l.most = 4
+l.box(EARTH, 0, 30, 127, 39).box(EARTH, 34, 16, 56, 29).box(EARTH, 38, 13, 52, 15).box(EARTH, 66, 15, 90, 29).box(EARTH, 70, 11, 86, 14)
+l.box(STONE, 34, 26, 36, 26)
+l.rivals = (9, 200, 60); l.kit = ["none", "balloons", "none"]
+l.sol = [D(33, 30, 60), B(59, 30, -30), B(61, 30, -1), G(63, 30, -1), G(64, 30, -1), G(62, 30, -1), D(65, 30, -30), G(61, 30, -30), G(59, 30, -1), G(110, 30, -3200), G(108, 30, -1), K(120, 26, -300), C(-300)]
+
+l = level("THREE BRIDGES", "THREE WAYS ACROSS. THEY BROUGHT THREE TORCHES.", "ONE WILL DO. DECIDE WHICH, AND SIT ON IT.",
+          15, 10, 13, time=0, bow=3, ladder=1, rope=1, chase=2, bg=2, guards=2)
+l.song = 8; l.view = (430, 120); l.again = 1; l.most = 5
+l.home = (64, 168, 1); l.keep = (960, 168, -1)
+l.box(EARTH, 0, 21, 44, 39).box(EARTH, 78, 21, 127, 39).box(MOAT, 45, 36, 77, 39).box(STONE, 42, 21, 44, 39).box(STONE, 78, 21, 80, 39).box(WOOD, 45, 21, 77, 21)
+l.box(STONE, 45, 30, 52, 39).box(STONE, 70, 30, 77, 39).box(WOOD, 53, 30, 69, 30)
+l.rivals = (9, 220, 200); l.kit = ["torch", "none", "torch", "balloons"]; l.spots = [("torch", 612, 172), ("torch", 550, 244)]
+l.sol = [B(40, 21, 60), B(38, 21, 60), B(82, 21, 60), G(84, 21, 60), G(86, 21, 60), G(108, 21, -3200), G(110, 21, -1), K(120, 17, -300), C(-300)]
+
+l = level("THE BELFRY", "THE BELL IS OUT. THE BATS ARE IN.", "FOUR STOREYS UP FOR A FLAG, FOUR STOREYS DOWN IN A HURRY.",
+          14, 9, 12, time=0, rope=4, ladder=1, shield=2, dig=1, chase=2, bg=1, guards=2)
+l.song = 11; l.style = ("front", "door"); l.view = (430, 120)
+l.keep = (620, 72, -1); l.kroof = (660, 24, 50); l.shift = 5
+l.box(EARTH, 0, 30, 127, 39).box(STONE, 56, 3, 100, 29)
+l.room(58, 5, 98, 8).room(58, 11, 98, 15).room(58, 18, 98, 22).room(56, 25, 98, 29)
+l.room(95, 23, 98, 24).room(58, 16, 61, 17).room(95, 9, 98, 10).box(EARTH, 74, 11, 79, 15)
+l.archer(64, 23, 1)
+l.sol = [X(95, 27, 60), S(65, 23, -60), X(61, 20, -60), D(73, 16, -60), X(95, 13, -60), G(90, 9, -60), G(92, 9, -1), K(77, 5, -200), C(-300)]
+
+l = level("MUSICAL CHAIRS", "SEVEN OF OURS SIT THERE. SEVEN OF THEIRS SIT HERE.", "WHEN THE MUSIC STOPS, SOMEBODY RUNS.",
+          16, 11, 14, time=0, rope=2, bow=3, shield=1, wall=1, stones=4, chase=2, bg=0, guards=2)
+l.song = 8; l.view = (430, 110); l.again = 1; l.most = 6; l.held = 7; l.rheld = 7
+l.home = (64, 128, 1); l.home2 = (64, 256, 1); l.keep = (960, 128, -1); l.sally = (960, 256, -1); l.sally2 = (870, 128, -1, 3); l.jail = (716, 256, 1)
+slab(l, 16, 3); l.box(EARTH, 0, 32, 127, 39).box(STONE, 60, 5, 66, 15)
+l.rivals = (7, 210, 60); l.kit = ["none", "balloons", "none"]
+l.sol = [B(34, 32, 60), B(32, 32, 60), G(38, 32, 80), G(40, 32, 80), G(89, 32, -2600), X(59, 10, -100), X(67, 10, -30), G(100, 16, -60), G(102, 16, -1), G(104, 16, -1), K(120, 12, -300), C(-300)]
+
+l = level("UNDER THE MOAT", "OVER IT IS WET. ROUND IT IS THURSDAY. UNDER IT, THEN.", "SOMEBODY LEFT A CELLAR HERE. HOW THOUGHTFUL.",
+          14, 9, 12, time=0, auger=1, rope=2, dig=1, shield=1, chase=2, bg=2, guards=2)
+l.song = 6; l.view = (420, 120)
+l.home = (64, 176, 1); l.keep = (960, 176, -1)
+l.box(EARTH, 0, 22, 127, 39).box(STONE, 36, 22, 92, 31).box(AIR, 38, 22, 90, 25).box(MOAT, 38, 26, 90, 29)
+l.room(24, 30, 102, 37).box(STONE, 24, 32, 29, 37).ramp(STONE, 30, 33, 35, 38, 38).box(STONE, 24, 38, 102, 39).box(STONE, 36, 30, 98, 32)
+l.box(EARTH, 58, 33, 66, 37).room(99, 22, 102, 37)
+l.archer(110, 22, -1)
+l.sol = [A(28, 22, 60), X(27, 27, -60), D(57, 38, -60), X(102, 30, -60), S(109, 22, -60), G(106, 22, -100), G(105, 22, -1), K(120, 18, -200), C(-300)]
+
+l = level("ONE OF US", "THIRTEEN TIED UP. ONE LEFT, AND HE WAS AT LUNCH.", "ONE MAN, ONE SHIELD, ONE HOOK. NO PRESSURE.",
+          14, 9, 12, time=0, shield=1, rope=1, bow=2, chase=2, bg=1, guards=2)
+l.song = 10; l.view = (420, 120); l.again = 1; l.most = 4; l.held = 13
+l.box(EARTH, 0, 30, 127, 39).box(STONE, 58, 20, 61, 29).ramp(STONE, 62, 20, 74, 30, 30)
+l.archer(44, 30, -1).archer(80, 30, -1)
+l.rivals = (6, 260, 4200); l.kit = ["none", "balloons", "none"]
+l.sol = [S(43, 30, 60, 0), V(43, 30, -60), X(57, 25, -10, 0), S(79, 30, -60, 0), V(79, 30, -60), G(102, 30, -10, 0), B(40, 30, -100), B(38, 30, -1), G(46, 30, -1), G(48, 30, -1), G(106, 30, -3000), G(108, 30, -1), K(120, 26, -300), C(-300)]
+
+l = level("THE HANDLE IS INSIDE", "THEIR DOOR IS ON THIS SIDE. THE HANDLE IS ON THE OTHER.", "WE HAVE SENT FOR A LADDER. AND A HOOK. AND TEA.",
+          15, 10, 13, time=0, ladder=1, rope=1, bow=2, shield=1, wall=1, stones=4, chase=2, bg=0, guards=3)
+l.song = 7; l.style = ("front", "door"); l.view = (420, 120); l.again = 1; l.most = 4
+l.keep = (560, 240, -1); l.sally = (960, 240, -1); l.kroof = (592, 104, 56)
+l.box(EARTH, 0, 30, 127, 39).box(STONE, 48, 18, 88, 29).box(STONE, 89, 20, 98, 29).room(52, 21, 94, 29).box(STONE, 89, 20, 98, 22).box(STONE, 60, 13, 88, 17).room(48, 26, 98, 29)
+l.lever(103, 30, 50, 26, 4)
+l.rivals = (8, 240, 60); l.kit = ["none", "balloons", "none"]
+l.sol = [B(30, 30, 60), B(28, 30, 60), G(34, 30, 100), Y(47, 24, 200), X(59, 16, -60), G(108, 30, -60), G(36, 30, -1), G(58, 30, -3600), G(56, 30, -1), G(54, 30, -1), K(70, 26, -300), C(-300)]
+
+l = level("HOLD THE LINE", "THEY HAVE SHIELDS AND BALLOONS NOW. AND A TIMETABLE.", "THE HILL IS MADE OF WALLS. YOU ONLY HAVE TO ASK IT.",
+          18, 12, 15, time=0, bow=3, shield=1, wall=1, dig=1, stones=8, chase=3, bg=2, guards=3)
+l.song = 4; l.view = (430, 120); l.again = 1; l.most = 6
+l.box(EARTH, 0, 30, 127, 39).box(EARTH, 6, 30, 30, 34).ramp(EARTH, 50, 30, 58, 26, 30).box(EARTH, 59, 26, 70, 30).ramp(EARTH, 71, 26, 79, 30, 30).box(EARTH, 84, 16, 92, 29)
+l.box(STONE, 84, 16, 92, 25)
+l.rivals = (14, 160, 60); l.kit = ["none", "shield", "balloons", "none", "both"]
+l.sol = [B(34, 30, 60), B(32, 30, 60), B(30, 30, 60), G(40, 30, 80), G(42, 30, 80), G(44, 30, 200), D(83, 30, 400), G(46, 30, 500), G(107, 30, -4500), G(109, 30, -1), G(105, 30, -1), K(120, 26, -300), C(-300)]
+
+l = level("FULL HOUSE", "SIX ROOMS. EVERY ONE OF THEM IS OCCUPIED.", "WIPE YOUR FEET. THEN KICK THE DOOR IN.",
+          16, 11, 14, time=0, torch=2, dig=1, rope=2, shield=3, bow=1, chase=2, fight=1, bg=1, guards=3)
+l.song = 3; l.style = ("front", "door"); l.view = (430, 110)
+l.home = (64, 120, 1); l.keep = (964, 280, -1); l.shift = 3
+l.box(EARTH, 0, 15, 30, 39).box(STONE, 28, 3, 60, 10).box(STONE, 28, 9, 127, 39).room(28, 11, 124, 14).room(31, 18, 124, 24).room(31, 28, 124, 34)
+l.box(WOOD, 60, 11, 61, 14).box(EARTH, 78, 18, 82, 24).box(WOOD, 70, 28, 71, 34).room(110, 15, 114, 17).room(40, 25, 44, 27); l.kroof = (352, 24, 80)
+l.archer(96, 15, -1).archer(48, 25, 1).archer(100, 35, -1)
+l.sol = [T(60, 13, 60), S(95, 15, -400), X(110, 20, -60), D(83, 25, -60), S(49, 25, -60), X(44, 30, -60), T(71, 31, -60), S(99, 35, -400), G(106, 35, -60), G(104, 35, -1), K(120, 31, -200), C(-300)]
+
+l = level("THE LAST LADDER", "WE HAVE ONE LADDER. WE ALWAYS HAVE ONE LADDER.", "WHAT THEY BRING CAN BE CLIMBED BY ANYBODY.",
+          16, 11, 14, time=0, ladder=1, rope=1, bow=3, dig=1, chase=2, bg=2, guards=2)
+l.song = 12; l.view = (420, 120); l.again = 1; l.most = 5
+l.home = (64, 168, 1); l.keep = (960, 240, -1)
+l.box(EARTH, 0, 21, 40, 39).box(STONE, 38, 21, 40, 39).box(EARTH, 41, 30, 127, 39).box(AIR, 78, 30, 88, 39).box(MOAT, 78, 36, 88, 39).box(STONE, 76, 30, 77, 39).box(STONE, 89, 30, 90, 39)
+l.box(EARTH, 58, 16, 66, 29)
+l.rivals = (10, 230, 60); l.kit = ["ladder", "none", "balloons", "none"]; l.spots = [("ladder", 332, 208)]
+l.sol = [B(34, 21, 60), B(32, 21, 60), G(37, 21, 80), X(41, 25, 200), D(57, 30, -60), B(70, 30, -30), G(73, 30, -1), G(74, 30, -1), Y(83, 30, -60), G(107, 30, -3600), G(109, 30, -1), K(120, 26, -300), C(-300)]
+
+l = level("HOME BEFORE DARK", "THREE FLOORS, TWENTY-TWO RAIDERS, NO SUPPER YET.", "EVERYTHING WE KNOW, ALL AT ONCE. SLOWLY.",
+          22, 15, 19, time=0, bow=3, shield=2, rope=4, ladder=1, auger=1, torch=1, dig=1, wall=1, stones=8, chase=3, bg=1, guards=3)
+l.song = 9; l.view = (420, 110); l.again = 1; l.most = 6; l.held = 6; l.jail = (716, 280, 1)
+l.home = (64, 120, 1); l.home2 = (64, 280, 1); l.keep = (960, 120, -1); l.sally = (960, 280, -1); l.sally2 = (960, 200, -1, 3)
+slab(l, 15).box(STONE, 0, 25, 127, 26).box(EARTH, 0, 35, 127, 39)
+l.box(EARTH, 28, 15, 36, 16).box(STONE, 0, 17, 5, 24).box(EARTH, 58, 17, 66, 24).box(AIR, 100, 15, 103, 16).box(AIR, 14, 25, 18, 26).box(STONE, 80, 4, 82, 14).box(WOOD, 50, 6, 51, 14)
+l.archer(74, 25, -1).archer(92, 15, -1)
+l.rivals = (12, 200, 60); l.kit = ["none", "balloons", "none", "shield"]
+l.sol = [B(36, 35, 60), B(34, 35, 60), B(38, 35, 60), G(42, 35, 80), G(44, 35, 80), G(41, 35, 700), G(40, 35, 1300), G(43, 35, 2000), T(50, 10, 100), G(87, 35, -3400), X(79, 10, -100), X(83, 10, -30), S(91, 15, -60), Y(102, 15, -60), G(107, 15, -60), G(109, 15, -1), G(105, 15, -1), K(120, 11, -300), C(-300)]
+
+# ================================================================== the raid without an end: see src/endless.lua.  Their solutions bring home one flag
+def place(name, h1, h2, n, bg, song, view=(460, 130), **jobs):
+    l = level(name, h1, h2, n, n, n, time=0, bg=bg, chase=1, guards=1, **jobs)
+    l.endless = 1; l.again = 1; l.song = song; l.view = view; l.most = 9
+    l.kit = ["none", "none", "balloons", "none", "shield", "balloons", "both"]; l.rivals = (4, 420, 900)
+    return l
+everything = dict(ladder=1, bow=2, shield=1, rope=1, auger=1, torch=1, wall=1, dig=1, stones=8)
+
+l = place("THE MEADOW", "TWO HILLS AND PLENTY OF ROOM. A GOOD PLACE TO START.", "GRASS STAINS DO NOT COME OUT.", 11, 0, 12, **everything)
+l.box(EARTH, 0, 30, 127, 39).ramp(EARTH, 36, 30, 44, 26, 30).box(EARTH, 45, 26, 50, 30).ramp(EARTH, 51, 26, 59, 30, 30).ramp(EARTH, 68, 30, 76, 26, 30).box(EARTH, 77, 26, 82, 30).ramp(EARTH, 83, 26, 91, 30, 30)
+l.sol = [B(34, 30, 60), B(32, 30, 60), G(42, 30, 60), G(104, 30, -2600), G(106, 30, -1), C(-300)]
+
+l = place("THE FORD", "TWO BRIDGES THAT BURN, AND A HUMP IN THE MIDDLE.", "BRING A SPARE PAIR OF SOCKS.", 12, 2, 8, **everything)
+l.box(EARTH, 0, 30, 127, 39)
+for a, b in ((32, 43), (84, 95)): l.box(AIR, a, 30, b, 39).box(MOAT, a, 36, b, 39).box(WOOD, a, 30, b, 30).box(STONE, a - 2, 30, a - 1, 39).box(STONE, b + 1, 30, b + 2, 39)
+l.box(STONE, 58, 22, 69, 23).ramp(STONE, 50, 30, 57, 23, 30).ramp(STONE, 70, 23, 77, 30, 30).box(STONE, 58, 22, 69, 30)
+l.sol = [B(28, 30, 60), B(26, 30, 60), G(47, 30, 60), G(104, 30, -2600), G(106, 30, -1), C(-300)]
+
+l = place("TWO STOREYS", "THEY COME UPSTAIRS AND DOWNSTAIRS.", "THE NEIGHBOURS HAVE COMPLAINED TWICE.", 13, 1, 10, (420, 110), **everything)
+l.home = (64, 128, 1); l.home2 = (64, 256, 1); l.keep = (960, 128, -1); l.sally = (960, 256, -1); l.sally2 = (870, 128, -1, 2)
+slab(l, 16, 3); l.box(EARTH, 0, 32, 127, 39).box(EARTH, 52, 16, 60, 18).ramp(EARTH, 54, 32, 60, 29, 32).box(EARTH, 61, 29, 66, 32).ramp(EARTH, 67, 29, 73, 32, 32).archer(98, 16, -1)
+l.sol = [B(34, 32, 60), B(32, 32, 60), G(40, 32, 60), G(38, 16, 60), G(36, 16, 100), S(97, 16, -2600), G(104, 16, -60), G(106, 16, -1), C(-300)]
+
+l = place("TOWN SQUARE", "ROCKS ON THE HOUR, SLINGERS ON THE HALF.", "THE FOUNTAIN IS OUT OF ORDER. SO IS EVERYTHING.", 13, 0, 7, (440, 120), **everything)
+l.box(EARTH, 0, 30, 127, 39).ramp(STONE, 46, 30, 54, 26, 30).box(STONE, 55, 26, 72, 32).ramp(STONE, 73, 26, 81, 30, 30)
+l.lobber(98, 30, -1, -64, -126, 260).archer(70, 26, -1)
+l.sol = [B(34, 30, 60), B(32, 30, 60), G(40, 30, 60), S(69, 26, -2600), V(69, 26, -60), S(96, 30, -300), G(106, 30, -60), G(66, 26, -1), G(62, 26, -1), C(-300)]
+
 def down(l, n):                        # the whole level, n rows
     mv = lambda p: p and (p[0], p[1] + 8 * n) + tuple(p[2:])
     l.g = [[AIR] * W for _ in range(n)] + l.g[:H - n]; l.inside = [[0] * W for _ in range(n)] + l.inside[:H - n]
-    for k in ("home", "keep", "back", "home2", "sally", "sally2", "post", "roof", "kroof"): setattr(l, k, mv(getattr(l, k)))
+    for k in ("home", "keep", "back", "home2", "sally", "sally2", "post", "roof", "kroof", "jail"): setattr(l, k, mv(getattr(l, k)))
     l.spots = [(k, x, y + 8 * n) for k, x, y in l.spots]
     l.obj = [o[:2] + (o[2] + 8 * n,) + o[3:5] + (o[5] + n * (o[0] == 5),) + o[6:] for o in l.obj]
     l.sol = [e if e[0] == "aim" else (e[0], e[1], e[2] + 8 * n * (e[2] > 0)) + tuple(e[3:]) for e in l.sol]
@@ -428,6 +755,7 @@ def main():
             if own: rf += [own[0], own[1], own[1], own[2], 0]
             else: assert st == "front", l.name; top, side, mid = front(p[1]); rf += [p[0], p[1] - side - 7, p[1] - top - 7, 44, 1]
         out.append("  roofs = { %s }, guards = %d, phys = %d," % (", ".join(map(str, rf)), l.guards, l.phys))
+        out.append("  again = %d, most = %d, held = %d, rheld = %d, jx = %d, jy = %d, jd = %d, endless = %d," % ((l.again, l.most, l.held, l.rheld) + (l.jail or (0, 0, 1)) + (l.endless,)))
         out.append("  spots = { %s }," % ", ".join("%d, %d, %d" % (KITS[k], x, y) for k, x, y in l.spots))
         out.append("  h2x = %d, h2y = %d, h2d = %d, h2n = %d, r2x = %d, r2y = %d, r2d = %d, r2n = %d," % ((l.home2 + (1,) if l.home2 else (0, 0, 1, 0)) + (l.sally2 or (0, 0, 1, 0))))
         moat = [(r, c) for r in range(H) for c in range(W) if l.g[r][c] == MOAT]

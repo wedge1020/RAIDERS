@@ -22,7 +22,7 @@ ARCHDATE   ?= $(shell date '+%Y%m%d')
 ARCHIVE    ?= ../$(GAME)-project-$(ARCHDATE).zip
 
 SOURCES := RAIDERS.lua $(wildcard src/*.lua) assets/levels.csv music/raiders.tone
-PNGS    := figures_black figures_white props backs backwall levels1 levels2 levels3 levels4 levels5 levels6 levels7 levels8 levels9 levels10 levels11
+PNGS    := figures_black figures_white props backs backwall $(shell seq -f 'levels%g' 23)
 VTEX    := $(PNGS:%=obj/%.vtex)
 HAVE_OPT := $(shell command -v $(V32OPT) 2>/dev/null)
 
@@ -54,7 +54,7 @@ art: levels
 
 music: | obj
 	v32tone check music/raiders.tone
-	for s in title march sneak castle battle win lose; do v32tone render music/raiders.tone $$s obj/$$s.wav; done
+	for s in title march sneak castle battle night dungeon relay win lose; do v32tone render music/raiders.tone $$s obj/$$s.wav; done
 
 check: $(VTEX)
 	$(PYTHON) tools/check.py

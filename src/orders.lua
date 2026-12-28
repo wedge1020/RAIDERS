@@ -28,7 +28,7 @@ function orders_clear()
 end
 
 function supplied(j)                           -- is there anything left to do it with?
-    if j == J_WALL then return stones >= WALLCOST end
+    if j == J_WALL then return stones >= WALLCOST or free_on == 1 end
     return job_left[j] ~= 0 or has_gear(j) > 0
 end
 
@@ -56,11 +56,13 @@ function has_gear(j)                           -- one who is bringing home what 
     return 0
 end
 
+function restock(j) if job_left[j] >= 0 then job_left[j] = job_left[j] + 1 end end
+
 function stow(u)                               -- what he has with him goes back to stock
-    if u.bow > 0 then job_left[J_BOW] = job_left[J_BOW] + 1 end
-    if u.shield > 0 then job_left[J_SHIELD] = job_left[J_SHIELD] + 1 end
-    if u.torch > 0 then job_left[J_TORCH] = job_left[J_TORCH] + 1 end
-    if u.ladder > 0 and u.role == 1 then job_left[J_LADDER] = job_left[J_LADDER] + 1 end
+    if u.bow > 0 then restock(J_BOW) end
+    if u.shield > 0 then restock(J_SHIELD) end
+    if u.torch > 0 then restock(J_TORCH) end
+    if u.ladder > 0 and u.role == 1 then restock(J_LADDER) end
     u.bow = 0; u.shield = 0; u.torch = 0; u.ladder = 0
 end
 
@@ -286,7 +288,7 @@ function order_give(j, x, y, team)             -- the slot, or 0
                 if o.home > men_home then o.home = men_home end
                 men_home = men_home - o.home
                 if job_left[j] == 0 then stow(U[has_gear(j)]) end
-                if j == J_WALL then stones = stones - WALLCOST elseif job_left[j] > 0 then job_left[j] = job_left[j] - 1 end
+                if j == J_WALL then if free_on == 0 then stones = stones - WALLCOST end elseif job_left[j] > 0 then job_left[j] = job_left[j] - 1 end
             end
             order_flood(i)
             return i
@@ -326,7 +328,7 @@ end
 
 function refund(o)
     if o.team == 1 then return end
-    if o.job == J_WALL then stones = stones + WALLCOST elseif job_left[o.job] >= 0 then job_left[o.job] = job_left[o.job] + 1 end
+    if o.job == J_WALL then if free_on == 0 then stones = stones + WALLCOST end elseif job_left[o.job] >= 0 then job_left[o.job] = job_left[o.job] + 1 end
     men_home = men_home + o.home; o.home = 0
 end
 
@@ -432,7 +434,7 @@ function arrived(u, f, D)
             flag_take(2, u.i)
             return true
         end
-        if u.team == 0 then go_in(u) else u.on = 0; n_rivals = n_rivals - 1 end
+        if u.team == 0 then go_in(u) else rival_home(u) end
         return true
     end
     if p == P_RAID then
@@ -687,10 +689,10 @@ function dig_role(u, o, D)
         if o.face > 0 then u.d = o.d; go(u, S_SCOOP) else go(u, S_IDLE); u.wait = 10 end
         return true
     end
-    if o.pile == 0 and o.open == 1 and o.face == 0 then
+    if o.pile == 0 and o.open == 1 then
         local h = dig_man(o, u.ord, 2)
-        if h == nil then done(u); return true end
-        if h.load == 0 then done(u); return true end
+        if h == nil then done(u); return true end              -- nobody brings him any more
+        if o.face == 0 and h.load == 0 then done(u); return true end
     end
     if o.pc == 0 then
         if D > o.pd then return false end

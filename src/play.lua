@@ -3,6 +3,8 @@
 job_left = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }      -- -1: as often as there are men
 sol_done = {}
 sol_slot = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }
+sol_ord, sol_fin = {}, {}
+free_on = 0                        -- 1: free play, any level with every order, as often as you like, and no clock
 
 function level_start(n, demo)
     level = n
@@ -17,17 +19,22 @@ function level_start(n, demo)
     back_x, back_y = LV.bx, LV.by
     post_x, post_y = LV.fx, LV.fy      -- where our flag stands
     goal_x, goal_y = LV.sx, LV.sy      -- the door rivals come from, and carry it to
-    n_out, n_lost, men_home = 0, 0, LV.n
+    n_all = LV.n                       -- how many we are; in the endless raid more turn up
+    n_out, n_lost, men_home = 0, LV.held, LV.n - LV.held
     stones = LV.stones
     r_out, n_rivals = 0, 0
+    n_march, r_back, r_next, r_every = LV.rn, 0, 0, LV.revery
+    clock = LV.time                    -- seconds, or 0: nobody is counting
+    if free_on == 1 then clock = 0 end
     flag_home(1); flag_home(2)
     r_late, chasers, watch = 0, 0, 0
     grabbed, stolen = 0, 0             -- when theirs was first taken; ours is gone for good
     castle_load()
     things_load(LV)
-    for j = 1, NJOB do job_left[j] = LV.jobs[j] end
+    for j = 1, NJOB do job_left[j] = LV.jobs[j]; if free_on == 1 then job_left[j] = -1 end end
     job = 1
-    for i = 1, #LV.sol // 5 do sol_done[i] = 0 end
+    for i = 1, #LV.sol // 5 do sol_done[i] = 0; sol_ord[i] = 0; sol_fin[i] = 0 end
+    endless_load()
     fields_start()
     gt = 0                             -- game ticks
     play_t = 0                         -- frames shown
@@ -94,19 +101,28 @@ end
 function spawn_tick()
     if over > 0 then return end
     if gt == 40 then synth.sfx(tunes.horn) end
-    if r_out < LV.rn and gt >= LV.rfirst + r_out * LV.revery + r_late then
-        local k = LV.kit[r_out % #LV.kit + 1]
+    local due = gt >= r_next
+    if r_out < LV.rn and LV.endless == 0 then due = gt >= LV.rfirst + r_out * LV.revery + r_late end
+    if due and waiting() > 0 and LV.most > 0 and nr >= LV.most then due = false; r_late = r_late + 1 end
+    if due and waiting() > 0 then
+        local k = LV.kit[r_out % kits() + 1]
         local x, y, d = LV.sx, LV.sy, LV.sd
         if LV.r2n > 0 and (r_out + 1) % LV.r2n == 0 then x = LV.r2x; y = LV.r2y; d = LV.r2d end
+        if LV.again == 1 and dist(FD[FR], x >> 3, y >> 3) < 0 then                -- no way from there: then by the other door
+            if x ~= LV.sx or y ~= LV.sy then x = LV.sx; y = LV.sy; d = LV.sd
+            elseif LV.r2n > 0 then x = LV.r2x; y = LV.r2y; d = LV.r2d end
+        end
         if k < 4 and dist(FD[FR], x >> 3, y >> 3) < 0 then
             if FD[FR].st == 3 then r_late = r_late + 1 end
         else
             r_out = r_out + 1
+            r_next = gt + r_every
             local u = unit_new(1, x, y, d, r_out)
             if u then n_rivals = n_rivals + 1; equip(u, k) end
         end
     end
-    if left_at > 0 and chasers < LV.chase and gt >= left_at + 80 + chasers * 40 then
+    if left_at > 0 and chasers < LV.chase + raid_n // 3 and (LV.endless == 0 or waiting() > 0) and gt >= left_at + 80 + chasers * 40 then
+        if LV.endless == 1 then r_out = r_out + 1 end          -- there they are the ones who would have marched
         chasers = chasers + 1
         local u = unit_new(1, keep_x, keep_y, keep_d, 50 + chasers)
         if u then
@@ -114,6 +130,17 @@ function spawn_tick()
             shout(W_THIEF, u.x, u.y - 44); synth.sfx(tunes.alarm)
         end
     end
+end
+
+REST = 300                      -- ticks a freed rival needs by the fire before he marches again
+
+function waiting() return n_march + r_back - r_out end        -- rivals by their fire who will march
+
+function rival_home(u)                         -- a rival is back at his own door: in some levels he goes again
+    u.on = 0; n_rivals = n_rivals - 1
+    if LV.again == 0 then return end
+    r_back = r_back + 1
+    if r_next < gt + REST then r_next = gt + REST end
 end
 
 function equip(u, k)                           -- what a rival brings along: 0 nothing, 1 two balloons, 2 shield, 3 both, 4 rope, 5 torch, 6 ladder
@@ -137,11 +164,16 @@ function equip(u, k)                           -- what a rival brings along: 0 n
     end
 end
 
-function solution_tick()                       -- the level's own solution: job, x, y, not before, and what it waits for
+-- the level's own solution: job, x, y, not before, and what it waits for.  A negative time counts from
+-- the end of everything that is listed before it
+function solution_tick()
     local s = LV.sol
     if gt % 4 ~= 0 then return end
+    local clear, last = true, 0
     for i = 1, #s // 5 do
-        if gt >= s[i * 5 - 1] and gt >= sol_done[i] then
+        local at = s[i * 5 - 1]
+        if at < 0 then at = last - at; if not clear then at = 999998 end end
+        if gt >= at and gt >= sol_done[i] then
             local k = i * 5 - 4
             local j, x, y = s[k], s[k + 1], s[k + 2]
             if j == 99 then
@@ -154,10 +186,17 @@ function solution_tick()                       -- the level's own solution: job,
                 local n = order_give(j, x, y, 0)
                 if n > 0 then
                     sol_slot[n] = i
+                    sol_ord[i] = n
                     sol_done[i] = 999999
                 else sol_done[i] = gt + 40 end
             end
         end
+        if sol_done[i] < 999999 then clear = false
+        elseif sol_fin[i] == 0 then
+            local n = sol_ord[i]
+            if n > 0 and sol_slot[n] == i and ORD[n].on == 1 then clear = false else sol_fin[i] = gt end
+        end
+        if sol_fin[i] > last then last = sol_fin[i] end
     end
 end
 
@@ -180,6 +219,7 @@ function sim_tick()
     things_tick()
     flags_tick()
     prisons_tick()
+    if LV.endless == 1 then endless_tick() end
     for i = 1, 2 do if RF[i].wet > 0 then RF[i].wet = RF[i].wet - 1 end end
     fire_tick()
     fx_tick()
@@ -188,14 +228,14 @@ function sim_tick()
 end
 
 function judge()
-    local left = LV.n - n_lost
+    local left = n_all - n_lost
     if taken > 0 then over = 1
     elseif stolen == 1 then over = 2; why = 1
     elseif left == 0 then over = 2; why = 3
-    elseif gt >= LV.time * 60 then over = 2; why = 2 end
+    elseif clock > 0 and gt >= clock * 60 then over = 2; why = 2 end
     if over == 1 then
         synth.play(tunes.win)
-        n_in = LV.n - n_lost
+        n_in = n_all - n_lost
         for i = 1, MAXU do                     -- everybody down tools
             local u = U[i]
             if u.on == 1 and u.team == 0 and u.st < S_LOADED and u.st ~= S_FALL then go(u, S_IDLE) end
@@ -205,7 +245,7 @@ function judge()
             end
         end
     end
-    if over == 2 then n_in = LV.n - n_lost; synth.play(tunes.lose) end
+    if over == 2 then n_in = n_all - n_lost; synth.play(tunes.lose) end
 end
 
 function stars_for(n)                          -- raiders still standing when the flag comes home
@@ -257,12 +297,14 @@ function aim_tick()                            -- where the order would be carri
     if t > aim_most then aim_most = t end
 end
 
+function on_offer(j) return LV.jobs[j] ~= 0 or free_on == 1 or LV.endless == 1 end       -- a card for it at the bottom?
+
 function next_job(d)
     for i = 1, NJOB do
         job = job + d
         if job > NJOB then job = 1 end
         if job < 1 then job = NJOB end
-        if LV.jobs[job] ~= 0 then break end
+        if on_offer(job) then break end
     end
     job_show = 150
     synth.sfx(tunes.pick)
@@ -358,7 +400,8 @@ function draw_world()
     for i = 1, 2 do if RF[i].front == 0 then draw_roof(i, c) end end
     draw_camp(home_x, home_y, home_d, men_home - watch_of(men_home), 0, c)
     -- theirs: those who will march, and at their castle those who will come after a stolen flag
-    local wait, watchers = LV.rn - r_out, LV.chase - chasers
+    local wait, watchers = waiting(), LV.chase - chasers
+    if LV.endless == 1 then watchers = 0 end
     if goal_x == keep_x and goal_y == keep_y then wait = wait + watchers; watchers = 0 end
     if wait > 0 then draw_camp(goal_x, goal_y, LV.sd, wait, 1, c) end
     if watchers > 0 then draw_camp(keep_x, keep_y, keep_d, watchers, 1, c) end
@@ -426,7 +469,7 @@ function draw_card(j, x, on)
     prop(g, x, y)
     if not have then alpha(110) end
     put(P_ICON + j - 1, x + 15, y + 34)
-    if j == J_WALL then number(P_FONTSI, x + 27, y + 5, stones // WALLCOST)
+    if j == J_WALL then if free_on == 0 then number(P_FONTSI, x + 27, y + 5, stones // WALLCOST) end
     elseif job_left[j] >= 0 then number(P_FONTSI, x + 29, y + 5, job_left[j]) end
     opaque()
 end
@@ -434,10 +477,10 @@ end
 function draw_hud()
     prop(P_PANEL, 0, 316)
     local n, x, w, at = 0, 5, 45, 5
-    for j = 1, NJOB do if LV.jobs[j] ~= 0 then n = n + 1 end end
+    for j = 1, NJOB do if on_offer(j) then n = n + 1 end end
     if n > 8 then w = (376 - 43) // (n - 1) end          -- held like a hand of cards
     for j = 1, NJOB do
-        if LV.jobs[j] ~= 0 then
+        if on_offer(j) then
             if j == job then at = x else draw_card(j, x, false) end
             x = x + w
         end
@@ -472,15 +515,17 @@ function draw_hud()
     number(P_FONTSP, 612, 338, men_home)
     ioports.gpu.texture = T_WHITE
     spr(A_IDLE, 600, 356, 0.72, 0.72)
-    local s = LV.time - gt // 60
+    local s = clock - gt // 60
+    if clock == 0 then s = gt // 60 end        -- nobody is counting: how long it has been
     if s < 0 then s = 0 end
-    if s < 30 and (play_t // 15) % 2 == 0 then ioports.gpu.multiply = rgba(255, 150, 60) end
+    if clock > 0 and s < 30 and (play_t // 15) % 2 == 0 then ioports.gpu.multiply = rgba(255, 150, 60) end
     x = number(P_FONTSP, 590, 319, s // 60)
     x = text(P_FONTSP, x, 319, ":")
     if s % 60 < 10 then x = number(P_FONTSP, x, 319, 0) end
     number(P_FONTSP, x, 319, s % 60)
     opaque()
     draw_tug(382, 338)
+    if LV.endless == 1 then endless_hud() end
 end
 
 function share(x, from, to)                    -- how far along, in percent

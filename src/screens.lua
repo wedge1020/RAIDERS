@@ -19,10 +19,14 @@ function song_for(n)
     elseif s == 6 then synth.play(tunes.mine)
     elseif s == 7 then synth.play(tunes.siege)
     elseif s == 8 then synth.play(tunes.fronts)
+    elseif s == 10 then synth.play(tunes.night)
+    elseif s == 11 then synth.play(tunes.dungeon)
+    elseif s == 12 then synth.play(tunes.relay)
     else synth.play(tunes.finale) end
 end
 
-function begin_level(n, demo)
+function begin_level(n, demo, free)
+    free_on = free
     level_start(n, demo)
     song_for(n)
     screen_go(SCR_INTRO)
@@ -90,16 +94,17 @@ function title_frame()
     if st_t == 40 then synth.sfx(tunes.thud) end
     prop(P_LOGO, 362, y)
     text_c(P_FONTSI, 320, 116, TX[X_TAGLINE])
-    menu_item(1, 326, 142, TX[X_RAID])
-    menu_item(2, 326, 172, TX[X_HOW])
-    menu_item(3, 326, 202, TX[X_LANG])
+    menu_item(1, 326, 136, TX[X_RAID])
+    menu_item(2, 326, 162, TX[X_ENDLESS])
+    menu_item(3, 326, 188, TX[X_HOW])
+    menu_item(4, 326, 214, TX[X_LANG])
     text_c(P_FONTSP, 320, 336, TX[X_TITLE_KEYS])
     local turn = 0
-    if sel == 3 then
+    if sel == 4 then
         if btnp(0) then turn = 2 elseif btnp(1) then turn = 1 end
     end
-    local chosen = menu_move(3)
-    if chosen and sel == 3 then turn = 1 end
+    local chosen = menu_move(4)
+    if chosen and sel == 4 then turn = 1 end
     if turn > 0 then
         set_language((lang + turn) % 3)
         save_language()
@@ -110,18 +115,23 @@ function title_frame()
             screen_go(SCR_LEVELS)
             sel = 1
             while sel < NLEV and STARS[sel] > 0 do sel = sel + 1 end
+        elseif sel == 2 then
+            screen_go(SCR_LEVELS)
+            sel = NLEV + 1
         else screen_go(SCR_HOW) end
     end
 end
 
-function unlocked(n)                           -- two past the last one won
-    if n < 4 then return true end
+function unlocked(n)                           -- two past the last one won on its page; three are always open
+    if n > NLEV then return true end
+    local first = (n - 1) // NPART * NPART
+    if n < first + 4 then return true end
     local best = 0
-    for i = 1, NLEV do if STARS[i] > 0 then best = i end end
+    for i = first + 1, first + NPART do if STARS[i] > 0 then best = i end end
     return n <= best + 2
 end
 
-function thumb(tex, sx, sy, w, h, x, y)        -- a picture shrunk to 67 x 32
+function thumb(tex, sx, sy, w, h, x, y, tw, th)        -- a picture shrunk to tw x th
     ioports.gpu.texture = tex
     ioports.gpu.region = DYN
     ioports.gpu.minX = sx
@@ -130,45 +140,77 @@ function thumb(tex, sx, sy, w, h, x, y)        -- a picture shrunk to 67 x 32
     ioports.gpu.maxY = sy + h - 1
     ioports.gpu.x = x
     ioports.gpu.y = y
-    ioports.gpu.scaleX = 67.0 / float(w)
-    ioports.gpu.scaleY = 32.0 / float(h)
+    ioports.gpu.scaleX = float(tw) / float(w)
+    ioports.gpu.scaleY = float(th) / float(h)
     ioports.gpu.draw("zoom")
 end
 
-function levels_frame()
-    backdrop(2, 90, st_t)
-    rectfill(0, 321, 639, 359, rgba(60, 56, 51))
-    text_c(P_FONTBI, 320, 8, TX[X_WHERE])
-    for i = 1, NLEV do
-        local c, r = (i - 1) % 8, (i - 1) // 8
-        local x, y = 10 + c * 78, 44 + r * 69
-        if i == sel then rectfill(x - 3, y - 3, x + 76, y + 63, rgba(220, 70, 20)) end
-        rectfill(x, y, x + 72, y + 59, rgba(18, 17, 15))
-        rectfill(x + 2, y + 2, x + 70, y + 57, rgba(246, 241, 230))
-        local lv = LEVELS[i]
-        thumb(T_BACKS, 0, lv.bg * 324, 832, 296, x + 3, y + 3)
-        thumb(T_LEV1 + (i - 1) // 3, 0, ((i - 1) % 3) * 324 + 24, 1024, 296, x + 3, y + 3)
-        if unlocked(i) then
-            number(P_FONTSI, x + 5, y + 39, i)
-            for s = 1, 3 do
-                local g = P_SSTAR + 1
-                if s <= STARS[i] then g = P_SSTAR end
-                prop(g, x + 19 + s * 13, y + 47)
-            end
-        else
-            rectfill(x + 3, y + 3, x + 69, y + 57, rgba(60, 56, 51, 170))
-            number(P_FONTSP, x + 5, y + 39, i)
+function level_box(i, x, y)
+    if i == sel then rectfill(x - 3, y - 3, x + 76, y + 63, rgba(220, 70, 20)) end
+    rectfill(x, y, x + 72, y + 59, rgba(18, 17, 15))
+    rectfill(x + 2, y + 2, x + 70, y + 57, rgba(246, 241, 230))
+    thumb(T_BACKS, 0, LEVELS[i].bg * 324, 832, 296, x + 3, y + 3, 67, 32)
+    thumb(T_LEV1 + (i - 1) // 3, 0, ((i - 1) % 3) * 324 + 24, 1024, 296, x + 3, y + 3, 67, 32)
+    if unlocked(i) then
+        number(P_FONTSI, x + 5, y + 39, i)
+        for s = 1, 3 do
+            local g = P_SSTAR + 1
+            if s <= STARS[i] then g = P_SSTAR end
+            prop(g, x + 19 + s * 13, y + 47)
         end
+    else
+        rectfill(x + 3, y + 3, x + 69, y + 57, rgba(60, 56, 51, 170))
+        number(P_FONTSP, x + 5, y + 39, i)
     end
-    if unlocked(sel) then text_c(P_FONTSP, 320, 322, TX[X_LEVEL + sel * 3 - 3]) else text_c(P_FONTSP, 320, 322, TX[X_NOT_YET]) end
-    text_c(P_FONTSP, 320, 341, TX[X_LIST_KEYS])
-    if btnp(0) and sel > 1 then sel = sel - 1; synth.sfx(tunes.pick) end
-    if btnp(1) and sel < NLEV then sel = sel + 1; synth.sfx(tunes.pick) end
-    if btnp(2) and sel > 8 then sel = sel - 8; synth.sfx(tunes.pick) end
-    if btnp(3) and sel <= NLEV - 8 then sel = sel + 8; synth.sfx(tunes.pick) end
+end
+
+function place_box(k, x, y)                    -- one of the endless raid's
+    local i = NLEV + k
+    if i == sel then rectfill(x - 4, y - 4, x + 287, y + 125, rgba(220, 70, 20)) end
+    rectfill(x, y, x + 283, y + 121, rgba(18, 17, 15))
+    rectfill(x + 2, y + 2, x + 281, y + 119, rgba(246, 241, 230))
+    thumb(T_BACKS, 0, LEVELS[i].bg * 324, 832, 296, x + 4, y + 4, 276, 88)
+    thumb(T_LEV1 + (i - 1) // 3, 0, ((i - 1) % 3) * 324 + 24, 1024, 296, x + 4, y + 4, 276, 88)
+    text(P_FONTSI, x + 8, y + 97, TX[X_LEVEL + i * 3 - 3])
+    local w = number_w(P_FONTSI, BEST[k]) + 12
+    number(P_FONTSI, x + 276 - w, y + 97, BEST[k])
+    text(P_FONTSI, x + 270 - w - text_w(P_FONTSI, TX[X_BEST]), y + 97, TX[X_BEST])
+end
+
+function levels_frame()                        -- three pages: 32 levels, 32 more, and the endless raid
+    local page = (sel - 1) // NPART
+    backdrop(2 - page, 90, st_t)
+    rectfill(0, 321, 639, 359, rgba(60, 56, 51))
+    text_c(P_FONTBI, 320, 8, TX[X_WHERE + page])
+    for p = 0, 2 do                            -- which page this is
+        local x = 578 + p * 18
+        rectfill(x, 18, x + 11, 29, rgba(18, 17, 15))
+        if p == page then rectfill(x + 2, 20, x + 9, 27, rgba(220, 70, 20)) else rectfill(x + 2, 20, x + 9, 27, rgba(246, 241, 230)) end
+    end
+    if page < 2 then
+        for i = 1, NPART do level_box(page * NPART + i, 10 + (i - 1) % 8 * 78, 44 + (i - 1) // 8 * 69) end
+    else
+        for k = 1, NPLACE do place_box(k, 28 + (k - 1) % 2 * 300, 52 + (k - 1) // 2 * 134) end
+    end
+    local last, across = NLEV + NPLACE, 8
+    if page == 2 then across = 2 end
+    if page == 2 then text_c(P_FONTSP, 320, 322, TX[X_LEVEL + sel * 3 - 2])
+    elseif unlocked(sel) then text_c(P_FONTSP, 320, 322, TX[X_LEVEL + sel * 3 - 3]) else text_c(P_FONTSP, 320, 322, TX[X_NOT_YET]) end
+    if page == 2 then text_c(P_FONTSP, 320, 341, TX[X_PLACE_KEYS]) else text_c(P_FONTSP, 320, 341, TX[X_LIST_KEYS]) end
+    local was = sel
+    if btnp(0) and sel > 1 then sel = sel - 1 end
+    if btnp(1) and sel < last then sel = sel + 1 end
+    if btnp(2) and sel - page * NPART > across then sel = sel - across end
+    if btnp(3) and sel + across <= last and (sel + across - 1) // NPART == page then sel = sel + across end
+    if btnp(9) and page > 0 then sel = (page - 1) * NPART + 1 end
+    if btnp(10) and page < 2 then sel = (page + 1) * NPART + 1 end
+    if sel ~= was then synth.sfx(tunes.pick) end
+    local go, free = btnp(5), btnp(7)
     if btnp(6) then screen_go(SCR_TITLE)
-    elseif btnp(5) then
-        if unlocked(sel) then begin_level(sel, 0) else synth.sfx(tunes.nope) end
+    elseif go or free and page < 2 then
+        if not unlocked(sel) then synth.sfx(tunes.nope)
+        elseif go then begin_level(sel, 0, 0)
+        else begin_level(sel, 0, 1) end
     end
 end
 
@@ -219,7 +261,10 @@ function intro_frame()                         -- look from their keep back to o
     local x = 320 - (number_w(P_FONTSI, LV.n) + text_w(P_FONTSI, TX[X_BRING])) // 2
     x = number(P_FONTSI, x, 164, LV.n)
     text(P_FONTSI, x, 164, TX[X_BRING])
-    if (back_x ~= home_x or back_y ~= home_y) and LV.rn == 0 then text_c(P_FONTSI, 320, 180, TX[X_OTHER_DOOR])
+    if LV.endless == 1 then text_c(P_FONTSI, 320, 180, TX[X_NO_END])
+    elseif free_on == 1 then text_c(P_FONTSI, 320, 180, TX[X_FREELY])
+    elseif LV.held > 0 then text_c(P_FONTSI, 320, 180, TX[X_TIED])
+    elseif (back_x ~= home_x or back_y ~= home_y) and LV.rn == 0 then text_c(P_FONTSI, 320, 180, TX[X_OTHER_DOOR])
     elseif LV.rn > 0 then text_c(P_FONTSI, 320, 180, TX[X_COMING]) end
     draw_hud()
     tag(P_FONTSI, 320, 210 + (st_t // 20) % 2, TX[X_BEGIN])
@@ -268,7 +313,7 @@ function play_frame()
     elseif steps == 3 then tag(P_FONTBI, 320, 8, "> > >") end
     if btnp(4) and over == 0 then synth.sfx(tunes.pick); screen_go(SCR_PAUSE) end
     if over > 0 and over_t > 150 then
-        if over == 1 and demo_on == 0 then save_stars(level, stars_for(n_in)) end
+        if over == 1 and demo_on == 0 and free_on == 0 then save_stars(level, stars_for(n_in)) end
         screen_go(SCR_RESULT)
     end
 end
@@ -281,15 +326,15 @@ function pause_frame()
     text_c(P_FONTSI, 320, 72, TX[X_LEVEL + level * 3 - 3])
     menu_item(1, 326, 96, TX[X_GO_ON])
     menu_item(2, 326, 128, TX[X_OVER])
-    menu_item(3, 326, 160, TX[X_SHOW_ME])
-    menu_item(4, 326, 192, TX[X_RETREAT])
+    local n = 4                                -- nobody can show how to go on for ever
+    if LV.endless == 1 then n = 3 else menu_item(3, 326, 160, TX[X_SHOW_ME]) end
+    menu_item(n, 326, 64 + n * 32, TX[X_RETREAT])
     if btnp(4) or btnp(6) then scr = SCR_PLAY; return end
-    if menu_move(4) then
+    if menu_move(n) then
         synth.sfx(tunes.assign)
         if sel == 1 then scr = SCR_PLAY
-        elseif sel == 2 then
-            begin_level(level, 0)
-        elseif sel == 3 then begin_level(level, 1)
+        elseif sel == 2 then begin_level(level, 0, free_on)
+        elseif sel == 3 and n == 4 then begin_level(level, 1, 0)
         else back_to_levels() end
     end
 end
@@ -307,7 +352,8 @@ function result_frame()
     local y = 56
     if st_t < 16 then y = 56 - (16 - st_t) * 20 end
     sheet(120, y, 400, 226)
-    if over == 1 then
+    if LV.endless == 1 then endless_result(y)
+    elseif over == 1 then
         text_c(P_FONTBI, 320, y + 14, TX[X_WON])
         local s = stars_for(n_in)
         for i = 1, 3 do
@@ -327,18 +373,20 @@ function result_frame()
         for i = 0, 5 do put_d(A_TIED + (play_t // 8 + i * 3) % N_TIED, 248 + i * 29, y + 98, 1 - i % 2 * 2) end
         text_c(P_FONTSI, 320, y + 116, TX[X_LOSE_LINE + why - 1])
     end
-    local x = 320 - (number_w(P_FONTSI, n_in) + number_w(P_FONTSI, LV.n) + text_w(P_FONTSI, TX[X_OF]) + text_w(P_FONTSI, TX[X_STANDING])) // 2
-    x = number(P_FONTSI, x, y + 138, n_in)
-    x = text(P_FONTSI, x, y + 138, TX[X_OF])
-    x = number(P_FONTSI, x, y + 138, LV.n)
-    text(P_FONTSI, x, y + 138, TX[X_STANDING])
-    if over == 1 and level < NLEV then menu_item(1, 326, y + 158, TX[X_NEXT]) else menu_item(1, 326, y + 158, TX[X_AGAIN]) end
+    if LV.endless == 0 then
+        local x = 320 - (number_w(P_FONTSI, n_in) + number_w(P_FONTSI, LV.n) + text_w(P_FONTSI, TX[X_OF]) + text_w(P_FONTSI, TX[X_STANDING])) // 2
+        x = number(P_FONTSI, x, y + 138, n_in)
+        x = text(P_FONTSI, x, y + 138, TX[X_OF])
+        x = number(P_FONTSI, x, y + 138, LV.n)
+        text(P_FONTSI, x, y + 138, TX[X_STANDING])
+    end
+    if over == 1 and level < NLEV and free_on == 0 and demo_on == 0 then menu_item(1, 326, y + 158, TX[X_NEXT]) else menu_item(1, 326, y + 158, TX[X_AGAIN]) end
     menu_item(2, 326, y + 188, TX[X_MAP])
     if st_t > 30 and menu_move(2) then
         synth.sfx(tunes.assign)
         if sel == 2 then back_to_levels()
-        elseif over == 1 and level < NLEV and demo_on == 0 then begin_level(level + 1, 0)
-        else begin_level(level, 0) end
+        elseif over == 1 and level < NLEV and demo_on == 0 and free_on == 0 then begin_level(level + 1, 0, 0)
+        else begin_level(level, 0, free_on) end
     end
 end
 
@@ -347,6 +395,8 @@ function test_run()
     R_IN, R_LOST, R_RIVALS, R_OVER, R_TICKS, R_WHY = 0, 0, 0, 0, 0, 0
     level_start(TEST_LEVEL, 1 - TEST_PLAIN)
     while over == 0 do
+        if raid_n > 0 then over = 1; n_in = n_all - n_lost; break end        -- in the endless raid one flag is proof enough
+        if gt > 60000 then over = 2; why = 2; n_in = 0 end            -- no clock, and nobody does anything
         sim_tick()
         if TEST_TRACE == 1 and gt % 12 == 0 then trace() end
         if gt % 4 == 0 then system.wait() end

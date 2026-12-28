@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Plays every level in v32sim and says whether it can be won.
 
-  check.py               every level's solution: must be won, with the gold count
+  check.py               every level's solution: must be won, with the gold count (the endless
+                         places: one flag brought home)
   check.py 4 7           only these
   check.py --plain       no jobs at all: must be lost, or scrape one star at best
   check.py --opt         the same through v32opt
@@ -58,7 +59,7 @@ if __name__ == "__main__":
             l = LV.L[n - 1]
             if len(v) < 6: print(n, l.name, "no result:", out[-400:]); bad += 1; continue
             won = v[3] == 1
-            ok = (won and v[0] >= l.gold) if not plain else (not won or v[0] < l.quota)
+            ok = (won and (v[0] >= l.gold or l.endless)) if not plain else (not won or v[0] < l.quota)
             bad += not ok
             print("%-4s %2d %-18s %-4s standing %2d of %2d (two stars %d, three %d)  flag taken at %3d s, %3d s in all  %s" % ("ok" if ok else "BAD", n, l.name, "won" if won else "lost", v[0], l.n, l.quota, l.gold, v[2] // 60, v[4] // 60, WHY[v[5]]), flush=True)
     print("all good" if not bad else "%d not as wanted" % bad); sys.exit(bad > 0)

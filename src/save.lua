@@ -1,4 +1,5 @@
--- save.lua: the memory card: a mark word, one word per level for its stars, the language
+-- save.lua: the memory card: a mark word, one word per level for its stars, the language, and
+-- the best of the endless raid.  A card from before there were 64 levels has zeros there
 
 function set_language(n)                       -- 0 English, 1 Spanish, 2 French
     lang = n
@@ -6,14 +7,17 @@ function set_language(n)                       -- 0 English, 1 Spanish, 2 French
 end
 
 SAVE_MARK = 7234611
-NLEV = 32
+NLEV = 64                       -- the endless raid's four places come after them in LEVELS
+NPART = 32                      -- levels on one page of the map
+NPLACE = 4
+BEST_SLOT = 65                  -- and one word more for each of those
 LANG_SLOT = 16                  -- the first fifteen levels came before the language did
 
 function slot(n)                               -- the word that keeps the stars of level n
     if n < LANG_SLOT then return n end
     return n + 1
 end
-STARS = {}
+STARS, BEST = {}, {}
 
 function card_ours()                           -- never touch another game's card
     if not ioports.mem.connected then return false end
@@ -32,6 +36,7 @@ end
 
 function save_load()
     for i = 1, NLEV do STARS[i] = 0 end
+    for i = 1, NPLACE do BEST[i] = 0 end
     set_language(0)
     if card_ours() then
         local l = memcard.load(LANG_SLOT)
@@ -39,6 +44,10 @@ function save_load()
         for i = 1, NLEV do
             local s = memcard.load(slot(i))
             if type(s) == "number" and s > 0 and s < 4 then STARS[i] = s end
+        end
+        for i = 1, NPLACE do
+            local s = memcard.load(BEST_SLOT + i)
+            if type(s) == "number" and s > 0 and s < 10000 then BEST[i] = s end
         end
     end
 end
@@ -51,6 +60,7 @@ function card_ready()                          -- ours, or blank and now ours
     memcard.save(SAVE_MARK, 0)
     for i = 1, NLEV do memcard.save(STARS[i], slot(i)) end
     memcard.save(lang, LANG_SLOT)
+    for i = 1, NPLACE do memcard.save(BEST[i], BEST_SLOT + i) end
     return true
 end
 
@@ -58,6 +68,12 @@ function save_stars(n, s)
     if s <= STARS[n] then return end
     STARS[n] = s
     if card_ready() then memcard.save(s, slot(n)) end
+end
+
+function save_best(n, s)                       -- flags brought home in place n of the endless raid
+    if s <= BEST[n] then return end
+    BEST[n] = s
+    if card_ready() then memcard.save(s, BEST_SLOT + n) end
 end
 
 function save_language()

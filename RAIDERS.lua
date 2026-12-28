@@ -1,5 +1,5 @@
 --#title "RAIDERS"
---#version "3.4"
+--#version "4.0"
 --#int
 --#texture T_BLACK  "assets/figures_black.png"
 --#texture T_WHITE  "assets/figures_white.png"
@@ -17,6 +17,18 @@
 --#texture T_LEV9    "assets/levels9.png"
 --#texture T_LEV10   "assets/levels10.png"
 --#texture T_LEV11   "assets/levels11.png"
+--#texture T_LEV12   "assets/levels12.png"
+--#texture T_LEV13   "assets/levels13.png"
+--#texture T_LEV14   "assets/levels14.png"
+--#texture T_LEV15   "assets/levels15.png"
+--#texture T_LEV16   "assets/levels16.png"
+--#texture T_LEV17   "assets/levels17.png"
+--#texture T_LEV18   "assets/levels18.png"
+--#texture T_LEV19   "assets/levels19.png"
+--#texture T_LEV20   "assets/levels20.png"
+--#texture T_LEV21   "assets/levels21.png"
+--#texture T_LEV22   "assets/levels22.png"
+--#texture T_LEV23   "assets/levels23.png"
 --#tilemap GRID "assets/levels.csv"
 --#tone tunes "music/raiders.tone"
 
@@ -36,6 +48,7 @@
 --   src/things.lua     catapults, slingers, kegs, boulders, balloons, effects
 --   src/flags.lua      the two flags: taken, dropped, brought home
 --   src/castle.lua     the roofs, their guards, and the prisons
+--   src/endless.lua    the raid without an end
 --   src/play.lua       one level: rules, cursor, HUD
 --   src/screens.lua    title, level list, how to play, results
 --   src/save.lua       stars on the memory card
@@ -52,6 +65,7 @@
 --#include "src/things.lua"
 --#include "src/flags.lua"
 --#include "src/castle.lua"
+--#include "src/endless.lua"
 --#include "src/play.lua"
 --#include "src/save.lua"
 --#include "src/screens.lua"
@@ -69,7 +83,7 @@ function init()
     if TEST_LEVEL > 0 then
         test_run()
     elseif TEST_SHOW > 0 then
-        begin_level(TEST_SHOW, 1)
+        begin_level(TEST_SHOW, 1, 0)
     else
         screen_go(SCR_TITLE)
     end

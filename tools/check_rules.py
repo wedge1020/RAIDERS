@@ -86,10 +86,19 @@ function rule_tests()
     fresh(8); g = man(0, 500, P_HOME); order_give(J_GUARD, 560, 226, 0); tick(200); T[25] = LV.n - men_home; if g.plan == P_STAY and g.pluck == 3 then T[25] = T[25] + 10 end
     fresh(8); g = man(0, 500, P_HOME); g.spent = 1; order_give(J_GUARD, 560, 226, 0); tick(200); if g.plan == P_HOME then T[26] = 1 end
     fresh(8); g = man(0, 500, P_HOME); order_give(J_ATTACK, 900, 210, 0); tick(200); T[27] = ours_out() * 10 + g.role
+    for k = 31, 32 do                          -- level 40 has them back, level 8 does not
+        if k == 31 then fresh(40) else fresh(8) end
+        r_held = 2; set_free(1); tick(2000); T[k] = r_back * 10 + r_out - LV.rn
+    end
+    fresh(33); gt = 90000; tick(3); T[33] = over
+    level_start(34, 0); T[34] = n_held * 10 + men_home
+    fresh(65); g = man(0, home_x + 60, P_HOME); flag_take(2, g.i); tick(200); T[35] = raid_n * 1000 + (n_all - LV.n) * 100 + (n_march - LV.rn) * 10 + over + FL[2].st
+    free_on = 1; level_start(1, 0); T[36] = clock; for j = 1, NJOB do if supplied(j) then T[36] = T[36] + 1 end end
+    stones = 0; order_give(J_WALL, 300, 226, 0); tick(900); if cell(37, 29) == WALL or cell(36, 29) == WALL or cell(38, 29) == WALL then T[36] = T[36] + 100 end free_on = 0
     test_end()
 end
 T = {}
-for i = 1, 30 do T[i] = 0 end
+for i = 1, 36 do T[i] = 0 end
 '''
 WANT = [("a rival takes our flag", {1}), ("he is stopped and drops it", {2}), ("it stays where it fell", {2}), ("a claim crew walks it home, and goes in", {0}),
         ("their chaser carries theirs back", {0}), ("a shield stops a balloon from the front", {1}), ("it goes up for one from above", {1}),
@@ -99,7 +108,9 @@ WANT = [("a rival takes our flag", {1}), ("he is stopped and drops it", {2}), ("
         ("a lookout on our roof and a rival soak each other; the flag stays", {11}), ("their guard costs one man, who is free when the flag is taken", {110}),
         ("one of us at their camp sets our prisoners free", {0}), ("and they go home", {1}), ("all caught: lost at once", {23}),
         ("a chaser who gets to the prison frees them", {0}), ("so does a raider, but it takes a while; the freed leave men and flags alone", {2510}),
-        ("the nearest man on his way home takes the order", {11}), ("but one who has thrown his balloons goes home first", {1}), ("a crew is made up of him and men from home", {31}), ("after a win nobody throws any more", {101}), ("one ladder: carried from home, helped by whoever is out, and it can be called back", {1102}), ("soaking whoever is at the knots stops it", {6})]
+        ("the nearest man on his way home takes the order", {11}), ("but one who has thrown his balloons goes home first", {1}), ("a crew is made up of him and men from home", {31}), ("after a win nobody throws any more", {101}), ("one ladder: carried from home, helped by whoever is out, and it can be called back", {1102}), ("soaking whoever is at the knots stops it", {6}),
+        ("freed rivals march again where the level says so", {21, 22}), ("and stay at home where it does not", {0}), ("without a clock nobody runs out of time", {0}), ("some levels begin with prisoners", {62}),
+        ("endless: their flag home is one more of us, one more of them, and on it goes", {1110}), ("free play: every order, no clock, walls from nothing", {111})]
 d = tempfile.mkdtemp(prefix="rules_")
 try:
     out = "".join("    T%d = T[%d]\n" % (i, i) for i in range(1, len(WANT) + 1))

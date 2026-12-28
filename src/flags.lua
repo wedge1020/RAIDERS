@@ -45,7 +45,9 @@ function flag_take(i, j)                       -- unit j takes flag i; field_of(
 end
 
 function flag_there(u, i)                      -- unit u has brought flag i where it wanted to go
-    if u.team == 0 and i == 2 then taken = gt; flag_home(2)
+    if u.team == 0 and i == 2 then
+        flag_home(2)
+        if LV.endless == 1 then round_won() else taken = gt end
     elseif u.team == 0 then flag_home(1); synth.sfx(tunes.inkeep); u.plan = P_HOME
     elseif i == 1 then stolen = 1; flag_home(1)
     else flag_home(2); u.plan = P_HOME; synth.sfx(tunes.inkeep) end

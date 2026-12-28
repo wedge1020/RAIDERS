@@ -6,8 +6,10 @@ figures camp round a fire at your castle and keep watch on its roof, white
 ones at theirs. Each side's flag flies from the roof of its castle. Bring the
 white one home, and keep the black one.
 
-32 levels. In the second half the rivals bring gear of their own, and there
-is often a second front on another floor.
+64 levels on two pages, and an endless raid. In the second half of the first
+page the rivals bring gear of their own, and there is often a second front on
+another floor. The second page is the long way round: bigger raids, more
+floors, dungeons to empty, and no clock.
 
 ## Playing
 
@@ -82,6 +84,15 @@ soaking him stops it, so keep an eye on your stake. The freed have no
 balloons: they run home and leave flags and fights alone. If
 all of your raiders are prisoners at once, you have lost.
 
+**Back again.** Your own men who are freed can be sent out again as soon as
+they are home, in every level. On the first page freed rivals have had enough.
+On most of the second page, and in the endless raid, they sit down at their
+fire for a moment and then march again. Some of those levels begin with
+prisoners tied up already.
+
+**The clock.** Levels 1 to 32 have one. Later ones only show how long it has
+been.
+
 **The flags.** A flag is heavy, so whoever carries one is a little slower
 than whoever is after him. If he is lost the flag stays where he fell, and
 whoever gets there first picks it up: a thief runs on with it, an owner
@@ -94,8 +105,27 @@ over them, rivals included. Standing by a lever pulls it.
 Winning is  one star. The  other two are for  how many raiders  were not
 lost.
 
-The title menu's third line changes the language: English,  Spanish or
-French. Stars and the language are kept on  the memory card, only if it is
+## The endless raid
+
+Four places, no clock. Every white flag brought home counts one. Then their
+castle puts up another, all prisoners on both sides go free, one more raider
+joins you with a present (a ladder, a slingshot, a hook ...), and there is one
+more of them, a little quicker and with a little more gear. It is over when they
+get your flag, or when all of you are tied up. The best count of each place is
+kept on the memory card.
+
+## Free play
+
+X instead of A on the map plays a level with every order, as often as you
+like, and no clock. It earns no stars.
+
+## Everything else
+
+L and R turn the pages of the map. The first three levels of a page are always
+open; after that, two past the last one won.
+
+The title menu's last line changes the language: English,  Spanish or
+French. Stars, records and the language are kept on  the memory card, only if it is
 blank or already belongs to RAIDERS.
 
 ## Building
@@ -106,6 +136,9 @@ The basic build process (what most will do to build the CART):
 	make clean  # clear out build byproducts
     make        # bin/RAIDERS.v32 and optionally bin/RAIDERSOpt.v32
 ```
+
+With 64 levels v32opt needs about ten minutes. `make bin/RAIDERS.v32` builds
+just the plain cartridge, in well under one.
 
 Most will  not need to continue  to these following steps.  They are more
 for testing, and management of assets.
@@ -139,12 +172,13 @@ over a plan of the level: the way to tune one.
 | | |
 |---|---|
 | `RAIDERS.lua`, `src/` | the game; the top of `RAIDERS.lua` says what each file does |
+| `src/endless.lua` | the endless raid |
 | `src/castle.lua` | the roofs, the duels up there, and the prisons |
 | `tools/levels.py` | the levels and a solution for each: **edit this to change or add levels** |
 | `tools/strings.py` | every text, in English, Spanish and French: **edit this to change the wording** (level texts keep their English in `levels.py`), then `make art`; a text too wide for its place stops the build |
 | `tools/figures.py` | the stick figures: a small skeleton, 46 animations a side |
 | `tools/gen_art.py`, `strokefont.py` | paints every texture, the levels included, and the lettering |
-| `music/raiders.tone` | twelve tunes and the noises, for V32SYNTH |
+| `music/raiders.tone` | fifteen tunes and the noises, for V32SYNTH |
 
 - **Integers, no  random numbers.** The  simulation always plays  out the
   same way, so a solution can be a list of "at this tick, this order, here",

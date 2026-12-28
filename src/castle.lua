@@ -12,7 +12,8 @@
 -- it happened, and all of them are free when one of their own takes the other flag or comes to the
 -- place: ours at once, theirs after UNTIE ticks of fumbling with the knots, by any rival who gets
 -- there.  The freed have no balloons: they run home, touch no flag, and nobody bothers with them
--- (u.free).
+-- (u.free).  Ours who are home again can be sent out like anybody else.  Theirs march again too
+-- in levels with again = 1; in the others they have had enough.
 
 RF, PR = {}, {}
 
@@ -33,7 +34,7 @@ function castle_load()
     end
     RF[1].d = home_d; RF[2].d = keep_d
     r_guard = LV.guards
-    n_held, r_held, left_at = 0, 0, 0
+    n_held, r_held, left_at = LV.held, LV.rheld, 0            -- some levels begin with prisoners
     for i = 1, 2 do                            -- the wall is 48 lower than the middle tower, or as low as the gate lets it
         local f, y = RF[i], home_y
         if i == 2 then y = keep_y end
@@ -43,6 +44,7 @@ function castle_load()
     PR[1].w = 0
     prison_spot(PR[1], home_x, home_y, home_d)
     if LV.rn > 0 then prison_spot(PR[2], goal_x, goal_y, LV.sd) else prison_spot(PR[2], keep_x, keep_y, keep_d) end
+    if LV.jx > 0 then local p = PR[2]; p.x = LV.jx; p.y = LV.jy; p.d = LV.jd end         -- or a dungeon
 end
 
 function floor_run(x, y, d)                    -- how far level ground goes from the door, up to a point
