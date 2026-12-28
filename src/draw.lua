@@ -7,14 +7,14 @@ function draw_init()
     for tex = T_BLACK, T_WHITE do
         ioports.gpu.texture = tex
         for i = 0, FIG_COUNT - 1 do
-            local x, y = (i % 21) * 48, (i // 21) * 48
+            local x, y = (i % FIG_ACROSS) * FIG_W, (i // FIG_ACROSS) * FIG_H
             ioports.gpu.region = i
             ioports.gpu.minX = x
             ioports.gpu.minY = y
-            ioports.gpu.maxX = x + 47
-            ioports.gpu.maxY = y + 47
-            ioports.gpu.hotX = x + 24
-            ioports.gpu.hotY = y + 43
+            ioports.gpu.maxX = x + FIG_W - 1
+            ioports.gpu.maxY = y + FIG_H - 1
+            ioports.gpu.hotX = x + FIG_X
+            ioports.gpu.hotY = y + FIG_Y
         end
     end
     ioports.gpu.texture = T_PROPS

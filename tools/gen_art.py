@@ -629,6 +629,8 @@ def make_props():
     return sh
 
 
+FIG_W, FIG_H, FIG_X, FIG_Y, FIG_ACROSS = 45, 46, 23, 41, 22          # a figure's place on its sheet, where in it his feet are, and how many in a row
+
 def main():
     out = ["-- made by tools/gen_art.py: do not edit"]
     n = 0
@@ -637,9 +639,11 @@ def main():
         for nm, k, f in F.ANIMS:
             if team == 0: out.append("A_%s = %d" % (nm, n)); out.append("N_%s = %d" % (nm, k))
             for j in range(k):
-                x, y = n % 21 * 48, n // 21 * 48; c.save(); c.rectangle(x, y, 48, 48); c.clip(); c.translate(x + 24, y + 43); F.fig(c, team, f(j / k)); c.restore(); n += 1
+                x, y = n % FIG_ACROSS * FIG_W, n // FIG_ACROSS * FIG_H; c.save(); c.rectangle(x, y, FIG_W, FIG_H); c.clip(); c.translate(x + FIG_X, y + FIG_Y); F.fig(c, team, f(j / k)); c.restore(); n += 1
         save(s, name)
+    assert n <= FIG_ACROSS * (1024 // FIG_H), "no room on the sheet for %d figures" % n
     out.append("FIG_COUNT = %d" % n)
+    out.append("FIG_W, FIG_H, FIG_X, FIG_Y, FIG_ACROSS = %d, %d, %d, %d, %d" % (FIG_W, FIG_H, FIG_X, FIG_Y, FIG_ACROSS))
     sh = make_props(); assert sh.y + sh.rowh < 1024, sh.y; save(sh.s, "props.png")
     out += ["P_%s = %d" % p for p in sh.names]
     out.append("PROP_COUNT = %d" % len(sh.reg)); out.append("PROPS = { " + ", ".join(str(int(v)) for r in sh.reg for v in r) + " }")

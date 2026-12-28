@@ -43,11 +43,7 @@ function node_calc(c, r)
     return 0
 end
 
-function nodes_load()
-    local i = 1
-    for r = 0, 39 do
-        for c = 0, 127 do NODE[i] = node_calc(c, r); i = i + 1 end
-    end
+function fields_clear()                        -- for a new level; ground_load has filled in NODE
     ver = 1; ver_t = 0
     busy = 0
     for k = 1, FP do FD[k].on = 0; FD[k].st = 0 end

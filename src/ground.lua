@@ -16,12 +16,14 @@ AIR, EARTH, STONE, WOOD, PLANK, MOAT, LADDER, WALL, ROPE = 0, 1, 2, 3, 4, 5, 6, 
 C = {}                          -- kind of every cell, [r * 128 + c + 1]
 HOLE = {}                       -- 0 untouched, 1 dug earth, 2 burnt wood, 3 either, inside a castle
 BURN = {}                       -- burning now
+OVER = {}                       -- while a level is loaded: cells of air above this one, for every column
 RL, RN, RD, RLO, RHI = {}, {}, {}, {}, {}  -- per row: runs, words used, dirty, changed span
 FCOL, FROW, FAGE = {}, {}, {}         -- fires: column, row, age
 MAXFIRE = 96
 
 function ground_init()
     for i = 1, 5120 do C[i] = 0; HOLE[i] = 0; BURN[i] = 0 end
+    for c = 1, 128 do OVER[c] = 0 end
     for r = 1, 40 do RL[r] = {}; RN[r] = 0; RD[r] = 0; RLO[r] = 127; RHI[r] = 0 end
     for i = 1, MAXFIRE do FCOL[i] = 0; FROW[i] = 0; FAGE[i] = -1 end
 end
@@ -51,18 +53,26 @@ function ground_load(n)
     ground_pieces(n)
     ground_top = (n - 1) * 40
     local i, top = 1, (n - 1) * 40
+    for c = 1, 128 do OVER[c] = 0 end
     for r = 0, 39 do
         for c = 0, 127 do
-            C[i] = tilemap.get(GRID, c, top + r) % 10      -- 10 and up: inside a castle
-            HOLE[i] = 0
-            BURN[i] = 0
+            local k, up = tilemap.get(GRID, c, top + r) % 10, 0      -- 10 and up: inside a castle
+            C[i] = k
+            local e = 0                        -- a node (src/path.lua)?  node_calc says the same, but asks much longer
+            if k == AIR then up = OVER[c + 1] + 1
+            elseif k < MOAT and OVER[c + 1] > 2 and c > 0 and c < 127 then e = 1 end
+            OVER[c + 1] = up
+            NODE[i] = e
             i = i + 1
         end
+        for c = RLO[r + 1], RHI[r + 1] do HOLE[r * 128 + c + 1] = 0 end          -- only what the last level has changed
         RN[r + 1] = 0; RD[r + 1] = 0; RLO[r + 1] = 127; RHI[r + 1] = 0
     end
-    for i = 1, MAXFIRE do FAGE[i] = -1 end
+    for i = 1, MAXFIRE do
+        if FAGE[i] >= 0 then BURN[FROW[i] * 128 + FCOL[i] + 1] = 0; FAGE[i] = -1 end
+    end
     n_fire = 0
-    nodes_load()
+    fields_clear()
 end
 
 function cell(c, r)

@@ -584,7 +584,7 @@ function unit_frame(u)
         return A_LOOK + (t // 8) % N_LOOK
     elseif st == S_FALL then return A_FALL + (t // 3) % N_FALL
     elseif st == S_IDLE or st == S_POST then
-        if u.team == 1 and PR[1].w > 0 and PR[1].u == u.i then return A_SCOOP + (t // 4) % N_SCOOP end
+        if PR[2 - u.team].w > 0 and PR[2 - u.team].u == u.i then return A_UNTIE + (t // 4) % N_UNTIE end
         if u.shield > 0 then
             if u.guard == 0 then return A_WSHUP + 3 end
             return A_WSHIELD + 3

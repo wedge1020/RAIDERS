@@ -73,13 +73,13 @@ function rule_tests()
     fresh(8); order_give(J_CLAIM, 900, 226, 0); a = 0
     for i = 1, 4000 do tick(1); if n_lost > a then a = n_lost end; if grabbed > 0 then break end end
     T[19] = a * 10 + n_lost + FL[2].st * 100
-    fresh(8); n_held = 2; n_lost = 2; men_home = men_home - 2; g = man(0, PR[2].x - 8, P_STAY); tick(30); T[20] = n_lost * 10 + n_held; tick(1500); T[21] = LV.n - men_home
+    fresh(8); n_held = 2; n_lost = 2; men_home = men_home - 2; g = man(0, PR[2].x - 8, P_STAY); tick(100); T[20] = n_held * 100; tick(40); T[20] = T[20] + n_lost * 10 + n_held; tick(1500); T[21] = LV.n - men_home
     fresh(8); n_lost = LV.n; tick(2); T[22] = over * 10 + why
     fresh(8); r_held = 5; r = man(1, PR[1].x + 90, P_CHASE); FL[2].st = F_LYING; FL[2].x = PR[1].x - 60; FL[2].y = 240; tick(500); T[23] = r_held
     fresh(8); r_held = 5; r = man(1, PR[1].x + 40, P_RAID); tick(100); T[24] = r_held * 100
     tick(140); T[24] = T[24] + r_held; g = man(0, 500, P_STAY); FL[2].st = F_LYING; FL[2].x = 460; FL[2].y = 240; tick(700)
     T[24] = T[24] + alive(g) * 10 + FL[2].st * 1000
-    fresh(8); r_held = 5; r = man(1, PR[1].x + 40, P_RAID); tick(60); g = man(0, PR[1].x - 40, P_STAY); g.pluck = 3; tick(260); T[30] = r_held
+    fresh(8); r_held = 5; r = man(1, PR[1].x + 40, P_RAID); tick(60); g = man(0, PR[1].x - 30, P_STAY); g.pluck = 3; tick(260); T[30] = r_held
     fresh(8); g = man(0, 300, P_STAY); r = man(1, 340, P_CHASE); r.pluck = 2; taken = gt; tick(2); tick(200); T[28] = over * 100 + n_lost * 10; if g.st == S_IDLE then T[28] = T[28] + 1 end
     fresh(2); men_home = 2; g = man(0, 300, P_HOME); tick(1); order_give(J_LADDER, 432, 230, 0); tick(200); T[29] = g.ladder * 10 + g.role
     for i = 1, nu do if LU[i].ladder > 0 then T[29] = T[29] + 100; recall(LU[i]) end end play_t = 5; draw_world(); tick(2); draw_world(); T[29] = T[29] + 1000
@@ -95,22 +95,27 @@ function rule_tests()
     fresh(65); g = man(0, home_x + 60, P_HOME); flag_take(2, g.i); tick(200); T[35] = raid_n * 1000 + (n_all - LV.n) * 100 + (n_march - LV.rn) * 10 + over + FL[2].st
     free_on = 1; level_start(1, 0); T[36] = clock; for j = 1, NJOB do if supplied(j) then T[36] = T[36] + 1 end end
     stones = 0; order_give(J_WALL, 300, 226, 0); tick(900); if cell(37, 29) == WALL or cell(36, 29) == WALL or cell(38, 29) == WALL then T[36] = T[36] + 100 end free_on = 0
+    fresh(8); n_held = 2; n_lost = 2; men_home = men_home - 2; g = man(0, PR[2].x - 8, P_STAY); tick(60); r = man(1, PR[2].x + 40, P_CHASE); r.pluck = 2; tick(260); T[37] = n_held
+    fresh(8); men_home = 2; r_held = 5; r = man(1, 100, P_RAID); for i = 1, 900 do tick(1); if FL[1].st == F_CARRIED and r.st == S_WALK then break end end
+    tick(200); T[38] = r_held * 10 + FL[1].st
+    fresh(8); n_held = 2; n_lost = 2; men_home = men_home - 2; g = man(0, 700, P_HOME); flag_take(2, g.i); tick(30); T[39] = n_held * 10 + FL[2].st
     test_end()
 end
 T = {}
-for i = 1, 36 do T[i] = 0 end
+for i = 1, 39 do T[i] = 0 end
 '''
 WANT = [("a rival takes our flag", {1}), ("he is stopped and drops it", {2}), ("it stays where it fell", {2}), ("a claim crew walks it home, and goes in", {0}),
         ("their chaser carries theirs back", {0}), ("a shield stops a balloon from the front", {1}), ("it goes up for one from above", {1}),
         ("one of each, together, is too much", {0}), ("it holds one rival, unhurt", {11}), ("two rivals are too much", {1}), ("a guard of three beats a two, with one left", {10}),
         ("a wall holds a rival up, for a while", {131}), ("no way there: nobody goes", {0}), ("a recalled archer brings his bow back", {12}), ("diggers bring stones, and themselves, home", {100}),
         ("a claim is a leapfrog: each in turn lies down with the binoculars", {11, 21, 22, 32, 33}), ("flat on the ground, balloons and rivals go by", {11}),
-        ("a lookout on our roof and a rival soak each other; the flag stays", {11}), ("their guard costs one man, who is free when the flag is taken", {110}),
-        ("one of us at their camp sets our prisoners free", {0}), ("and they go home", {1}), ("all caught: lost at once", {23}),
+        ("a lookout on our roof and a rival soak each other; the flag stays", {11}), ("their guard costs one man, whom the other sets free if he comes by later", {110, 111}),
+        ("one of us at their camp unties our prisoners, in two seconds", {200}), ("and they go home", {1}), ("all caught: lost at once", {23}),
         ("a chaser who gets to the prison frees them", {0}), ("so does a raider, but it takes a while; the freed leave men and flags alone", {2510}),
         ("the nearest man on his way home takes the order", {11}), ("but one who has thrown his balloons goes home first", {1}), ("a crew is made up of him and men from home", {31}), ("after a win nobody throws any more", {101}), ("one ladder: carried from home, helped by whoever is out, and it can be called back", {1102}), ("soaking whoever is at the knots stops it", {6}),
         ("freed rivals march again where the level says so", {21, 22}), ("and stay at home where it does not", {0}), ("without a clock nobody runs out of time", {0}), ("some levels begin with prisoners", {62}),
-        ("endless: their flag home is one more of us, one more of them, and on it goes", {1110}), ("free play: every order, no clock, walls from nothing", {111})]
+        ("endless: their flag home is one more of us, one more of them, and on it goes", {1110}), ("free play: every order, no clock, walls from nothing", {111}),
+        ("soaking our man at the knots stops him too", {3}), ("a rival with our flag runs past his friends", {51}), ("taking theirs frees nobody by itself either", {21})]
 d = tempfile.mkdtemp(prefix="rules_")
 try:
     out = "".join("    T%d = T[%d]\n" % (i, i) for i in range(1, len(WANT) + 1))

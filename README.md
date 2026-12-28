@@ -77,12 +77,16 @@ guard up there has one balloon. Theirs are part of the level; yours are the
 lookouts, a third of whoever is at home, up to four.
 
 **Prisoners.** Anybody soaked, splashed, squashed or dropped is tied up with
-rope and sits by the stake past the other side's camp fire. All of
-a side's prisoners are free when one of theirs reaches that stake or takes
-the flag off the other roof. A rival needs two seconds for the knots, and
-soaking him stops it, so keep an eye on your stake. The freed have no
-balloons: they run home and leave flags and fights alone. If
-all of your raiders are prisoners at once, you have lost.
+rope and sits by the stake past the camp fire at the other side's castle, or
+in a dungeon. Whoever of his own side comes by stops and unties the lot. That
+takes two seconds, the bar over him shows how far he is, and soaking him stops
+it: so keep an eye on your stake, and on whoever is busy at theirs. It is the
+same for both sides, and taking a flag frees nobody. A claim crew comes by on
+its way to the castle; the one who runs with the flag does not stop. For a
+dungeon, or when there is no time to lose, send a guard to the stake: he unties
+whoever is there, and later whoever is brought. The freed have no balloons:
+they run home and leave flags and fights alone. If all of your raiders are
+prisoners at once, you have lost.
 
 **Back again.** Your own men who are freed can be sent out again as soon as
 they are home, in every level. On the first page freed rivals have had enough.
@@ -134,11 +138,17 @@ The basic build process (what most will do to build the CART):
 
 ```
 	make clean  # clear out build byproducts
-    make        # bin/RAIDERS.v32 and optionally bin/RAIDERSOpt.v32
+    make        # bin/RAIDERS.v32 and optionally bin/RAIDERSOpt.v32, bin/RAIDERS.v32z
 ```
 
 v32opt needs about three minutes. `make bin/RAIDERS.v32` builds just the plain
 cartridge, in seconds.
+
+Where `v32pack` (it comes with v32sim) is installed as well, `bin/RAIDERS.v32z`
+is made from `bin/RAIDERSOpt.v32`: the same cartridge compressed, 2 MB instead
+of 31, for v32emu and v32sim. The stock emulator does not take it. Long sounds
+would become Ogg Vorbis (`PACKFLAGS=--lossy=vorbis`), but RAIDERS has none: its
+music is played by V32SYNTH from short waves, so nothing is lost.
 
 Most will  not need to continue  to these following steps.  They are more
 for testing, and management of assets.
@@ -177,7 +187,7 @@ over a plan of the level: the way to tune one.
 | `src/castle.lua` | the roofs, the duels up there, and the prisons |
 | `tools/levels.py` | the levels and a solution for each: **edit this to change or add levels** |
 | `tools/strings.py` | every text, in English, Spanish and French: **edit this to change the wording** (level texts keep their English in `levels.py`), then `make art`; a text too wide for its place stops the build |
-| `tools/figures.py` | the stick figures: a small skeleton, 46 animations a side |
+| `tools/figures.py` | the stick figures: a small skeleton, 47 animations a side |
 | `tools/gen_art.py`, `strokefont.py` | paints every texture and the lettering, and works out which pieces of them each level is made of |
 | `music/raiders.tone` | fifteen tunes and the noises, for V32SYNTH |
 

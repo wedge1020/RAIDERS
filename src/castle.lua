@@ -9,9 +9,9 @@
 -- yc in the middle; LV.front ones are drawn behind their battlements.
 --
 -- PR[1] is our prison, where rivals sit, PR[2] theirs.  Everybody caught ends up there, however
--- it happened, and all of them are free when one of their own takes the other flag or comes to the
--- place: ours at once, theirs after UNTIE ticks of fumbling with the knots, by any rival who gets
--- there.  The freed have no balloons: they run home, touch no flag, and nobody bothers with them
+-- it happened, and all of them are free when one of their own, whoever comes by, has fumbled with
+-- the knots for UNTIE ticks.  It is the same for both sides; a balloon stops him, and the next one
+-- begins again.  Taking a flag frees nobody.  The freed have no balloons: they run home, touch no flag, and nobody bothers with them
 -- (u.free).  Ours who are home again can be sent out like anybody else.  Theirs march again too
 -- in levels with again = 1; in the others they have had enough.
 
@@ -20,7 +20,7 @@ RF, PR = {}, {}
 function castle_init()
     for i = 1, 2 do
         RF[i] = { x = 0, ys = 0, yc = 0, ym = 0, hw = 44, d = 1, front = 1, u = 0, t = 0, wet = 0, wx = 0, wy = 0, n = 0 }
-        PR[i] = { x = 0, y = 0, d = 1, w = 0, u = 0 }
+        PR[i] = { x = 0, y = 0, d = 1, w = 0, u = 0 }      -- w: ticks left at the knots, by unit u
     end
     r_guard, n_held, r_held, left_at = 0, 0, 0, 0
 end
@@ -41,9 +41,9 @@ function castle_load()
         f.ym = f.yc + 48
         if f.ym > y - 53 then f.ym = y - 53 end
     end
-    PR[1].w = 0
+    PR[1].w = 0; PR[2].w = 0
     prison_spot(PR[1], home_x, home_y, home_d)
-    if LV.rn > 0 then prison_spot(PR[2], goal_x, goal_y, LV.sd) else prison_spot(PR[2], keep_x, keep_y, keep_d) end
+    prison_spot(PR[2], keep_x, keep_y, keep_d)             -- where a claim crew comes by
     if LV.jx > 0 then local p = PR[2]; p.x = LV.jx; p.y = LV.jy; p.d = LV.jd end         -- or a dungeon
 end
 
@@ -174,36 +174,36 @@ UNTIE = 120
 
 function prisons_tick()                        -- has one of their own come for them?
     if gt % 6 ~= 0 or over > 0 then return end
-    local p = PR[2]
-    if n_held > 0 then
-        for i = 1, nu do if at_post(LU[i], p) then set_free(0); break end end
-    end
-    if r_held == 0 then return end
-    p = PR[1]
-    if p.w > 0 then                            -- a rival is at the knots; whoever soaks him stops it
+    if r_held > 0 then knots(PR[1], LR, nr, 1) else PR[1].w = 0 end
+    if n_held > 0 then knots(PR[2], LU, nu, 0) else PR[2].w = 0 end
+end
+
+function knots(p, l, n, team)                  -- l: the n men of that team who are out
+    if p.w > 0 then                            -- one of them is at it; whoever soaks him stops it
         local v = U[p.u]
-        if v.on == 1 and v.st == S_IDLE and v.team == 1 then
+        if v.on == 1 and v.st == S_IDLE and v.team == team then
             p.w = p.w - 6
-            if p.w <= 0 then p.w = 0; v.wait = 0; set_free(1) end
+            if p.w <= 0 then p.w = 0; v.wait = 0; set_free(team) end
             return
         end
         p.w = 0
     end
-    for i = 1, nr do
-        local v = LR[i]
-        if (v.st == S_WALK or v.st == S_IDLE) and at_post(v, p) then
+    for i = 1, n do
+        local v = l[i]
+        if (v.st == S_WALK or v.st == S_IDLE or v.st == S_POST or v.st == S_BOW) and at_post(v, p) then
             p.w = UNTIE; p.u = v.i
             shout(W_PSST, v.x, v.y - 34)
             snap(v); go(v, S_IDLE); v.wait = UNTIE + 6
+            if v.x > p.x - p.d then v.d = -1 else v.d = 1 end          -- towards the first of them
             return
         end
     end
 end
 
-function at_post(u, p)
+function at_post(u, p)                         -- by the stake, or anywhere along the row of them
     if u.on == 0 or u.free > 0 or u.st >= S_LOADED or carries(u) > 0 then return false end
-    local dx, dy = u.x - p.x, u.y - p.y
-    return dx > -16 and dx < 16 and dy > -10 and dy < 10
+    local dx, dy = (u.x - p.x) * p.d, u.y - p.y
+    return dx > -40 and dx < 21 and dy > -10 and dy < 10
 end
 
 -- drawing -----------------------------------------------------------------------------
@@ -219,6 +219,12 @@ function draw_prisons(cam)
             if n > 5 then apart = 48 // n end
             if apart < 3 then apart = 3 end
             for i = 1, n do put_d(A_TIED + (play_t // 9 + i * 3) % N_TIED, x + p.d * (10 - i * apart), p.y, 1 - i % 2 * 2) end
+            if p.w > 0 then                    -- how far he is with the knots
+                x = U[p.u].x - cam
+                rectfill(x - 15, p.y - 44, x + 15, p.y - 38, rgba(18, 17, 15))
+                rectfill(x - 13, p.y - 42, x + 13, p.y - 40, rgba(246, 241, 230))
+                rectfill(x - 13, p.y - 42, x - 13 + (UNTIE - p.w) * 26 // UNTIE, p.y - 40, rgba(230, 86, 24))
+            end
         end
     end
 end

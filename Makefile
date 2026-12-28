@@ -1,6 +1,7 @@
 # RAIDERS: the cartridge, the art, and the proof that every level can be won
 #
-#   make            bin/RAIDERS.v32 (and bin/RAIDERSOpt.v32 when v32opt is there)
+#   make            bin/RAIDERS.v32 (and bin/RAIDERSOpt.v32 when v32opt is there,
+#                   and that one compressed, bin/RAIDERS.v32z, when v32pack is there too)
 #   make check      play every level's solution in v32sim
 #   make art        paint assets/*.png again   (python3 with cairocffi)
 #   make levels     write assets/level*.csv and src/level_data.lua from tools/levels.py
@@ -16,6 +17,8 @@ OPTFLAGS   ?= -O3
 ASSEMBLE   ?= assemble
 PACKROM    ?= packrom
 PNG2V      ?= png2vircon
+V32PACK    ?= v32pack
+PACKFLAGS  ?= --lossy=vorbis
 PYTHON     ?= python3
 GAME       := RAIDERS
 ARCHDATE   ?= $(shell date '+%Y%m%d')
@@ -25,8 +28,9 @@ SOURCES := RAIDERS.lua $(wildcard src/*.lua) $(wildcard assets/*.csv) music/raid
 PNGS    := figures_black figures_white props backs backwall deco ground
 VTEX    := $(PNGS:%=obj/%.vtex)
 HAVE_OPT := $(shell command -v $(V32OPT) 2>/dev/null)
+HAVE_PACK := $(shell command -v $(V32PACK) 2>/dev/null)
 
-all: bin/$(GAME).v32 $(if $(HAVE_OPT),bin/$(GAME)Opt.v32)
+all: bin/$(GAME).v32 $(if $(HAVE_OPT),bin/$(GAME)Opt.v32 $(if $(HAVE_PACK),bin/$(GAME).v32z))
 
 obj bin:
 	mkdir -p $@
@@ -45,6 +49,11 @@ obj/%.vbin: obj/%.asm
 
 bin/%.v32: obj/%.vbin $(VTEX) | bin
 	$(PACKROM) obj/$*.xml -o $@
+
+# long sounds as Ogg Vorbis, the rest without loss.  Where neither oggenc nor an ffmpeg with
+# libvorbis is found, everything without loss
+bin/$(GAME).v32z: bin/$(GAME)Opt.v32
+	$(V32PACK) pack $(PACKFLAGS) $< $@ || $(V32PACK) pack $< $@
 
 levels:
 	$(PYTHON) tools/levels.py
@@ -67,7 +76,7 @@ clean:
 archive:
 	@rm -f $(ARCHIVE)
 	@zip -qr $(ARCHIVE) . -x '.git' '.git/*' 'obj/*' 'bin/*' '__pycache__/*' '*/__pycache__/*' \
-	                         '*.pyc' '*.zip' '*.patch' '*.v32' '*.vbin' '*.vtex' '*.vsnd' \
+	                         '*.pyc' '*.zip' '*.patch' '*.v32' '*.v32z' '*.vbin' '*.vtex' '*.vsnd' \
 							 '*.asm' '*.memc' '*~' '.*.sw[op]' '*.DS_Store' '*.tmp'
 	@echo "wrote $(ARCHIVE)"
 

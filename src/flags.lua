@@ -34,12 +34,10 @@ function flag_take(i, j)                       -- unit j takes flag i; field_of(
         shout(W_PHEW, x, y)
     elseif i == 2 then
         synth.sfx(tunes.horn)
-        set_free(0)
         if grabbed == 0 then grabbed = gt end
         shout(W_OURS, x, y)
     else
         synth.sfx(tunes.alarm)
-        set_free(1)
         shout(W_THIEF, x, y)
     end
 end

@@ -69,10 +69,11 @@ def fig(ctx, team, p):
     kb, eb = p.get("kb", -1), p.get("eb", 1)
     if p.get("back"): p["back"](pen, locals())
     k1, f1 = ik(hip, f1, LEG, p.get("kb1", kb)); e1, h1 = ik(sh, h1, ARM, p.get("eb1", eb))
-    pen.line([hip, k1, f1, (f1[0] + 1.6, f1[1])]); pen.line([sh, e1, h1], 2)
+    t1, t2 = p.get("toe1", (1.6, 0)), p.get("toe2", (1.6, 0))          # from the ankle to the toes
+    pen.line([hip, k1, f1, (f1[0] + t1[0], f1[1] + t1[1])]); pen.line([sh, e1, h1], 2)
     pen.line([hip, neck], 2.6); pen.dot(head[0], head[1], HEAD)
     k2, f2 = ik(hip, f2, LEG, p.get("kb2", kb)); e2, h2 = ik(sh, h2, ARM, p.get("eb2", eb))
-    pen.line([hip, k2, f2, (f2[0] + 1.6, f2[1])])
+    pen.line([hip, k2, f2, (f2[0] + t2[0], f2[1] + t2[1])])
     if p.get("mid"): p["mid"](pen, locals())
     pen.line([sh, e2, h2], 2)
     # face
@@ -331,8 +332,8 @@ def tied(t):                        # on the ground, going nowhere
 def rope_up(t):                     # hand over hand, walking up the wall
     s = S(t * TAU)
     return dict(hip=(-3.4, -9.5 - .5 * abs(s)), lean=-.34 + .04 * s, nod=-.1, f1=(5.4, -5 - 2.6 * s), f2=(5.4, -5 + 2.6 * s), h1=(0, -20 + 4 * s), h2=(0, -20 - 4 * s), eb1=1, eb2=1, kb=-1, face="!" if t < .5 else "o")
-def lying(k):                       # flat on his stomach, propped on his elbows
-    return dict(hip=(-7, -.9), lean=1.22, nod=-.98 + k, f1=(-18.4, .5), f2=(-17.6, 1), h1=(5, -5.6), h2=(6.4, -5.2), kb=1, eb1=-1, eb2=-1)
+def lying(k, **p):                  # flat on his stomach, propped on his elbows: they and his knees are on the ground
+    return dict(dict(hip=(-7, -.9), lean=1.22, nod=-.98 + k, f1=(-18.7, .4), f2=(-18.6, .8), toe1=(-1.3, .4), toe2=(-1.3, .4), h1=(4.8, -5.4), h2=(6, -4.9), kb=1, kb2=-1, eb1=1, eb2=1), **p)
 def look(t):                        # binoculars up
     a = .22 * S(t * TAU)
     def eyes(pen, v):
@@ -340,10 +341,15 @@ def look(t):                        # binoculars up
         pen.line([(x + .6, y), (x + 3, y)], 1.6)
         for q in (-1.7, 1.7): pen.line([(x + 2.6, y + q), (x + 2.6 + 6 * dx, y + q + 6 * dy)], 2.7)
         for q in (-1.7, 1.7): pen.dot(x + 2.8 + 6.4 * dx, y + q + 6.4 * dy, 1.3, FIRE3)
-    return dict(lying(a * .3), front=eyes, look=6)
-def wait(t):                        # nothing to look through: he watches the other one, and waggles a foot
+    return lying(a * .3, front=eyes, look=6)
+def wait(t):                        # nothing to look through: forearms on the ground, he watches the other one and waggles a foot
+    s = S(t * TAU); a = .15 + 1.25 * max(0, s)
+    return lying(.12 * s, f2=(-12.8 - LEG * C(a), .7 - LEG * S(a)), toe2=(-2 * S(a) - 1.3 * C(a), .4 * C(a) - .5 * S(a)), h1=(5.4, .5), h2=(7.2, .8))
+def untie(t):                       # down on one knee: tugging at a knot, first with this hand, then with that
     s = S(t * TAU)
-    return dict(lying(.12 * s), f2=(-17, .8 - 3.4 * max(0, s)), h1=(4, .6), h2=(6.6, .8))
+    def rope(pen, v):
+        a, b = v["h1"], v["h2"]; pen.line([(12, -3.4), (8.6, -4.6 + .5 * s), a], 1.5, FIRE2); pen.line([(8.6, -4.6 + .5 * s), b, (b[0] - 1.6, b[1] + 3)], 1.5, FIRE2)
+    return dict(hip=(-3, -6.2), lean=.42 - .06 * s, nod=.12, f1=(-9, .4), f2=(2.4, .2), h1=(5.6 + 1.4 * s, -7.4 - 1.8 * s), h2=(5.6 - 1.4 * s, -7.4 + 1.8 * s), kb=-1, eb1=1, eb2=1, mid=rope, look=1.8, face="!" if s > .6 else "o")
 def signal(t):                      # up on one knee, beckoning behind him
     s = S(t * TAU)
     return dict(hip=(-1, -6.2), lean=-.08, nod=-.05, look=-1.2, f1=(-7, .4), f2=(4, .2), h1=(-6.5 - 3 * s, -19.2 - 2.4 * C(t * TAU)), h2=(4.4, -7.6), kb=-1, eb1=1, eb2=1, face="^")
@@ -364,4 +370,4 @@ ANIMS = [("WALK", 12, walk), ("WTORCH", 12, walk_torch), ("WBALL", 12, walk_ball
          ("SQUASH", 12, squash), ("AIDLE", 6, archer_idle), ("ADRAW", 6, archer_draw), ("LEVER", 6, lever), ("IDLE", 8, idle),
          ("WSACK", 12, walk_sack), ("SWING", 8, swing), ("GUARD", 8, guard), ("SCOOP", 8, scoop), ("SIT", 8, sit), ("NAP", 8, nap),
          ("RUN", 10, run), ("RBALL", 10, run_ball), ("RTORCH", 10, run_torch), ("RBOW", 10, run_bow), ("RSHIELD", 10, run_shield), ("RHOOK", 10, run_hook), ("LOOK", 10, look), ("SIGNAL", 8, signal),
-         ("THROW", 8, throw), ("HOP", 10, hop), ("TIED", 8, tied), ("ROPEUP", 8, rope_up), ("WAIT", 8, wait)]
+         ("THROW", 8, throw), ("HOP", 10, hop), ("TIED", 8, tied), ("ROPEUP", 8, rope_up), ("WAIT", 8, wait), ("UNTIE", 8, untie)]

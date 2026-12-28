@@ -150,7 +150,7 @@ l.room(88, 21, 91, 21)
 l.box(EARTH, 64, 22, 69, 30)
 l.catapult(16, 18, 1, 1).lever(45, 21, 78, 13, 8)
 l.kroof = (788, 56, 11)
-l.sol = [("aim", 1, 3, 60), ("torch", 490, 96, 70), ("guard", 364, 154, 700), ("dig", 570, 234, 1300), ("claim", 0, 0, 2200)]
+l.sol = [("aim", 1, 3, 60), ("torch", 490, 96, 70), ("guard", 364, 154, 700), ("dig", 570, 234, 1300), ("attack", 356, 210, 2200), ("claim", 0, 0, 3300)]
 
 l = level("BRING A TOWEL", "ONE SLINGER. MANY DRY SHIRTS.", "SEND THE SHIELD TO WHERE THE TROUBLE IS.",
           10, 7, 10, shield=1, auger=1, fight=1, bg=1, guards=1)
@@ -161,7 +161,7 @@ l.box(STONE, 0, 18, 100, 20).box(EARTH, 0, 18, 58, 20).box(EARTH, 71, 18, 84, 20
 l.box(STONE, 99, 4, 101, 20)
 l.box(EARTH, 0, 28, 127, 39)
 l.archer(95, 18)
-l.sol = [("shield", 756, 130, 60), ("auger", 620, 130, 1200), ("claim", 0, 0, 1700)]
+l.sol = [("shield", 756, 130, 60), ("auger", 620, 130, 1200), ("attack", 960, 186, 1700), ("claim", 0, 0, 2600)]
 
 l = level("UNINVITED GUESTS", "THEY HAVE A LEVEL TO WIN TOO. YOURS.", "A GUARD WINS THREE ARGUMENTS. ATTACKERS COME IN THREES.",
           12, 8, 11, auger=1, ladder=1, chase=2, guards=1)
@@ -169,7 +169,7 @@ l.song = 4
 l.box(EARTH, 0, 30, 127, 39).box(AIR, 40, 30, 84, 39).box(MOAT, 40, 37, 84, 39).box(EARTH, 40, 30, 84, 31)
 l.box(STONE, 37, 30, 39, 39).box(STONE, 85, 30, 87, 39)
 l.rivals = (9, 150, 60)
-l.sol = [("guard", 300, 226, 60), ("guard", 260, 226, 200), ("guard", 220, 226, 400), ("recall", 300, 226, 1290), ("recall", 260, 226, 1690), ("guard", 860, 226, 2400), ("guard", 840, 226, 2400), ("claim", 0, 0, 2500)]
+l.sol = [("guard", 300, 226, 60), ("guard", 260, 226, 200), ("guard", 220, 226, 400), ("recall", 300, 226, 1290), ("recall", 260, 226, 1690), ("guard", 860, 226, 2400), ("guard", 840, 226, 2400), ("attack", 960, 202, 2500), ("claim", 0, 0, 2700)]
 
 l = level("OVER THE TOP", "THE KEG IS ON THEIR SIDE. THE FIRE IS ON YOURS.", "LIGHT IT, THEN LEAVE. IN THAT ORDER.",
           9, 7, 9, rope=1, torch=1)
@@ -191,7 +191,7 @@ l.room(40, 25, 43, 25).box(WOOD, 58, 26, 59, 35)
 l.box(EARTH, 93, 36, 127, 39).room(40, 36, 41, 35)
 l.archer(47, 25, 1)
 l.kroof = (640, 56, 34)
-l.sol = [("shield", 388, 186, 60), ("torch", 460, 270, 1100), ("claim", 0, 0, 1900)]
+l.sol = [("shield", 388, 186, 60), ("torch", 460, 270, 1100), ("attack", 644, 250, 1900), ("claim", 0, 0, 2300)]
 
 l = level("SPECIAL DELIVERY", "THEY KEEP THROWING ROCKS AT THEIR OWN WALL.", "IT WOULD BE RUDE TO INTERRUPT. YET.",
           12, 8, 11, shield=1, fight=1, chase=2, bg=2, guards=1)
@@ -207,7 +207,7 @@ l.box(EARTH, 0, 30, 47, 39).box(MOAT, 48, 36, 68, 39).box(EARTH, 69, 30, 127, 39
 l.box(STONE, 45, 30, 47, 39).box(STONE, 69, 30, 71, 39).box(WOOD, 48, 30, 68, 30)
 l.catapult(40, 30, 1, 1).catapult(76, 30, -1, 3)
 l.rivals = (5, 120, 60)
-l.sol = [("aim", 2, 1, 40), ("torch", 390, 236, 60), ("aim", 1, 3, 900), ("guard", 640, 226, 1000), ("guard", 660, 226, 1100), ("guard", 880, 226, 2600), ("guard", 860, 226, 2600), ("recall", 876, 226, 3300), ("guard", 880, 226, 3320), ("claim", 0, 0, 4300), ("aim", 2, 3, 4300)]
+l.sol = [("aim", 2, 1, 40), ("torch", 390, 236, 60), ("aim", 1, 3, 900), ("guard", 640, 226, 1000), ("guard", 660, 226, 1100), ("guard", 880, 226, 2600), ("guard", 860, 226, 2600), ("recall", 876, 226, 3300), ("guard", 880, 226, 3320), ("attack", 960, 202, 4300), ("aim", 2, 3, 4300), ("claim", 0, 0, 5000)]
 
 l = level("TUG OF WAR", "A GATE, A MOAT, A HILL AND A SLINGER.", "ONE THING AT A TIME. PREFERABLY IN THAT ORDER.",
           13, 9, 12, time=420, torch=1, ladder=1, dig=1, shield=1, bg=2, guards=1)
@@ -553,7 +553,7 @@ l.home = (64, 160, 1); l.keep = (960, 160, -1); l.jail = (692, 272, 1)
 l.box(EARTH, 0, 20, 127, 39).box(STONE, 0, 20, 24, 23).box(STONE, 66, 20, 127, 24).box(STONE, 40, 6, 50, 19).box(EARTH, 90, 9, 96, 19)
 l.room(52, 26, 98, 33).box(STONE, 52, 31, 61, 34).ramp(STONE, 62, 31, 66, 34, 35).box(STONE, 67, 34, 98, 35).box(STONE, 66, 24, 98, 25)
 l.lever(45, 6, 74, 26, 8).archer(80, 20, -1)
-l.sol = [X(39, 13, 60), G(45, 6, -30), X(51, 13, -60), S(79, 20, -60), A(58, 20, -60), X(57, 26, -60), X(59, 26, -1), G(84, 34, -60), D(89, 20, -400), G(106, 20, -60), G(108, 20, -1), K(120, 16, -200), C(-300)]
+l.sol = [X(39, 13, 60), G(45, 6, -30), X(51, 13, -60), S(79, 20, -60), A(58, 20, -60), X(57, 26, -60), X(59, 26, -1), G(86, 34, -60), D(89, 20, -400), G(106, 20, -60), G(108, 20, -1), K(120, 16, -200), C(-300)]
 
 l = level("SNAKES AND LADDERS", "NO SNAKES TODAY. THEY ARE ON THE OTHER TEAM.", "FOUR LADDERS, SIX PLACES FOR ONE. COUNT TWICE.",
           13, 9, 12, time=0, ladder=4, bow=1, shield=1, chase=2, bg=1, guards=2)
@@ -693,7 +693,7 @@ slab(l, 15).box(STONE, 0, 25, 127, 26).box(EARTH, 0, 35, 127, 39)
 l.box(EARTH, 28, 15, 36, 16).box(STONE, 0, 17, 5, 24).box(EARTH, 58, 17, 66, 24).box(AIR, 100, 15, 103, 16).box(AIR, 14, 25, 18, 26).box(STONE, 80, 4, 82, 14).box(WOOD, 50, 6, 51, 14)
 l.archer(74, 25, -1).archer(92, 15, -1)
 l.rivals = (12, 200, 60); l.kit = ["none", "balloons", "none", "shield"]
-l.sol = [B(36, 35, 60), B(34, 35, 60), B(38, 35, 60), G(42, 35, 80), G(44, 35, 80), G(41, 35, 700), G(40, 35, 1300), G(43, 35, 2000), T(50, 10, 100), G(87, 35, -3400), X(79, 10, -100), X(83, 10, -30), S(91, 15, -60), Y(102, 15, -60), G(107, 15, -60), G(109, 15, -1), G(105, 15, -1), K(120, 11, -300), C(-300)]
+l.sol = [B(36, 35, 60), B(34, 35, 60), B(38, 35, 60), G(42, 35, 80), G(44, 35, 80), G(41, 35, 700), G(40, 35, 1300), G(43, 35, 2000), T(50, 10, 100), G(89, 35, -3400), X(79, 10, -100), X(83, 10, -30), S(91, 15, -60), Y(102, 15, -60), G(107, 15, -60), G(109, 15, -1), G(105, 15, -1), K(120, 11, -300), C(-300)]
 
 # ================================================================== the raid without an end: see src/endless.lua.  Their solutions bring home one flag
 def place(name, h1, h2, n, bg, song, view=(460, 130), **jobs):
