@@ -137,8 +137,8 @@ The basic build process (what most will do to build the CART):
     make        # bin/RAIDERS.v32 and optionally bin/RAIDERSOpt.v32
 ```
 
-With 64 levels v32opt needs about ten minutes. `make bin/RAIDERS.v32` builds
-just the plain cartridge, in well under one.
+v32opt needs about three minutes. `make bin/RAIDERS.v32` builds just the plain
+cartridge, in seconds.
 
 Most will  not need to continue  to these following steps.  They are more
 for testing, and management of assets.
@@ -173,11 +173,12 @@ over a plan of the level: the way to tune one.
 |---|---|
 | `RAIDERS.lua`, `src/` | the game; the top of `RAIDERS.lua` says what each file does |
 | `src/endless.lua` | the endless raid |
+| `src/bats.lua` | bats. They live indoors, leave when somebody walks by, and play no part in anything |
 | `src/castle.lua` | the roofs, the duels up there, and the prisons |
 | `tools/levels.py` | the levels and a solution for each: **edit this to change or add levels** |
 | `tools/strings.py` | every text, in English, Spanish and French: **edit this to change the wording** (level texts keep their English in `levels.py`), then `make art`; a text too wide for its place stops the build |
 | `tools/figures.py` | the stick figures: a small skeleton, 46 animations a side |
-| `tools/gen_art.py`, `strokefont.py` | paints every texture, the levels included, and the lettering |
+| `tools/gen_art.py`, `strokefont.py` | paints every texture and the lettering, and works out which pieces of them each level is made of |
 | `music/raiders.tone` | fifteen tunes and the noises, for V32SYNTH |
 
 - **Integers, no  random numbers.** The  simulation always plays  out the
@@ -189,13 +190,25 @@ over a plan of the level: the way to tune one.
   neighbour that is nearer. Ropes, ladders, drops and catapults are just more
   neighbours, and when the ground changes the floods run again.
 
-- **Digging  without  drawing  on  textures.** A  level  is  one  painted
-  picture. Cells that  are gone are painted over with  the earth, the sky
-  or the  castle wall behind  them, as runs kept  per row and  made again
-  only when a row changes (`src/ground.lua`).
+- **All levels share their ground.** Earth, stone, wood and castle walls are
+  sheets as big as the world, and a level is a list of the pieces it shows of
+  them (`assets/pieces.csv`, about forty a level). When a level starts each
+  piece becomes a GPU region, with its hot spot where the world begins; after
+  that, drawing one is a region number and a draw. A new level costs no
+  texture, only its little picture for the map.
+
+- **Level data stays in ROM.** `assets/level_data.csv` is one long row of
+  numbers, read when a level starts (`src/levels.lua`). As a Lua table it was a
+  third of the program, and most of v32opt's work.
+
+- **Digging  without  drawing  on  textures.** Cells that  are gone are
+  painted over with  the earth, the sky or the  castle wall behind  them, as
+  runs kept  per row and  made again only when a row changes
+  (`src/ground.lua`).
 
 - **No memory is  used while playing.** Everything comes  from pools made
-  at the start; there is no collector.
+  at the start; there is no collector. Starting a level takes a few hundred
+  words for its data.
 
 ### Adding a level
 
@@ -208,7 +221,6 @@ stands, if it is to be walked to), `roof` and `kroof` (a castle that is not
 drawn as a front needs a roof), `guards` (men on theirs),
 `kit` (what rivals carry, in turn), `spots` (where one with a rope, ladder or
 torch puts it to use) and `chase` (how many come after us). Then `make art &&
-make && tools/check.py N`. Three levels fill a texture: level 34 needs a
-`T_LEV12` line in `RAIDERS.lua` after `T_LEV11` and `levels12` in the
-Makefile's `PNGS`; every new level counts in `NLEV` in `src/save.lua`. The
-level list on screen is full at 32.
+make && tools/check.py N`. Always do `make art` after changing the ground: it is
+what updates the pieces. `bats` says how many hang about indoors. Every new level
+counts in `NLEV` in `src/save.lua`, and 32 of them make a page of the map.

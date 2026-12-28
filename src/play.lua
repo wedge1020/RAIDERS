@@ -8,7 +8,7 @@ free_on = 0                        -- 1: free play, any level with every order, 
 
 function level_start(n, demo)
     level = n
-    LV = LEVELS[n]
+    LV = level_read(n)
     demo_on = demo
     ground_load(n)
     gt = 0
@@ -35,6 +35,7 @@ function level_start(n, demo)
     job = 1
     for i = 1, #LV.sol // 5 do sol_done[i] = 0; sol_ord[i] = 0; sol_fin[i] = 0 end
     endless_load()
+    bats_load()
     fields_start()
     gt = 0                             -- game ticks
     play_t = 0                         -- frames shown
@@ -219,6 +220,7 @@ function sim_tick()
     things_tick()
     flags_tick()
     prisons_tick()
+    bats_tick()
     if LV.endless == 1 then endless_tick() end
     for i = 1, 2 do if RF[i].wet > 0 then RF[i].wet = RF[i].wet - 1 end end
     fire_tick()
@@ -380,7 +382,8 @@ function draw_world()
     backdrop(LV.bg, c // 2, play_t + level * 1700)     -- no two levels start with the same sky
     -- behind the battlements, so before the castles are
     for i = 1, 2 do if RF[i].front == 1 then draw_roof(i, c) end end
-    draw_ground(level, c)
+    draw_ground(c)
+    draw_bats(c)
     draw_things(c)
     -- the moat laps
     if LV.moat > 0 then

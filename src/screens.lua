@@ -10,7 +10,7 @@ function screen_go(s)
 end
 
 function song_for(n)
-    local s = LEVELS[n].song
+    local s = level_song(n)
     if s == 1 then synth.play(tunes.march)
     elseif s == 2 then synth.play(tunes.sneak)
     elseif s == 3 then synth.play(tunes.castle)
@@ -68,9 +68,8 @@ function title_frame()
     local off = (st_t // 3) % 384
     if off > 192 then off = 384 - off end
     backdrop(0, off, st_t)
-    blit(T_LEV1, 0, 239, 260, 81, 0, 279)
-    blit(T_LEV1, 0, 239, 260, 81, 260, 279)
-    blit(T_LEV1, 0, 239, 120, 81, 520, 279)
+    blit(T_GROUND, 0, 240, 640, 80, 0, 280)
+    blit(T_GROUND, 0, G_TOP, 640, 14, 0, 280 - TOP_UP)
     local p = st_t % 1100
     if p < 550 then
         ioports.gpu.texture = T_WHITE
@@ -122,35 +121,23 @@ function title_frame()
     end
 end
 
-function unlocked(n)                           -- two past the last one won on its page; three are always open
-    if n > NLEV then return true end
-    local first = (n - 1) // NPART * NPART
-    if n < first + 4 then return true end
-    local best = 0
-    for i = first + 1, first + NPART do if STARS[i] > 0 then best = i end end
-    return n <= best + 2
+open_to = { 0, 0 }                             -- how far each page is open
+
+function find_open()                           -- two past the last one won on its page; three are always open
+    for p = 1, NLEV // NPART do
+        local best = 1
+        for i = 1, NPART do if STARS[(p - 1) * NPART + i] > 0 then best = i end end
+        open_to[p] = (p - 1) * NPART + best + 2
+    end
 end
 
-function thumb(tex, sx, sy, w, h, x, y, tw, th)        -- a picture shrunk to tw x th
-    ioports.gpu.texture = tex
-    ioports.gpu.region = DYN
-    ioports.gpu.minX = sx
-    ioports.gpu.minY = sy
-    ioports.gpu.maxX = sx + w - 1
-    ioports.gpu.maxY = sy + h - 1
-    ioports.gpu.x = x
-    ioports.gpu.y = y
-    ioports.gpu.scaleX = float(tw) / float(w)
-    ioports.gpu.scaleY = float(th) / float(h)
-    ioports.gpu.draw("zoom")
-end
+function unlocked(n) return n > NLEV or n <= open_to[(n - 1) // NPART + 1] end
 
 function level_box(i, x, y)
     if i == sel then rectfill(x - 3, y - 3, x + 76, y + 63, rgba(220, 70, 20)) end
     rectfill(x, y, x + 72, y + 59, rgba(18, 17, 15))
     rectfill(x + 2, y + 2, x + 70, y + 57, rgba(246, 241, 230))
-    thumb(T_BACKS, 0, LEVELS[i].bg * 324, 832, 296, x + 3, y + 3, 67, 32)
-    thumb(T_LEV1 + (i - 1) // 3, 0, ((i - 1) % 3) * 324 + 24, 1024, 296, x + 3, y + 3, 67, 32)
+    blit(T_DECO, (i - 1) % 15 * 68, TH_Y + (i - 1) // 15 * 33, 67, 32, x + 3, y + 3)
     if unlocked(i) then
         number(P_FONTSI, x + 5, y + 39, i)
         for s = 1, 3 do
@@ -169,8 +156,7 @@ function place_box(k, x, y)                    -- one of the endless raid's
     if i == sel then rectfill(x - 4, y - 4, x + 287, y + 125, rgba(220, 70, 20)) end
     rectfill(x, y, x + 283, y + 121, rgba(18, 17, 15))
     rectfill(x + 2, y + 2, x + 281, y + 119, rgba(246, 241, 230))
-    thumb(T_BACKS, 0, LEVELS[i].bg * 324, 832, 296, x + 4, y + 4, 276, 88)
-    thumb(T_LEV1 + (i - 1) // 3, 0, ((i - 1) % 3) * 324 + 24, 1024, 296, x + 4, y + 4, 276, 88)
+    blit(T_DECO, (k - 1) % 3 * 277, PL_Y + (k - 1) // 3 * 89, 276, 88, x + 4, y + 4)
     text(P_FONTSI, x + 8, y + 97, TX[X_LEVEL + i * 3 - 3])
     local w = number_w(P_FONTSI, BEST[k]) + 12
     number(P_FONTSI, x + 276 - w, y + 97, BEST[k])
@@ -179,6 +165,7 @@ end
 
 function levels_frame()                        -- three pages: 32 levels, 32 more, and the endless raid
     local page = (sel - 1) // NPART
+    if st_t < 2 then find_open() end
     backdrop(2 - page, 90, st_t)
     rectfill(0, 321, 639, 359, rgba(60, 56, 51))
     text_c(P_FONTBI, 320, 8, TX[X_WHERE + page])

@@ -270,6 +270,10 @@ sfx boom
 1: @crash o4 l1 c
 2: @thump o2 l2 g
 end
+sfx bats
+1: @hiss o7 l32 c r c r r c r c
+2: @blip o7 l32 r g r b r a r r
+end
 sfx ignite
 1: @hiss o7 l2 c
 2: @chop o6 l8 c

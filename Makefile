@@ -3,7 +3,7 @@
 #   make            bin/RAIDERS.v32 (and bin/RAIDERSOpt.v32 when v32opt is there)
 #   make check      play every level's solution in v32sim
 #   make art        paint assets/*.png again   (python3 with cairocffi)
-#   make levels     write assets/levels.csv and src/level_data.lua from tools/levels.py
+#   make levels     write assets/level*.csv and src/level_data.lua from tools/levels.py
 #   make music      check the .tone file and render the songs to obj/*.wav
 #   make clean
 #
@@ -21,8 +21,8 @@ GAME       := RAIDERS
 ARCHDATE   ?= $(shell date '+%Y%m%d')
 ARCHIVE    ?= ../$(GAME)-project-$(ARCHDATE).zip
 
-SOURCES := RAIDERS.lua $(wildcard src/*.lua) assets/levels.csv music/raiders.tone
-PNGS    := figures_black figures_white props backs backwall $(shell seq -f 'levels%g' 23)
+SOURCES := RAIDERS.lua $(wildcard src/*.lua) $(wildcard assets/*.csv) music/raiders.tone
+PNGS    := figures_black figures_white props backs backwall deco ground
 VTEX    := $(PNGS:%=obj/%.vtex)
 HAVE_OPT := $(shell command -v $(V32OPT) 2>/dev/null)
 

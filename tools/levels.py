@@ -6,8 +6,9 @@ A level is a grid of 128 x 40 cells of 8 px (1024 x 320 px).  Cell kinds:
   0 air   1 earth (dig, bash, blast, boulder)   2 stone (nothing hurts it)
   3 wood (burns)   4 a ladder laid flat (burns)   5 moat (splash)
 
-`make levels` writes assets/levels.csv (all grids, one under the other) and
-src/level_data.lua.  gen_art.py paints each level from the same grids.
+`make levels` writes assets/levels.csv (all grids, one under the other),
+assets/level_data.csv (all the rest) and src/level_data.lua, which reads that.  gen_art.py works out each level's pieces from
+the same grids: run `make art` after changing one.
 
 Solutions: every level carries one, played by SHOW ME HOW in the pause menu and
 by `make check`, which proves in v32sim that the level can be won.  A step is
@@ -53,6 +54,7 @@ class Level:
         s.held = s.rheld = 0           # prisoners from the start: ours at their place, theirs at ours
         s.jail = None                  # x, y, way: where ours are kept, if not past their camp fire
         s.endless = 0
+        s.bats = None                  # how many hang about indoors; 3 where there is an indoors
         s.song = 1                     # 1 march, 2 sneak, 3 castle, 4 battle, 5 fair, 6 mine, 7 siege, 8 fronts, 9 finale, 10 night, 11 dungeon, 12 relay
         s.inside = [[0] * W for _ in range(H)]
         s.style = ("front", "front")   # home, keep: a castle front, or a "door" inside one
@@ -424,7 +426,7 @@ l.sol = [B(38, 30, 60), B(36, 30, 60), G(42, 30, 100), D(53, 30, 200), G(44, 30,
 
 l = level("THE DUNGEON", "SIX OF US ARE DOWNSTAIRS, STUDYING ROPE.", "TWO ARE LEFT. ONE HAS AN AUGER. IT IS A START.",
           8, 5, 8, time=0, auger=1, rope=2, torch=1, dig=1, fight=1, chase=2, bg=1, guards=2)
-l.song = 11; l.view = (330, 130); l.held = 6; l.jail = (780, 256, 1)
+l.song = 11; l.bats = 5; l.view = (330, 130); l.held = 6; l.jail = (780, 256, 1)
 l.home = (64, 120, 1); l.keep = (960, 120, -1)
 l.box(EARTH, 0, 15, 127, 39).box(STONE, 0, 15, 26, 19).box(STONE, 56, 15, 127, 20).box(EARTH, 62, 5, 70, 14)
 l.room(30, 21, 60, 24).room(50, 24, 104, 31).box(STONE, 30, 25, 49, 31).box(STONE, 50, 32, 104, 33)
@@ -614,7 +616,7 @@ l.sol = [B(40, 21, 60), B(38, 21, 60), B(82, 21, 60), G(84, 21, 60), G(86, 21, 6
 
 l = level("THE BELFRY", "THE BELL IS OUT. THE BATS ARE IN.", "FOUR STOREYS UP FOR A FLAG, FOUR STOREYS DOWN IN A HURRY.",
           14, 9, 12, time=0, rope=4, ladder=1, shield=2, dig=1, chase=2, bg=1, guards=2)
-l.song = 11; l.style = ("front", "door"); l.view = (430, 120)
+l.song = 11; l.bats = 12; l.style = ("front", "door"); l.view = (430, 120)
 l.keep = (620, 72, -1); l.kroof = (660, 24, 50); l.shift = 5
 l.box(EARTH, 0, 30, 127, 39).box(STONE, 56, 3, 100, 29)
 l.room(58, 5, 98, 8).room(58, 11, 98, 15).room(58, 18, 98, 22).room(56, 25, 98, 29)
@@ -737,38 +739,61 @@ for l in L:
     l.jobs = [-1 if j == "claim" or (j in ("guard", "attack") and fight) or (j == "dig" and (l.given.get(j) or l.given.get("wall"))) else l.given.get(j, 0) for j in JOBS]
 
 
+FIELDS = ("bg song n quota gold time stones chase guards phys hx hy hd kx ky kd rn revery rfirst bx by fx fy sx sy sd "
+          "again most held rheld jx jy jd endless h2x h2y h2d h2n r2x r2y r2d r2n moat moatx moatw px py")
+LISTS = "jobs roofs kit spots obj sol bats"
+
+def ceilings(l):                       # (row, column, height) of open wall with a ceiling over it
+    for r in range(2, 34):
+        for k in range(3, 124):
+            open_ = lambda r, k: l.inside[r][k] and l.g[r][k] == 0
+            if not open_(r, k) or open_(r - 1, k): continue
+            h = 0
+            while r + h < H and open_(r + h, k): h += 1
+            yield r, k, h
+
+def roosts(l):                         # where bats hang: x, y of the ceiling
+    fit = [(r, k) for r, k, h in ceilings(l) if h >= 5 and l.g[r - 1][k] in (STONE, EARTH) and k % 9 in (0, 8)]
+    n = min(len(fit), l.bats if l.bats is not None else 3)
+    return [q for i in range(n) for r, k in [fit[(2 * i + 1) * len(fit) // (2 * n)]] for q in (k * 8 + 4, r * 8)]
+
+
 def main():
     os.makedirs(os.path.join(ROOT, "assets"), exist_ok=True)
     with open(os.path.join(ROOT, "assets", "levels.csv"), "w") as f:
         for l in L:
             for row, room in zip(l.g, l.inside):
                 f.write(",".join(str(k + 10 * i) for k, i in zip(row, room)) + "\n")
-    out = ["-- made by tools/levels.py: do not edit", "LEVELS = {}"]
-    for i, l in enumerate(L, 1):
-        out.append('LEVELS[%d] = { n = %d, quota = %d, gold = %d, time = %d, bg = %d, stones = %d, chase = %d,'
-                   % (i, l.n, l.quota, l.gold, l.time, l.bg, l.stones, l.chase))
-        out.append("  jobs = { %s }, hx = %d, hy = %d, hd = %d, kx = %d, ky = %d, kd = %d," % ((", ".join(map(str, l.jobs)),) + l.home + l.keep))
-        out.append("  rn = %d, revery = %d, rfirst = %d, bx = %d, by = %d," % (l.rivals + l.back))
-        out.append("  fx = %d, fy = %d, sx = %d, sy = %d, sd = %d, kit = { %s }," % (l.post + l.sally + (", ".join(str(KITS[k]) for k in l.kit),)))
+    # Everything else about a level: one long row of numbers in ROM, first where each level's begin.
+    # FIELDS says what follows what; src/level_data.lua, which reads them, is written from it too
+    data = []
+    for l in L:
         rf = []                             # roofs: x, y at the ends, y in the middle, half width, a front?
         for p, st, own in zip((l.home, l.keep), l.style, (l.roof, l.kroof)):
             if own: rf += [own[0], own[1], own[1], own[2], 0]
             else: assert st == "front", l.name; top, side, mid = front(p[1]); rf += [p[0], p[1] - side - 7, p[1] - top - 7, 44, 1]
-        out.append("  roofs = { %s }, guards = %d, phys = %d," % (", ".join(map(str, rf)), l.guards, l.phys))
-        out.append("  again = %d, most = %d, held = %d, rheld = %d, jx = %d, jy = %d, jd = %d, endless = %d," % ((l.again, l.most, l.held, l.rheld) + (l.jail or (0, 0, 1)) + (l.endless,)))
-        out.append("  spots = { %s }," % ", ".join("%d, %d, %d" % (KITS[k], x, y) for k, x, y in l.spots))
-        out.append("  h2x = %d, h2y = %d, h2d = %d, h2n = %d, r2x = %d, r2y = %d, r2d = %d, r2n = %d," % ((l.home2 + (1,) if l.home2 else (0, 0, 1, 0)) + (l.sally2 or (0, 0, 1, 0))))
         moat = [(r, c) for r in range(H) for c in range(W) if l.g[r][c] == MOAT]
-        mr, mc, mw = (moat[0][0] * 8, moat[0][1] * 8, max(c for r, c in moat) - moat[0][1] + 1) if moat else (0, 0, 0)
-        v = l.view or (460, 130)
-        out.append("  moat = %d, moatx = %d, moatw = %d, song = %d, px = %d, py = %d," % (mr, mc, mw, l.song, v[0], v[1]))
-        out.append("  obj = { %s }," % ", ".join(str(v) for o in l.obj for v in o))
         s = []
         for e in l.sol:                     # job (99 aim, 98 recall), x, y, tick, men
             if e[0] == "aim": s += [99, e[1], e[2], e[3], 0]
             elif e[0] == "recall": s += [98, e[1], e[2], e[3], 0]
             else: j = JOBS.index(e[0]); s += [j + 1] + list(e[1:4]) + [e[4] if len(e) > 4 else CREW[j]]
-        out.append("  sol = { %s } }" % ", ".join(map(str, s)))
+        v = dict(zip(FIELDS.split(), (l.bg, l.song, l.n, l.quota, l.gold, l.time, l.stones, l.chase, l.guards, l.phys) + l.home + l.keep + l.rivals + l.back + l.post + l.sally
+                     + (l.again, l.most, l.held, l.rheld) + (l.jail or (0, 0, 1)) + (l.endless,)
+                     + (l.home2 + (1,) if l.home2 else (0, 0, 1, 0)) + (l.sally2 or (0, 0, 1, 0))
+                     + ((moat[0][0] * 8, moat[0][1] * 8, max(c for r, c in moat) - moat[0][1] + 1) if moat else (0, 0, 0)) + (l.view or (460, 130)), strict=True))
+        lists = (l.jobs, rf, [KITS[k] for k in l.kit], [q for k, x, y in l.spots for q in (KITS[k], x, y)], [q for o in l.obj for q in o], s, roosts(l))
+        one = [v[k] for k in FIELDS.split()]
+        for q in lists: one += [len(q)] + list(q)
+        data.append([int(q) for q in one])
+    flat, at = [], len(L)
+    for one in data: flat.append(at); at += len(one)
+    for one in data: flat += one
+    flat += [0] * (-len(flat) % 16)
+    with open(os.path.join(ROOT, "assets", "level_data.csv"), "w") as f:
+        for i in range(0, len(flat), 16): f.write(",".join(map(str, flat[i:i + 16])) + "\n")
+    out = ["-- made by tools/levels.py: do not edit", "", "function level_fields(l)                       -- in the order in which they lie in LDATA"]
+    out += ["    l.%s = next_number()" % k for k in FIELDS.split()] + ["    l.%s = next_list()" % k for k in LISTS.split()] + ["end"]
     with open(os.path.join(ROOT, "src", "level_data.lua"), "w") as f:
         f.write("\n".join(out) + "\n")
     strings.write(os.path.join(ROOT, "src", "text_data.lua"), [(l.name, l.hint1, l.hint2) for l in L])

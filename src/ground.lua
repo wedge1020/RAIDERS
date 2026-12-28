@@ -1,6 +1,10 @@
 -- ground.lua: the grid of 128 x 40 cells
 --
--- The level is one painted picture.  Digging never changes the picture: a cell
+-- The ground is put together from pieces of a few sheets that all levels share: tools/gen_art.py
+-- makes the list, and ground_load turns it into regions of the GPU, which remembers them.  After
+-- that a piece costs a region number and a draw, however large it is.
+--
+-- Digging never changes the pieces: a cell
 -- that is gone is painted over, with the earth behind it (hole 1) or with the sky
 -- (hole 2) or a castle's back wall (hole 3).  Each row keeps a short list of the runs to paint, made again only when
 -- the row changes, so a level full of tunnels stays cheap.
@@ -22,7 +26,29 @@ function ground_init()
     for i = 1, MAXFIRE do FCOL[i] = 0; FROW[i] = 0; FAGE[i] = -1 end
 end
 
+GP = { 0, 0, 0 }                -- pieces of this level on T_WALL, T_DECO and T_GROUND, in the order they are drawn
+
+function ground_pieces(n)                      -- a region whose hot spot is where the world begins
+    local q = tilemap.get(PIECES, 0, n - 1)
+    for k = 1, 3 do
+        GP[k] = tilemap.get(PIECES, k, n - 1)
+        ioports.gpu.texture = T_WALL + k - 1
+        for i = 0, GP[k] - 1 do
+            local sx, sy = tilemap.get(PIECES, 1, q), tilemap.get(PIECES, 2, q)
+            ioports.gpu.region = i
+            ioports.gpu.minX = sx
+            ioports.gpu.minY = sy
+            ioports.gpu.maxX = sx + tilemap.get(PIECES, 3, q) - 1
+            ioports.gpu.maxY = sy + tilemap.get(PIECES, 4, q) - 1
+            ioports.gpu.hotX = sx - tilemap.get(PIECES, 5, q)
+            ioports.gpu.hotY = sy - tilemap.get(PIECES, 6, q)
+            q = q + 1
+        end
+    end
+end
+
 function ground_load(n)
+    ground_pieces(n)
     ground_top = (n - 1) * 40
     local i, top = 1, (n - 1) * 40
     for r = 0, 39 do
@@ -168,9 +194,16 @@ function ground_update_rows()                  -- at most three rows a frame
     end
 end
 
-function draw_ground(level, cam)
-    local lt, ly = T_LEV1 + (level - 1) // 3, ((level - 1) % 3) * 324
-    blit(lt, cam, ly, 640, 320, 0, 0)
+function draw_ground(cam)
+    ioports.gpu.x = -cam
+    ioports.gpu.y = 0
+    for k = 1, 3 do
+        ioports.gpu.texture = T_WALL + k - 1
+        for i = 0, GP[k] - 1 do
+            ioports.gpu.region = i
+            ioports.gpu.draw()
+        end
+    end
     local ey = PROPS[P_EDGE * 6 + 2]
     for r = 1, 40 do
         local n = RN[r]

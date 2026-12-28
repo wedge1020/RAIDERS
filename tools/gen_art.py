@@ -3,6 +3,7 @@
 import math, os, random, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import cairocffi as cairo
+from PIL import Image, ImageChops
 import figures as F
 import levels as LV
 from strokefont import G, text, text_width, EXTRA, RISE
@@ -43,8 +44,8 @@ def rnd_line(R, x0, y0, x1, y1, amp=.7, step=9):
 
 
 # ------------------------------------------------------------------ keeps (painted into the levels)
-def keep(c, R, x, y, d, ours):
-    """a castle front with its door at x, floor y; d = the way its door faces"""
+def keep(c, R, x, y, top, side, mid, ours):
+    """a castle front with its door at x, floor y; the heights of its towers and wall are from levels.front()"""
     body, lo, line, win = ((.20, .19, .175), (.33, .315, .29), PAPER, (.93, .75, .42)) if ours else (PAPER, (.80, .775, .72), INK, INK)
     c.save(); c.translate(x, y)
     def tower(x0, x1, top, body=body):
@@ -61,7 +62,6 @@ def keep(c, R, x, y, d, ours):
                 if R.random() < .42: xx = x0 + i * 14 + (r % 2) * 7 - 6; stroke(c, [(xx, yy), (xx + R.uniform(5, 11), yy)], 1.2, lo); 
         for i in range(8): stroke(c, [(x1 - 2 - i * .2, -8 - i * top / 9), (x1 - 9, -2 - i * top / 9)], 1, lo)
         c.restore(); stroke(c, [(x0 - 1, -top + 5), (x1 + 1, -top + 5)], 1.4, line if ours else INK)
-    top, side, mid = LV.front(y)                    # lower where there is little sky, so that the roof shows
     tower(-14, 14, top); tower(-46, 46, mid); tower(-56, -32, side); tower(32, 56, side)
     for wx, wy in [(-44, 24 - side), (44, 24 - side), (-24, 22 - mid), (24, 22 - mid)] + [(0, 16 - top)] * (top > 70):
         c.new_path(); c.move_to(wx - 3, wy + 6); c.line_to(wx - 3, wy - 2); c.arc(wx, wy - 2, 3, math.pi, 0); c.line_to(wx + 3, wy + 6); c.close_path(); c.set_source_rgb(*win); c.fill()
@@ -101,41 +101,47 @@ def room_tex(c, R):
             if R.random() < .5: stroke(c, [(x, r * 8 + 1), (x, r * 8 + 7)], 1, (.49, .46, .41), .8)
         stroke(c, [(0, r * 8), (1024, r * 8)], 1, (.49, .46, .41), .55)
 
-def room_things(c, R, l):
-    """windows, banners and torches on the back walls, one every few cells of open wall"""
-    n = 0
-    for r in range(2, 34):
-        for k in range(3, 124):
-            top = l.inside[r][k] and l.g[r][k] == 0 and not (l.inside[r - 1][k] and l.g[r - 1][k] == 0)
-            if not top or k % 9 != 4: continue
-            h = 0
-            while r + h < 40 and l.inside[r + h][k] and l.g[r + h][k] == 0: h += 1
-            if h < 6 or any(l.g[r + 3][k + j] or not l.inside[r + 3][k + j] for j in (-2, 2)): continue
-            x, y = k * 8 + 4, r * 8 + 8
-            if any(abs(p[0] - x) < 40 and abs(p[1] - 8 * (r + h)) < 12 for p, st in ((l.home, l.style[0]), (l.keep, l.style[1])) if st == "door"): continue
-            if n % 3 == 0:                          # a window with the sky in it
-                for g, col in ((3, INK), (0, SKY)):
-                    c.new_path(); c.move_to(x - 6 - g, y + 26 + g); c.line_to(x - 6 - g, y + 6); c.arc(x, y + 6, 6 + g, math.pi, 0); c.line_to(x + 6 + g, y + 26 + g); c.close_path(); c.set_source_rgb(*col); c.fill()
-                stroke(c, [(x, y), (x, y + 26)], 1.6, INK); stroke(c, [(x - 6, y + 13), (x + 6, y + 13)], 1.6, INK)
-            elif n % 3 == 1:                        # a banner
-                fill(c, [(x - 9, y - 2), (x + 9, y - 2), (x + 9, y + 26), (x, y + 19), (x - 9, y + 26)], PAPER, INK, 1.8)
-                stroke(c, [(x - 4, y + 4), (x + 4, y + 13)], 1.8, INK); stroke(c, [(x + 4, y + 4), (x - 4, y + 13)], 1.8, INK); stroke(c, [(x - 12, y - 2), (x + 12, y - 2)], 2.4, INK)
-            else:                                   # a shield
-                fill(c, [(x - 7, y + 4), (x, y + 2), (x + 7, y + 4), (x + 6, y + 14), (x, y + 21), (x - 6, y + 14)], STONE, INK, 1.8)
-            n += 1
+def window(c):
+    for g, col in ((3, INK), (0, SKY)):
+        c.new_path(); c.move_to(-6 - g, 26 + g); c.line_to(-6 - g, 6); c.arc(0, 6, 6 + g, math.pi, 0); c.line_to(6 + g, 26 + g); c.close_path(); c.set_source_rgb(*col); c.fill()
+    stroke(c, [(0, 0), (0, 26)], 1.6, INK); stroke(c, [(-6, 13), (6, 13)], 1.6, INK)
+
+def banner(c):
+    fill(c, [(-9, -2), (9, -2), (9, 26), (0, 19), (-9, 26)], PAPER, INK, 1.8)
+    stroke(c, [(-4, 4), (4, 13)], 1.8, INK); stroke(c, [(4, 4), (-4, 13)], 1.8, INK); stroke(c, [(-12, -2), (12, -2)], 2.4, INK)
+
+def shield(c): fill(c, [(-7, 4), (0, 2), (7, 4), (6, 14), (0, 21), (-6, 14)], STONE, INK, 1.8)
+
+def room_things(l):
+    """windows, banners and shields on the back walls, one every few cells of open wall: (which, x, y)"""
+    out = []
+    for r, k, h in LV.ceilings(l):
+        if k % 9 != 4 or h < 6 or any(l.g[r + 3][k + j] or not l.inside[r + 3][k + j] for j in (-2, 2)): continue
+        x, y = k * 8 + 4, r * 8 + 8
+        if any(abs(p[0] - x) < 40 and abs(p[1] - 8 * (r + h)) < 12 for p, st in ((l.home, l.style[0]), (l.keep, l.style[1])) if st == "door"): continue
+        out.append((("window", "banner", "shield")[len(out) % 3], x, y))
+    return out
 
 
 # ------------------------------------------------------------------ terrain
-def cells_path(c, g, kinds):
-    c.new_path()
-    for r in range(LV.H):
-        k = 0
-        while k < LV.W:
-            if g[r][k] in kinds:
-                k0 = k
-                while k < LV.W and g[r][k] in kinds: k += 1
-                c.rectangle(k0 * 8, r * 8, (k - k0) * 8, 8)
-            else: k += 1
+def rects(on):
+    """the cells where on(r, k), as few rectangles as two simple ways find: (column, row, w, h)"""
+    best = None
+    for A, B, flip in ((LV.H, LV.W, 0), (LV.W, LV.H, 1)):
+        done, live = [], {}
+        for a in range(A + 1):
+            runs, b = [], 0
+            while a < A and b < B:
+                if on(*((b, a) if flip else (a, b))):
+                    b0 = b
+                    while b < B and on(*((b, a) if flip else (a, b))): b += 1
+                    runs.append((b0, b))
+                else: b += 1
+            for q in [q for q in live if q not in runs]: done.append((q[0], live.pop(q), q[1] - q[0], a))
+            for q in runs: live.setdefault(q, a)
+        out = [((a0, b, a1 - a0, w) if flip else (b, a0, w, a1 - a0)) for b, a0, w, a1 in done]
+        if best is None or len(out) < len(best): best = out
+    return sorted(best, key=lambda q: (q[1], q[0]))
 
 def edges(g, kinds, solid):
     """boundary runs of the cells of `kinds`: (side, x0, y0, x1, y1)"""
@@ -162,64 +168,127 @@ def earth_tex(c, R, w, h, base, hi, lo, n):
         x, y, r = R.uniform(0, w), R.uniform(0, h), R.uniform(1.5, 3.6)
         c.new_path(); c.arc(x, y, r, 0, TAU); c.set_source_rgba(*hi, .8); c.set_line_width(1.1); c.stroke()
 
-def paint_level(c, i, l):
-    R = random.Random(100 + i); g = l.g
-    if any(map(any, l.inside)):
-        c.save(); cells_path(c, l.inside, (1,)); c.clip(); room_tex(c, random.Random(77)); room_things(c, R, l); c.restore()
-    for p, st, ours in ((l.home, l.style[0], True), (l.keep, l.style[1], False)): (keep if st == "front" else door)(c, R, p[0], p[1], p[2], ours)
-    if l.sally[:2] != l.keep[:2]: door(c, R, l.sally[0], l.sally[1], 1, False, loot=False)
-    if l.home2: door(c, R, l.home2[0], l.home2[1], 1, True)
-    if l.sally2: door(c, R, l.sally2[0], l.sally2[1], 1, False, loot=False)
-    if l.phys: plinth(c, *l.post)
-    if l.back != l.home[:2] and not (l.home2 and l.back == l.home2[:2]): door(c, R, l.back[0], l.back[1], 1, True)
-    # moat
-    c.save(); cells_path(c, g, (LV.MOAT,)); c.clip(); c.set_source_rgb(*WATER); c.paint()
-    for _ in range(420):
-        x, y = R.uniform(0, 1024), R.uniform(290, 320); stroke(c, [(x, y), (x + 4, y - 1.4), (x + 8, y)], 1, WATER_HI, .5)
-    c.restore()
-    solid = (LV.EARTH, LV.STONE, LV.WOOD)
-    c.save(); cells_path(c, g, (LV.EARTH,)); c.clip(); earth_tex(c, R, 1024, 320, EARTH, EARTH_HI, EARTH_LO, 1500); c.restore()
-    # stone blocks
-    c.save(); cells_path(c, g, (LV.STONE,)); c.clip(); c.set_source_rgb(*STONE); c.paint()
-    for r in range(0, 40, 2):
-        stroke(c, rnd_line(R, 0, r * 8, 1024, r * 8, .5), 1.2, STONE_LO)
-        for k in range(-1, 65):
-            x = k * 16 + (r // 2 % 2) * 8; stroke(c, [(x, r * 8), (x + R.uniform(-.6, .6), r * 8 + 16)], 1.2, STONE_LO)
-            if R.random() < .3: stroke(c, [(x + 4, r * 8 + 12), (x + 9, r * 8 + 7)], 1, STONE_LO, .7)
-    c.restore()
-    # wood: upright stakes, or a deck when it is one cell thick
-    c.save(); cells_path(c, g, (LV.WOOD,)); c.clip()
-    for r in range(40):
-        for k in range(128):
-            if g[r][k] != LV.WOOD: continue
-            up = r > 0 and g[r - 1][k] == LV.WOOD; dn = r < 39 and g[r + 1][k] == LV.WOOD
-            c.set_source_rgb(*WOOD); c.rectangle(k * 8, r * 8, 8, 8); c.fill()
-            if up or dn:
+# Nothing of a level is painted for that level alone.  Earth, stone and back wall are sheets as
+# big as the world, and a level shows its cells' part of them, at the place where they are; the
+# strips along the edges repeat as well.  pieces() makes the list: (sheet, x, y in it, w, h, x, y).
+S_WALL, S_DECO, S_GROUND = 0, 1, 2
+G_STONE, G_WOOD, G_WATER, G_TOP, G_SPIKE, G_DECK, G_OVER, G_UNDER, G_SIDE = 324, 648, 716, 752, 768, 780, 792, 800, 810
+TOP_UP = 7                     # so much of the turf is above the ground
+
+def ground_sheet():
+    s, c = surf(1024, 1024); R = random.Random(100)
+    def part(y, h, f): c.save(); c.translate(0, y); c.rectangle(0, 0, 1024, h); c.clip(); f(); c.restore()
+    part(0, 320, lambda: earth_tex(c, R, 1024, 320, EARTH, EARTH_HI, EARTH_LO, 1500))
+    def stones():
+        c.set_source_rgb(*STONE); c.paint()
+        for r in range(0, 40, 2):
+            stroke(c, rnd_line(R, 0, r * 8, 1024, r * 8, .5), 1.2, STONE_LO)
+            for k in range(-1, 65):
+                x = k * 16 + (r // 2 % 2) * 8; stroke(c, [(x, r * 8), (x + R.uniform(-.6, .6), r * 8 + 16)], 1.2, STONE_LO)
+                if R.random() < .3: stroke(c, [(x + 4, r * 8 + 12), (x + 9, r * 8 + 7)], 1, STONE_LO, .7)
+    part(G_STONE, 320, stones)
+    def stakes(rows, top):
+        c.set_source_rgb(*WOOD); c.paint()
+        for r in range(rows):
+            for k in range(128):
                 stroke(c, [(k * 8 + .6, r * 8), (k * 8 + .6, r * 8 + 8)], 1.3, INK); stroke(c, [(k * 8 + 3 + R.uniform(-1, 2), r * 8 + 1), (k * 8 + 4, r * 8 + 6)], .9, WOOD_LO)
-                if r % 4 == 1: stroke(c, [(k * 8, r * 8 + 4), (k * 8 + 8, r * 8 + 4)], 2, WOOD_LO)
-                if not up:
+                if r % 4 == 1 and not top: stroke(c, [(k * 8, r * 8 + 4), (k * 8 + 8, r * 8 + 4)], 2, WOOD_LO)
+                if top:
                     c.save(); c.set_operator(cairo.OPERATOR_CLEAR)
-                    for p in ([(k * 8 - .1, r * 8 - .1), (k * 8 + 4, r * 8 - .1), (k * 8 - .1, r * 8 + 6)], [(k * 8 + 8.1, r * 8 - .1), (k * 8 + 4, r * 8 - .1), (k * 8 + 8.1, r * 8 + 6)]):
+                    for p in ([(k * 8 - .1, -.1), (k * 8 + 4, -.1), (k * 8 - .1, 6)], [(k * 8 + 8.1, -.1), (k * 8 + 4, -.1), (k * 8 + 8.1, 6)]):
                         c.new_path(); c.move_to(*p[0]); c.line_to(*p[1]); c.line_to(*p[2]); c.fill()
-                    c.restore(); stroke(c, [(k * 8 + .3, r * 8 + 6), (k * 8 + 4, r * 8 + .4), (k * 8 + 7.7, r * 8 + 6)], 1.4, INK)
-            else:
-                stroke(c, [(k * 8, r * 8 + 1), (k * 8 + 8, r * 8 + 1)], 2, INK); stroke(c, [(k * 8, r * 8 + 7), (k * 8 + 8, r * 8 + 7)], 1.4, INK); stroke(c, [(k * 8 + 4, r * 8 + 2), (k * 8 + 4, r * 8 + 6)], 1, WOOD_LO)
-    c.restore()
-    for side, x0, y0, x1, y1 in edges(g, (LV.WOOD,), solid):
-        x0 += {"l": 1, "r": -1}.get(side, 0); x1 = x0 if side in "lr" else x1
-        if side in "lr": stroke(c, [(x0, y0 + (6 if y1 - y0 > 8 else 0)), (x1, y1)], 1.8, INK)
-    for kinds in ((LV.EARTH,), (LV.STONE,)):
+                    c.restore(); stroke(c, [(k * 8 + .3, 6), (k * 8 + 4, .4), (k * 8 + 7.7, 6)], 1.4, INK)
+    part(G_WOOD, 64, lambda: stakes(8, False)); part(G_SPIKE, 8, lambda: stakes(1, True))
+    def water():
+        c.set_source_rgb(*WATER); c.paint()
+        for _ in range(420): x, y = R.uniform(0, 1024), R.uniform(0, 32); stroke(c, [(x, y), (x + 4, y - 1.4), (x + 8, y)], 1, WATER_HI, .5)
+    part(G_WATER, 32, water)
+    def turf():
+        y0 = TOP_UP
+        stroke(c, rnd_line(R, 0, y0 + 2.4, 1024, y0 + 2.4, .8, 6), 3.4, EARTH_LO); stroke(c, rnd_line(R, 0, y0 + 1.1, 1024, y0 + 1.1, .4), 2.2, INK)
+        x = 3
+        while x < 1021:
+            if R.random() < .5:
+                for q in range(R.randint(2, 4)): stroke(c, [(x + q * 1.8, y0 + 1), (x + q * 2.2 + R.uniform(-2, 1), y0 - R.uniform(2.5, 5.5))], 1.1, INK)
+            x += R.uniform(6, 26)
+    part(G_TOP, 14, turf)
+    def deck():
+        c.set_source_rgb(*WOOD); c.paint(); stroke(c, [(0, 1), (1024, 1)], 2, INK); stroke(c, [(0, 7), (1024, 7)], 1.4, INK)
+        for k in range(128): stroke(c, [(k * 8 + 4, 2), (k * 8 + 4, 6)], 1, WOOD_LO)
+    part(G_DECK, 8, deck)
+    part(G_OVER, 4, lambda: stroke(c, rnd_line(R, 0, 1.1, 1024, 1.1, .4), 2.2, INK)); part(G_UNDER, 4, lambda: stroke(c, rnd_line(R, 0, 2.9, 1024, 2.9, .4), 2.2, INK))
+    for x, at in ((0, 1.1), (8, 2.9)):           # down the left side and the right one: 208 long, a turn is 80
+        L = [at + R.uniform(-.4, .4) * (0 < n < 10) for n in range(11)]
+        c.save(); c.rectangle(x, G_SIDE, 4, 208); c.clip(); stroke(c, [(x + L[n % 10], G_SIDE + n * 8) for n in range(27)], 2.2, INK); c.restore()
+    return s
+
+DECO = {}                      # castles, doors and what hangs on walls: name -> x, y, w, h, and the hot spot in it
+
+def deco_sheet():
+    """the castles as high as they are needed, and the doors; the free part below is for the map's pictures"""
+    s, c = surf(1024, 1024); at = [0, 0, 0]
+    def put(name, w, h, hx, hy, f):
+        if at[0] + w > 1024: at[0] = 0; at[1] += at[2] + 2; at[2] = 0
+        x, y = at[0], at[1]; c.save(); c.rectangle(x, y, w, h); c.clip(); c.translate(x + hx, y + hy); f(); c.restore()
+        DECO[name] = (x, y, w, h, hx, hy); at[0] += w + 2; at[2] = max(at[2], h)
+    R = random.Random(5)
+    need = sorted({(LV.front(p[1]), ours) for l in LV.L for p, st, ours in ((l.home, l.style[0], True), (l.keep, l.style[1], False)) if st == "front"}, reverse=True)
+    for (top, side, mid), ours in need: put((top, ours), 124, top + 46, 62, top + 46, lambda: keep(c, R, 0, 0, top, side, mid, ours))
+    put("ours", 52, 60, 26, 60, lambda: door(c, R, 0, 0, 1, True)); put("theirs", 52, 60, 26, 60, lambda: door(c, R, 0, 0, 1, False)); put("back", 52, 60, 26, 60, lambda: door(c, R, 0, 0, 1, False, loot=False))
+    put("plinth", 32, 14, 16, 12, lambda: plinth(c, 0, 0))
+    put("window", 20, 34, 10, 4, lambda: window(c)); put("banner", 28, 32, 14, 4, lambda: banner(c)); put("shield", 18, 24, 9, 1, lambda: shield(c))
+    return s, at[1] + at[2] + 2
+
+def pieces(l):
+    g, out = l.g, []
+    sheet = lambda at, r: [out.append((at[0], c * 8, at[1] + y * 8, w_ * 8, h * 8, c * 8, y * 8)) for c, y, w_, h in r]
+    def deco(name, x, y): q = DECO[name]; out.append((S_DECO, q[0], q[1], q[2], q[3], x - q[4], y - q[5]))
+    sheet((S_WALL, 324), rects(lambda r, k: l.inside[r][k] and g[r][k] in (0, LV.WOOD)))
+    for name, x, y in room_things(l): deco(name, x, y)
+    for p, st, ours in ((l.home, l.style[0], True), (l.keep, l.style[1], False)):
+        deco((LV.front(p[1])[0], ours) if st == "front" else "ours" if ours else "theirs", p[0], p[1])
+    if l.sally[:2] != l.keep[:2]: deco("back", *l.sally[:2])
+    if l.home2: deco("ours", *l.home2[:2])
+    if l.sally2: deco("back", *l.sally2[:2])
+    if l.phys: deco("plinth", *l.post)
+    if l.back != l.home[:2] and not (l.home2 and l.back == l.home2[:2]): deco("ours", *l.back)
+    ground = lambda sy, x, y, w, h, sx=None: out.append((S_GROUND, x if sx is None else sx, sy, w, h, x, y))
+    for k, r, w, h in rects(lambda r, k: g[r][k] == LV.MOAT):
+        for q in range(0, h, 4): ground(G_WATER, k * 8, (r + q) * 8, w * 8, min(4, h - q) * 8)
+    sheet((S_GROUND, 0), rects(lambda r, k: g[r][k] == LV.EARTH))
+    sheet((S_GROUND, G_STONE), rects(lambda r, k: g[r][k] == LV.STONE))
+    W = lambda r, k: 0 <= r < 40 and g[r][k] == LV.WOOD
+    for k, r, w, h in rects(lambda r, k: W(r, k) and W(r - 1, k)):
+        while h > 0: n = min(h, 8 - r % 8); ground(G_WOOD + r % 8 * 8, k * 8, r * 8, w * 8, n * 8); r += n; h -= n
+    for k, r, w, h in rects(lambda r, k: W(r, k) and not W(r - 1, k) and W(r + 1, k)):
+        for q in range(h): ground(G_SPIKE, k * 8, (r + q) * 8, w * 8, 8)
+    for k, r, w, h in rects(lambda r, k: W(r, k) and not W(r - 1, k) and not W(r + 1, k)):
+        for q in range(h): ground(G_DECK, k * 8, (r + q) * 8, w * 8, 8)
+    solid = (LV.EARTH, LV.STONE, LV.WOOD)
+    for kinds in ((LV.WOOD,), (LV.EARTH,), (LV.STONE,)):
         for side, x0, y0, x1, y1 in edges(g, kinds, solid):
-            ox, oy = {"l": (1.1, 0), "r": (-1.1, 0), "t": (0, 1.1), "b": (0, -1.1)}[side]
-            if side == "t" and kinds[0] == LV.EARTH:
-                stroke(c, rnd_line(R, x0, y0 + 2.4, x1, y1 + 2.4, .8, 6), 3.4, EARTH_LO)
-            stroke(c, rnd_line(R, x0 + ox, y0 + oy, x1 + ox, y1 + oy, .4), 2.2, INK)
-            if side == "t" and kinds[0] == LV.EARTH:
-                x = x0 + R.uniform(1, 6)
-                while x < x1 - 3:
-                    if R.random() < .5:
-                        for q in range(R.randint(2, 4)): stroke(c, [(x + q * 1.8, y0 + 1), (x + q * 2.2 + R.uniform(-2, 1), y0 - R.uniform(2.5, 5.5))], 1.1, INK)
-                    x += R.uniform(6, 26)
+            if side in "lr":
+                if kinds[0] == LV.WOOD and y1 - y0 > 8: y0 += 6
+                while y0 < y1:
+                    n = min(y1 - y0, 208 - y0 % 80); ground(G_SIDE + y0 % 80, x0 - (4 if side == "r" else 0), y0, 4, n, 8 if side == "r" else 0); y0 += n
+            elif kinds[0] == LV.WOOD: pass
+            elif side == "b": ground(G_UNDER, x0, y0 - 4, x1 - x0, 4)
+            elif kinds[0] == LV.EARTH: ground(G_TOP, x0, y0 - TOP_UP, x1 - x0, 14)
+            else: ground(G_OVER, x0, y0, x1 - x0, 4)
+    assert [q[0] for q in out] == sorted(q[0] for q in out)
+    return out
+
+def compose(l, sheets):        # the same as the console does it: for the map's little pictures, and to look at
+    s, c = surf(1024, 320)
+    for t, sx, sy, w, h, x, y in pieces(l):
+        c.save(); c.rectangle(x, y, w, h); c.clip(); c.set_source_surface(sheets[t], x - sx, y - sy); c.paint(); c.restore()
+    return s
+
+def over(b, f):                # f has its alpha multiplied in, as cairo keeps it
+    n = f.split(); k = ImageChops.invert(n[3])
+    return Image.merge("RGB", [ImageChops.add(p, ImageChops.multiply(q, k)) for p, q in zip(n, b.split())])
+
+TH_W, TH_H, PL_W, PL_H = 67, 32, 276, 88       # a level's picture on the map, and a place's
 
 
 # ------------------------------------------------------------------ backgrounds, 832 x 320
@@ -522,6 +591,23 @@ def make_props():
     def spark(c, t):
         for i in range(7): a = i * TAU / 7 + t; stroke(c, [(math.cos(a) * 2, math.sin(a) * 2), (math.cos(a) * (5 + i % 3), math.sin(a) * (5 + i % 3))], 1.5, F.FIRE2 if i % 2 else F.FIRE1)
     for t in range(3): add("SPARK" if t == 0 else None, 18, 18, 9, 9, spark, t * .5)
+    def bat(c, t):                                  # 0 asleep, 1 with an eye open, 2.. on the wing
+        def d(p):
+            if t < 2:                               # wrapped up in its wings, head down
+                for q in (-1, 1): p.line([(q * 1.2, 0), (q * 1.2, 3)], 1.1); p.poly([(0, 2.5), (q * 3.4, 3), (q * 5, 7), (q * 4, 12), (q * 1, 14.5), (0, 13)]); p.line([(q * 1.5, 17), (q * 2.6, 20)], 1.5)
+                p.dot(0, 15.8, 2.5)
+            else:
+                up, out = ((-8, 9), (-3, 12.5), (5, 10), (0, 12))[t - 2]
+                for q in (-1, 1):
+                    p.poly([(0, -1.6), (q * out * .45, up * .7 - 2), (q * out, up), (q * out * .8, up * .55 + 3.2), (q * out * .55, up * .4 + 1.4), (q * out * .32, up * .2 + 4), (0, 2.6)])
+                    p.line([(q * 1.3, -1.5), (q * 2.2, -5)], 1.4)
+                p.dot(0, 0, 2.9)
+        outlined(c, d)
+        if t < 2:
+            for q in (-1, 1): stroke(c, [(q * .9, 4), (q * 1.6, 8), (q * .8, 12.4)], .7, (.45, .43, .40))
+        if t > 0:
+            for q in (-1, 1): c.new_path(); c.arc(q * 1.15, 16.2 if t == 1 else -.4, .75, 0, TAU); c.set_source_rgb(*PAPER); c.fill()
+    for t in range(6): add("BAT" if t == 0 else None, 30, 28, 15, 14 if t > 1 else 3, bat, t)
     for t in range(24): add("SAILS" if t == 0 else None, 50, 50, 25, 25, sails, t / 24)
     # the title: letters made of planks, nailed by somebody in a hurry
     def logo(c):
@@ -565,11 +651,25 @@ def main():
     save(s, "backs.png"); out.append("MILL_X, MILL_Y = %d, %d" % tuple(MILL))
     s, c = surf(1024, 648); c.save(); c.rectangle(0, 0, 1024, 320); c.clip(); earth_tex(c, random.Random(9), 1024, 320, BACK, BACK_HI, (.74, .705, .635), 1000); c.restore()
     c.save(); c.translate(0, 324); c.rectangle(0, 0, 1024, 320); c.clip(); room_tex(c, random.Random(77)); c.restore(); save(s, "backwall.png")
-    for t in range((len(LV.L) + 2) // 3):
-        s, c = surf(1024, 1024)
-        for i in range(3):
-            if t * 3 + i < len(LV.L): c.save(); c.translate(0, i * 324); c.rectangle(0, 0, 1024, 320); c.clip(); c.push_group(); paint_level(c, t * 3 + i, LV.L[t * 3 + i]); c.pop_group_to_source(); c.paint(); c.restore()
-        save(s, "levels%d.png" % (t + 1))
+    ground = ground_sheet(); save(ground, "ground.png"); deco, y0 = deco_sheet(); backs = os.path.join(ROOT, "assets", "backs.png")
+    sky = cairo.ImageSurface.create_from_png(backs); sheets = (s, deco, ground); c = cairo.Context(deco); rows = []; heads = []; small = 0; places = 0
+    y1 = y0 + -(-sum(not l.endless for l in LV.L) // 15) * (TH_H + 1)
+    for l in LV.L:
+        lay = pieces(l); at = len(rows); rows += lay
+        heads.append([at + len(LV.L)] + [sum(q[0] == k for q in lay) for k in range(3)] + [0, 0, 0])
+        w, h = (PL_W, PL_H) if l.endless else (TH_W, TH_H)
+        if l.endless: x, y = places % 3 * (PL_W + 1), y1 + places // 3 * (PL_H + 1); places += 1
+        else: x, y = small % 15 * (TH_W + 1), y0 + small // 15 * (TH_H + 1); small += 1
+        assert y + h <= 1024
+        pic = lambda q: Image.frombuffer("RGBA", (q.get_width(), q.get_height()), bytes(q.get_data()), "raw", "BGRA", q.get_stride(), 1)
+        q = compose(l, sheets); q.flush(); b = pic(sky).crop((0, l.bg * 324, 832, l.bg * 324 + 296)).convert("RGB").resize((1024, 296)); f = pic(q).crop((0, 24, 1024, 320))
+        big = over(b, f)
+        t = big.resize((w, h), Image.LANCZOS).convert("RGBA"); data = bytearray(t.tobytes("raw", "BGRA"))
+        ts = cairo.ImageSurface.create_for_data(data, cairo.FORMAT_ARGB32, w, h, w * 4); c.set_source_surface(ts, x, y); c.rectangle(x, y, w, h); c.fill()
+    save(deco, "deco.png")
+    out.append("G_TOP, TOP_UP, TH_Y, PL_Y = %d, %d, %d, %d" % (G_TOP, TOP_UP, y0, y1))
+    with open(os.path.join(ROOT, "assets", "pieces.csv"), "w") as f: f.writelines(",".join(map(str, q)) + "\n" for q in heads + rows)      # first where each level's begin, and how many of each sheet
+    print("pieces: %d, most in a level %d; deco sheet used to %d" % (len(rows), max(sum(h[1:4]) for h in heads), y1 + (PL_H + 1) * -(-places // 3)))
     with open(os.path.join(ROOT, "src", "art_data.lua"), "w") as f: f.write("\n".join(out) + "\n")
 
 
