@@ -75,9 +75,11 @@ guard up there has one balloon. Theirs are part of the level; yours are the
 lookouts, a third of whoever is at home, up to four.
 
 **Prisoners.** Anybody soaked, splashed, squashed or dropped is tied up with
-rope and sits by the stake past the other side's camp fire. Yours
-are free as soon as one of you reaches that stake or takes their flag; they
-have no balloons, and run home. A rival who has been caught stays caught. If
+rope and sits by the stake past the other side's camp fire. All of
+a side's prisoners are free when one of theirs reaches that stake or takes
+the flag off the other roof. A rival needs two seconds for the knots, and
+soaking him stops it, so keep an eye on your stake. The freed have no
+balloons: they run home and leave flags and fights alone. If
 all of your raiders are prisoners at once, you have lost.
 
 **The flags.** A flag is heavy, so whoever carries one is a little slower

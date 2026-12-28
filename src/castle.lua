@@ -9,16 +9,17 @@
 -- yc in the middle; LV.front ones are drawn behind their battlements.
 --
 -- PR[1] is our prison, where rivals sit, PR[2] theirs.  Everybody caught ends up there, however
--- it happened.  Ours are free as soon as one of us comes to the place or takes their flag: they
--- have no balloons, run home, touch no flag, and nobody bothers with them (u.free).  A rival who
--- has been caught stays caught.
+-- it happened, and all of them are free when one of their own takes the other flag or comes to the
+-- place: ours at once, theirs after UNTIE ticks of fumbling with the knots, by any rival who gets
+-- there.  The freed have no balloons: they run home, touch no flag, and nobody bothers with them
+-- (u.free).
 
 RF, PR = {}, {}
 
 function castle_init()
     for i = 1, 2 do
         RF[i] = { x = 0, ys = 0, yc = 0, ym = 0, hw = 44, d = 1, front = 1, u = 0, t = 0, wet = 0, wx = 0, wy = 0, n = 0 }
-        PR[i] = { x = 0, y = 0, d = 1 }
+        PR[i] = { x = 0, y = 0, d = 1, w = 0, u = 0 }
     end
     r_guard, n_held, r_held, left_at = 0, 0, 0, 0
 end
@@ -39,6 +40,7 @@ function castle_load()
         f.ym = f.yc + 48
         if f.ym > y - 53 then f.ym = y - 53 end
     end
+    PR[1].w = 0
     prison_spot(PR[1], home_x, home_y, home_d)
     if LV.rn > 0 then prison_spot(PR[2], goal_x, goal_y, LV.sd) else prison_spot(PR[2], keep_x, keep_y, keep_d) end
 end
@@ -145,17 +147,19 @@ function do_tower(u)
 end
 
 -- prisoners ---------------------------------------------------------------------------
-function set_free()                            -- ours run home, one after the other
-    local k, p = n_held, PR[2]
+function set_free(team)                        -- they run home, one after the other
+    local k, p = n_held, PR[2 - team]
+    if team == 1 then k = r_held end
     if k == 0 then return end
     shout(W_FREE, p.x, p.y - 44)
     synth.sfx(tunes.assign)
     for i = 1, k do
-        local u = unit_new(0, p.x + (i % 3 - 1) * 8, p.y, -p.d, 60 + i)
+        local u = unit_new(team, p.x + (i % 3 - 1) * 8, p.y, -p.d, 60 + i)
         if u == nil then return end
         u.free = 1; u.spent = 1; u.wait = i * 14
         go(u, S_IDLE)
-        n_held = n_held - 1; n_lost = n_lost - 1
+        if team == 0 then n_held = n_held - 1; n_lost = n_lost - 1
+        else r_held = r_held - 1; n_rivals = n_rivals + 1 end
     end
 end
 
@@ -164,16 +168,40 @@ function guard_y(f, i)
     return off_y(f, guard_off(f, i))
 end
 
-function prisons_tick()                        -- has one of us come for them?
-    if gt % 6 ~= 0 or n_held == 0 or over > 0 then return end
+UNTIE = 120
+
+function prisons_tick()                        -- has one of their own come for them?
+    if gt % 6 ~= 0 or over > 0 then return end
     local p = PR[2]
-    for i = 1, nu do
-        local u = LU[i]
-        if u.on == 1 and u.free == 0 and u.st < S_LOADED then
-            local dx, dy = u.x - p.x, u.y - p.y
-            if dx > -16 and dx < 16 and dy > -10 and dy < 10 then set_free(); return end
+    if n_held > 0 then
+        for i = 1, nu do if at_post(LU[i], p) then set_free(0); break end end
+    end
+    if r_held == 0 then return end
+    p = PR[1]
+    if p.w > 0 then                            -- a rival is at the knots; whoever soaks him stops it
+        local v = U[p.u]
+        if v.on == 1 and v.st == S_IDLE and v.team == 1 then
+            p.w = p.w - 6
+            if p.w <= 0 then p.w = 0; v.wait = 0; set_free(1) end
+            return
+        end
+        p.w = 0
+    end
+    for i = 1, nr do
+        local v = LR[i]
+        if (v.st == S_WALK or v.st == S_IDLE) and at_post(v, p) then
+            p.w = UNTIE; p.u = v.i
+            shout(W_PSST, v.x, v.y - 34)
+            snap(v); go(v, S_IDLE); v.wait = UNTIE + 6
+            return
         end
     end
+end
+
+function at_post(u, p)
+    if u.on == 0 or u.free > 0 or u.st >= S_LOADED or carries(u) > 0 then return false end
+    local dx, dy = u.x - p.x, u.y - p.y
+    return dx > -16 and dx < 16 and dy > -10 and dy < 10
 end
 
 -- drawing -----------------------------------------------------------------------------
