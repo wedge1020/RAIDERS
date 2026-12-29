@@ -221,6 +221,14 @@ function how_frame()                           -- sel is the page: 1 the rules, 
     elseif go then synth.sfx(tunes.pick); sel = 2 end
 end
 
+function level_tab(y)                          -- the level's number, on a tab over a sheet that begins at y
+    local s, n = TX[X_NUMBER], level
+    if n > NLEV then s = TX[X_PLACE]; n = n - NLEV end
+    local w = text_w(P_FONTSP, s) + number_w(P_FONTSP, n)
+    rectfill(320 - w // 2 - 12, y - 21, 320 + w // 2 + 12, y, rgba(18, 17, 15))
+    number(P_FONTSP, text(P_FONTSP, 320 - w // 2, y - 18, s), y - 18, n)
+end
+
 function intro_frame()                         -- look from their keep back to ours
     play_t = play_t + 1
     local goal = home_x - 320
@@ -232,11 +240,7 @@ function intro_frame()                         -- look from their keep back to o
         cam = cam + e
     end
     draw_world()
-    local s, n = TX[X_NUMBER], level           -- its number, on a tab
-    if n > NLEV then s = TX[X_PLACE]; n = n - NLEV end
-    local w = text_w(P_FONTSP, s) + number_w(P_FONTSP, n)
-    rectfill(320 - w // 2 - 12, 53, 320 + w // 2 + 12, 74, rgba(18, 17, 15))
-    number(P_FONTSP, text(P_FONTSP, 320 - w // 2, 56, s), 56, n)
+    level_tab(74)
     sheet(90, 74, 460, 124)
     text_c(P_FONTBI, 320, 84, TX[X_LEVEL + level * 3 - 3])
     text_c(P_FONTSI, 320, 118, TX[X_LEVEL + level * 3 - 2])
@@ -307,6 +311,7 @@ function pause_frame()
     draw_world()
     draw_hud()
     rectfill(0, 0, 639, 315, rgba(30, 28, 25, 110))
+    level_tab(60)
     sheet(180, 60, 280, 190)
     text_c(P_FONTSI, 320, 72, TX[X_LEVEL + level * 3 - 3])
     menu_item(1, 326, 96, TX[X_GO_ON])
