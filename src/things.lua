@@ -7,6 +7,8 @@ RANGE_VY = { -84, -90, -96 }    -- about 14, 23 and 33 cells
 MAXO, MAXF, MAXB, MAXA, MAXS, MAXT = 14, 48, 6, 12, 8, 14
 O, F, B, A, W, TS = {}, {}, {}, {}, {}, {}
 
+f_hi, w_hi, ts_hi = 0, 0, 0     -- the last one of F, W and TS that is in use: no need to look further
+
 function things_init()
     for i = 1, MAXO do O[i] = { gone = 0, gk = 0, ver = 0, lc = 0, lr = 0, k = 0, x = 0, y = 0, d = 1, a = 0, b = 0, c = 0, st = 0, t = 0, u = 0 } end
     for i = 1, MAXF do F[i] = { on = 0, g = 0, n = 0, sp = 1, t = 0, px = 0, py = 0, vx = 0, vy = 0 } end
@@ -17,6 +19,7 @@ function things_init()
 end
 
 function things_load(lv)
+    f_hi = 0; w_hi = 0; ts_hi = 0
     for i = 1, MAXO do O[i].k = 0 end
     for i = 1, MAXF do F[i].on = 0 end
     for i = 1, MAXB do B[i].on = 0 end
@@ -43,6 +46,7 @@ function fx_add(g, n, sp, x, y, vx, vy)        -- n frames from region g, sp tic
     for i = 1, MAXF do
         local f = F[i]
         if f.on == 0 then
+            if i > f_hi then f_hi = i end
             f.on = 1; f.g = g; f.n = n; f.sp = sp; f.t = 0
             f.px = x * 16; f.py = y * 16; f.vx = vx; f.vy = vy
             return
@@ -52,13 +56,13 @@ end
 
 function shout(w, x, y)
     if y < 20 then y = 20 end
-    for i = 1, MAXS do                         -- the latest word on the spot is the one to read
+    for i = 1, w_hi do                         -- the latest word on the spot is the one to read
         local s = W[i]
         if s.on == 1 and s.x - x < 50 and x - s.x < 50 and s.y - y < 16 and y - s.y < 16 then s.on = 0 end
     end
     for i = 1, MAXS do
         local s = W[i]
-        if s.on == 0 then s.on = 1; s.w = w; s.x = x; s.y = y; s.t = 0; return end
+        if s.on == 0 then if i > w_hi then w_hi = i end; s.on = 1; s.w = w; s.x = x; s.y = y; s.t = 0; return end
     end
 end
 
@@ -68,6 +72,7 @@ function toss(x, y, x2, y2, n, wet)
     for i = 1, MAXT do
         local b = TS[i]
         if b.on == 0 then
+            if i > ts_hi then ts_hi = i end
             b.on = 1; b.x = x; b.y = y; b.x2 = x2; b.y2 = y2; b.n = n; b.t = 0; b.wet = wet
             return
         end
@@ -81,32 +86,36 @@ function toss_xy(b)                            -- where it is now: sets bx, by
 end
 
 function fx_tick()
-    for i = 1, MAXT do
+    local hi = 0
+    for i = 1, ts_hi do
         local b = TS[i]
         if b.on == 1 then
             b.t = b.t + 1
             if b.t >= b.n then
                 b.on = 0
                 if b.wet == 1 then fx_add(P_WET, 6, 3, b.x2, b.y2, 0, 0) end
-            end
+            else hi = i end
         end
     end
-    for i = 1, MAXF do
+    ts_hi = hi; hi = 0
+    for i = 1, f_hi do
         local f = F[i]
         if f.on == 1 then
             f.t = f.t + 1
             f.px = f.px + f.vx; f.py = f.py + f.vy
-            if f.t >= f.n * f.sp then f.on = 0 end
+            if f.t >= f.n * f.sp then f.on = 0 else hi = i end
         end
     end
-    for i = 1, MAXS do
+    f_hi = hi; hi = 0
+    for i = 1, w_hi do
         local s = W[i]
         if s.on == 1 then
             s.t = s.t + 1
             if s.t < 12 then s.y = s.y - 1 end
-            if s.t > 54 then s.on = 0 end
+            if s.t > 54 then s.on = 0 else hi = i end
         end
     end
+    w_hi = hi
 end
 
 -- bangs -----------------------------------------------------------------------------
@@ -117,14 +126,25 @@ function crater(x, y, rad, everything)         -- rad in pixels
     if r0 < 0 then r0 = 0 end
     if r1 > 39 then r1 = 39 end
     local rr = rad * rad
+    bulk = 1
     for r = r0, r1 do
+        local a, b = 999, -1                   -- the first and the last cell that goes in this row
         for c = c0, c1 do
             local dx, dy = c * 8 + 4 - x, r * 8 + 4 - y
             if dx * dx + dy * dy <= rr then
                 local k = C[r * 128 + c + 1]
-                if k == EARTH or ((k == WOOD or k == PLANK or k == LADDER or k == WALL or k == ROPE) and BURN[r * 128 + c + 1] == 0) then set_cell(c, r, AIR) end
+                if k == EARTH or ((k == WOOD or k == PLANK or k == LADDER or k == WALL or k == ROPE) and BURN[r * 128 + c + 1] == 0) then
+                    set_cell(c, r, AIR)
+                    if c < a then a = c end
+                    b = c
+                end
             end
         end
+        if b >= 0 then for q = r - 1, r + 1 do touch_row(a, q); touch_row(b, q) end end
+    end
+    bulk = 0
+    for r = r0, r1 + 3 do
+        if r < 40 then for c = c0, c1 do set_node(c, r) end end
     end
 end
 
@@ -291,7 +311,8 @@ function find_shot(x, y, team, d, loft)
         local tx, ty, lead, ok = 0, 0, 0, false
         if j <= n then
             local u = them[j]
-            if u.on == 1 and u.free == 0 and u.st < S_TOWER and u.st ~= S_LOADED and u.st ~= S_FIGHT and u.st ~= S_FLUNG and u.st ~= S_PRONE then
+            tx = u.x - x                       -- nearer than the best so far, and on the right side?
+            if tx < best and tx > -best and tx * d >= 0 and u.on == 1 and u.free == 0 and u.st < S_TOWER and u.st ~= S_LOADED and u.st ~= S_FIGHT and u.st ~= S_FLUNG and u.st ~= S_PRONE then
                 ok = true; tx = u.x; ty = u.y
                 if u.st == S_WALK then lead = u.d end
             end
@@ -333,12 +354,13 @@ function loose(x, y, d, team)                  -- let go, at what find_shot() fo
 end
 
 function beset(o)                              -- somebody with balloons to spare is in range, or a shield is upon him
+    local x = o.x
     for j = 1, nu do
         local u = LU[j]
-        if u.on == 1 and u.team == 0 and u.st < S_LOADED and u.y - o.y < 10 and o.y - u.y < 10 then
-            local dx = u.x - o.x
+        local dx = u.x - x
+        if dx < 52 and dx > -52 and u.on == 1 and u.st < S_LOADED and u.y - o.y < 10 and o.y - u.y < 10 then
             if dx < 13 and dx > -13 and u.shield > 0 and u.guard ~= 0 then return true end
-            if dx < 52 and dx > -52 and u.pluck > 1 and not blocked(u.x, o.x, o.y) then
+            if u.pluck > 1 and not blocked(u.x, o.x, o.y) then
                 toss(u.x, u.y - 22, o.x, o.y - 15, 14, 1)
                 return true
             end
@@ -567,18 +589,18 @@ function draw_flying(cam)
             put(P_BALLOON + (gt // 3) % 4, a.px // 16 - cam, a.py // 16)
         end
     end
-    for i = 1, MAXT do
+    for i = 1, ts_hi do
         local b = TS[i]
         if b.on == 1 then toss_xy(b); put(P_BALLOON + (b.t // 2) % 4, bx - cam, by) end
     end
-    for i = 1, MAXF do
+    for i = 1, f_hi do
         local f = F[i]
         if f.on == 1 then
             local x = f.px // 16 - cam
             if x > -60 and x < 700 then put(f.g + f.t // f.sp, x, f.py // 16) end
         end
     end
-    for i = 1, MAXS do
+    for i = 1, w_hi do
         local s = W[i]
         if s.on == 1 then
             local x = s.x - cam

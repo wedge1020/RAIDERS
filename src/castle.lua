@@ -268,7 +268,7 @@ function draw_roof(k, cam)
         if u.on == 1 and u.roof == k and (u.up == k or u.st == S_TOWER and u.at ~= 0 and u.at ~= 3) then
             ioports.gpu.texture = T_BLACK + u.team
             local x, d, g = u.off, -f.d, A_IDLE + (u.t // 7) % N_IDLE
-            if u.st == S_SOAK then g = unit_frame(u)
+            if u.st == S_SOAK then g = unit_frame(u, 0)
             elseif u.at == 1 then
                 if u.i == f.u then if f.t > 10 then g = A_THROW + throw_at(f.t - 10) else g = A_GUARD end
                 else q = q + 1; x = x + (q % 2 * 14 - 7) * f.d end

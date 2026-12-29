@@ -31,13 +31,14 @@ end
 
 function units_clear()
     for i = 1, MAXU do U[i].on = 0 end
-    na = 0; nu = 0; nr = 0
+    na = 0; nu = 0; nr = 0; roster = 1
 end
 
 function unit_new(team, x, y, d, n)
     for i = 1, MAXU do
         local u = U[i]
         if u.on == 0 then
+            roster = 1
             u.on = 1; u.team = team; u.st = S_WALK; u.t = 0; u.x = (x >> 3) * 8 + 4; u.y = y; u.dy = y; u.d = d
             u.tx = u.x; u.ty = y; u.sub = 0; u.fell = 0; u.soft = 0; u.n = n
             u.plan = P_HOME; u.ord = 0; u.job = 0; u.role = 0; u.load = 0; u.pluck = 1; u.foe = 0; u.wait = 0; u.bricks = 0; u.run = 0; u.free = 0; u.spent = 0; u.roof = 0; u.off = 0; u.up = 0
@@ -55,7 +56,7 @@ function gone(u)                               -- caught: one man fewer
 end
 
 function held(u)                               -- and now he sits in the other side's prison
-    u.on = 0
+    u.on = 0; roster = 1
     if u.team == 0 then n_held = n_held + 1 else r_held = r_held + 1 end
 end
 
@@ -149,11 +150,15 @@ end
 -- one foot over the edge, or just coming up over it: he hangs on to the rope (or ladder), he
 -- does not stroll out into the air.  1 going out, -1 coming in, 0 neither
 function on_edge(u)
-    if u.st ~= S_WALK or u.x == u.tx and u.y == u.ty then return 0 end
-    local c, r = u.tx >> 3, u.ty >> 3
+    if u.st ~= S_WALK then return 0 end
+    local tx, ty = u.tx, u.ty
+    if u.x == tx and u.y == ty then return 0 end
+    local c, d = tx >> 3, u.d
+    if CLIMB[c + 2] == 0 and CLIMB[c - d + 2] == 0 then return 0 end      -- no rope here, nor ever was: that is nearly everywhere
+    local r = ty >> 3
     if not solid(c, r) and climbable(c, r) then return 1 end
-    c = c - u.d
-    if solid(u.tx >> 3, r) and not solid(c, r) and climbable(c, r) then return -1 end
+    c = c - d
+    if solid(tx >> 3, r) and not solid(c, r) and climbable(c, r) then return -1 end
     return 0
 end
 
@@ -383,13 +388,16 @@ function do_chop(u)
     end
 end
 
--- who is on the field right now, in order: LA everybody, LU ours, LR theirs.  Made once a
--- tick; whoever goes off during it still has to be asked for u.on
+-- who is on the field right now, in order: LA everybody, LU ours, LR theirs.  Looked at once a
+-- tick, and made again if roster says so; whoever goes off during it still has to be asked for u.on
 LA, LU, LR = {}, {}, {}
 for i = 1, MAXU do LA[i] = 0; LU[i] = 0; LR[i] = 0 end
 na, nu, nr = 0, 0, 0
+roster = 1                      -- somebody has come or gone since the last time: whoever changes u.on sets it
 
 function roll_call()
+    if roster == 0 then return end
+    roster = 0
     na = 0; nu = 0; nr = 0
     for i = 1, MAXU do
         local u = U[i]
@@ -484,11 +492,12 @@ function meetings()                            -- every rival picks on the neare
         local b = LR[j]
         if b.on == 1 and b.free == 0 and free_to_fight(b.st) then
             local best, a = 999, nil
-            for i = 1, nu do
+            local x = b.x
+            for i = 1, nu do                   -- most are far away: so that is asked first, and here
                 local v = LU[i]
-                if v.on == 1 and v.free == 0 and free_to_fight(v.st) and touching(v, b) then
-                    local q = v.x - b.x
-                    if q < 0 then q = -q end
+                local q = v.x - x
+                if q < 0 then q = -q end
+                if q < RANGE and v.on == 1 and v.free == 0 and free_to_fight(v.st) and touching(v, b) then
                     if carries(v) > 0 then q = q + 100 end
                     if q < best and not wall_between(v, b) then best = q; a = v end
                 end
@@ -529,11 +538,10 @@ function mate(u)                               -- whoever has the other end of t
     return nil
 end
 
-function unit_frame(u)
+function unit_frame(u, e)                      -- e: on_edge(u)
     local st, t = u.st, u.t
     if over == 1 and st < S_POST and u.team == 0 then return A_CHEER + (play_t // 4 + u.n * 3) % N_CHEER end
     if st == S_WALK then
-        local e = on_edge(u)
         if e ~= 0 then
             local c = u.tx >> 3
             if e < 0 then c = c - u.d end
@@ -632,7 +640,7 @@ end
 -- so at the top he hangs HANG lower than his node says; the lead is made up further down
 HANG = 22
 
-function draw_at(u)
+function draw_at(u, e)                         -- e: on_edge(u)
     at_x = u.x; at_y = u.dy
     if u.st == S_CLIMB then
         local c, r = u.x >> 3, u.y >> 3
@@ -645,7 +653,6 @@ function draw_at(u)
         if q < 0 then q = 0 end
         if q < len then at_y = u.y + HANG - HANG * q // len end
     elseif u.st == S_WALK then
-        local e = on_edge(u)
         if e == 0 then return end
         local c, r = u.tx >> 3, u.ty >> 3
         if e < 0 then c = c - u.d end
@@ -660,11 +667,14 @@ function draw_team(team, cam)
     ioports.gpu.texture = T_BLACK + team
     for i = 1, na do
         local u = LA[i]
-        if u.on == 1 and u.team == team and u.st ~= S_TOWER and u.up == 0 then
-            draw_at(u)
-            local x = at_x - cam
+        local x, st = u.x - cam, u.st
+        if x > -40 and x < 680 and u.team == team and u.on == 1 and st ~= S_TOWER and u.up == 0 then
+            local e = 0
+            if st == S_WALK then e = on_edge(u) end
+            draw_at(u, e)
+            x = at_x - cam
             if x > -24 and x < 664 then
-                local st, y = u.st, at_y
+                local y = at_y
                 if st == S_LOADED then y = u.by; x = x - u.d * 24 end
                 if st == S_HOP and u.t > 50 then alpha(255 - (u.t - 50) * 12)
                 elseif st == S_SPLASH then
@@ -675,9 +685,9 @@ function draw_team(team, cam)
                 if st == S_CLIMB then
                     local w = wall_side(u)
                     if w ~= 0 then d = w end
-                elseif st == S_WALK and on_edge(u) > 0 then d = -d
+                elseif e > 0 then d = -d
                 elseif st < S_THROW and u.shield > 0 and u.guard ~= 0 then d = u.guard end
-                put_d(unit_frame(u), x, y, d)
+                put_d(unit_frame(u, e), x, y, d)
                 if st == S_HOP or st == S_SPLASH then opaque() end
             end
         end
@@ -688,8 +698,18 @@ function draw_marks(cam)                       -- how many balloons he has, if i
     ioports.gpu.texture = T_PROPS
     for i = 1, na do
         local u = LA[i]
-        if u.on == 1 and u.st < S_TOWER and u.pluck > 1 then
-            for k = 1, u.pluck do put(P_DROP, u.x - cam - u.pluck * 4 - 4 + k * 8, u.dy - 35) end
+        local n = u.pluck
+        if n > 1 and u.on == 1 and u.st < S_TOWER then
+            local x = u.x - cam - n * 4 + 4
+            if x > -40 and x < 680 then
+                ioports.gpu.region = P_DROP
+                ioports.gpu.y = u.dy - 35
+                for k = 1, n do
+                    ioports.gpu.x = x
+                    ioports.gpu.draw()
+                    x = x + 8
+                end
+            end
         end
     end
 end

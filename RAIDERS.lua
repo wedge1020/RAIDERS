@@ -1,5 +1,5 @@
 --#title "RAIDERS"
---#version "4.2"
+--#version "4.3"
 --#int
 --#texture T_BLACK  "assets/figures_black.png"
 --#texture T_WHITE  "assets/figures_white.png"

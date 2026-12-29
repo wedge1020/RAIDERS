@@ -28,6 +28,7 @@ end
 function begin_level(n, demo, free)
     free_on = free
     level_start(n, demo)
+    if system.cycles() > FULL // 4 then system.wait() end      -- the first picture has a frame of its own
     song_for(n)
     screen_go(SCR_INTRO)
 end
@@ -241,6 +242,11 @@ function intro_frame()                         -- look from their keep back to o
         cam = cam + e
     end
     draw_world()
+    if level <= NLEV then                      -- its number, on a tab; the endless raid's places have none
+        local w = text_w(P_FONTSP, TX[X_NUMBER]) + number_w(P_FONTSP, level)
+        rectfill(320 - w // 2 - 12, 53, 320 + w // 2 + 12, 74, rgba(18, 17, 15))
+        number(P_FONTSP, text(P_FONTSP, 320 - w // 2, 56, TX[X_NUMBER]), 56, level)
+    end
     sheet(90, 74, 460, 124)
     text_c(P_FONTBI, 320, 84, TX[X_LEVEL + level * 3 - 3])
     text_c(P_FONTSI, 320, 118, TX[X_LEVEL + level * 3 - 2])
@@ -278,7 +284,9 @@ function play_frame()
         sim_tick()
     end
     if demo_on == 0 then aim_tick() end
+    -- a picture that does not fit into what is left of this frame waits for the next one: half of it would flicker
     local drawn = system.cycles()
+    if drawn + draw_cost + draw_cost // 16 > FULL * 96 // 100 then system.wait(); drawn = 0 end
     if demo_on == 1 then
         -- watch whoever was sent out last, or the flag
         local best = cur_x

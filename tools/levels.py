@@ -3,6 +3,7 @@
 
 A level is a grid of 128 x 40 cells of 8 px (1024 x 320 px).  Cell kinds:
   +10 inside a castle: its back wall shows where earth or wood is gone
+  +20 (only in levels.csv) somebody can stand on it: a node of src/path.lua
   0 air   1 earth (dig, bash, blast, boulder)   2 stone (nothing hurts it)
   3 wood (burns)   4 a ladder laid flat (burns)   5 moat (splash)
 
@@ -743,6 +744,9 @@ FIELDS = ("bg song n quota gold time stones chase guards phys hx hy hd kx ky kd 
           "again most held rheld jx jy jd endless h2x h2y h2d h2n r2x r2y r2d r2n moat moatx moatw px py")
 LISTS = "jobs roofs kit spots obj sol bats"
 
+def stands(g, c, r):                   # a floor with three cells of air over it: node_calc() in src/path.lua, for a level nobody has touched
+    return 0 < c < W - 1 and r > 2 and 0 < g[r][c] < MOAT and not any(g[r - k][c] for k in (1, 2, 3))
+
 def ceilings(l):                       # (row, column, height) of open wall with a ceiling over it
     for r in range(2, 34):
         for k in range(3, 124):
@@ -762,8 +766,8 @@ def main():
     os.makedirs(os.path.join(ROOT, "assets"), exist_ok=True)
     with open(os.path.join(ROOT, "assets", "levels.csv"), "w") as f:
         for l in L:
-            for row, room in zip(l.g, l.inside):
-                f.write(",".join(str(k + 10 * i) for k, i in zip(row, room)) + "\n")
+            for r, (row, room) in enumerate(zip(l.g, l.inside)):
+                f.write(",".join(str(k + 10 * i + 20 * stands(l.g, c, r)) for c, (k, i) in enumerate(zip(row, room))) + "\n")
     # Everything else about a level: one long row of numbers in ROM, first where each level's begin.
     # FIELDS says what follows what; src/level_data.lua, which reads them, is written from it too
     data = []

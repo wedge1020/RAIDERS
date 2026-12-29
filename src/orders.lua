@@ -34,7 +34,7 @@ end
 
 -- whoever is only on his way home can be given the next order where he is --------------------
 function spare(u, j)                           -- can u, out there, take on job j?
-    if u.on == 0 or u.team == 1 or u.plan ~= P_HOME or u.ord > 0 or u.load > 0 or u.run > 0 then return false end
+    if u.plan ~= P_HOME or u.on == 0 or u.team == 1 or u.ord > 0 or u.load > 0 or u.run > 0 then return false end
     if u.st ~= S_WALK and u.st ~= S_IDLE and u.st ~= S_CLIMB then return false end
     if u.spent > 0 and (j == J_GUARD or j == J_ATTACK) then return false end       -- has to go in for balloons
     return carries(u) == 0
@@ -45,6 +45,13 @@ function hands(j)                              -- how many could be sent, at hom
     if j == J_LADDER and n == 0 then return 0 end          -- the ladders are at home
     for k = 1, nu do if spare(LU[k], j) then n = n + 1 end end
     return n
+end
+
+function anybody(j)                            -- hands(j) > 0
+    if men_home > 0 then return true end
+    if j == J_LADDER then return false end
+    for k = 1, nu do if spare(LU[k], j) then return true end end
+    return false
 end
 
 function has_gear(j)                           -- one who is bringing home what j needs: his number, or 0
@@ -144,6 +151,31 @@ function gap(c, r)                             -- cells of nothing between the e
     return 0
 end
 
+-- a ladder laid from the edge (c, r) over n cells.  Whoever points anywhere at a gap, from edge to edge and
+-- from a man's height down to the floor, means the gap: not a step in the side of a crater, two cells high
+function bridge(c, r, n, x, y)
+    for k = 1, 4 do                            -- two ledges down in a crater: over the top is what gets anybody across
+        local a = c
+        while c - a <= LONG and not solid(a, r - k) do a = a - 1 end
+        if node_at(a, r - k) == 1 then
+            local g = gap(a, r - k)
+            if g > n and a + g > c + n - 1 then bridge(a, r - k, g, x, y); return end
+        end
+    end
+    local a = c * 8 + 4
+    local e, m, q = a + 8 + n * 8, x, y - r * 8 + 4
+    if x >= a - 16 and x <= e + 16 and y >= r * 8 - 20 and y <= r * 8 + 12 then
+        q = q * q - 1000                       -- better than any other place, except another gap that is nearer
+        if q >= sp_q then return end
+        sp_q = q
+    else
+        if m < a then m = a elseif m > e then m = e end
+        if not better(m, r * 8) then return end
+    end
+    sp_c = c; sp_r = r; sp_d = 1; sp_c2 = c + n + 1; sp_r2 = r; sp_h = 0
+    sp_x = a + 4 + n * 4; sp_y = r * 8         -- the mark goes in the middle
+end
+
 function diggable(c, r, d)                     -- earth or wall straight ahead of the node (c, r)?
     local e, some = c + d, false
     if e < 2 or e > 125 or node_at(e, r) == 1 or node_at(e, r - 1) == 1 or node_at(e, r + 1) == 1 then return false end
@@ -202,16 +234,24 @@ function spot(j, x, y, team)
     end
     local w = 7
     if j == J_LADDER then w = 12 end
-    for c = c0 - w, c0 + w do
-        for r = r0 - 6, r0 + 6 do
-            if node_at(c, r) == 1 and solid(c, r) then
+    local a, b, top, low = c0 - w, c0 + w, r0 - 6, r0 + 6
+    if a < 0 then a = 0 end
+    if b > 127 then b = 127 end
+    if top < 0 then top = 0 end
+    if low > 39 then low = 39 end
+    for c = a, b do
+        for r = top, low do
+            if NODE[r * 128 + c + 1] == 1 and solid(c, r) then
                 local cx, cy = c * 8 + 4, r * 8 - 14
                 if j < J_ROPE then
                     if better(cx, cy) then sp_c = c; sp_r = r; sp_d = 1 end
                 elseif j == J_ROPE or j == J_LADDER then
                     if j == J_LADDER then
                         local n = gap(c, r)
-                        if n > 1 and better(cx + 4 + n * 4, cy + 14) then sp_c = c; sp_r = r; sp_d = 1; sp_c2 = c + n + 1; sp_r2 = r; sp_h = 0 end
+                        if n > 1 then bridge(c, r, n, x, y) end
+                        n = 1                              -- and the same gap seen from its other side
+                        while n < LONG + 2 and not solid(c - n, r) do n = n + 1 end
+                        if n > 2 and node_at(c - n, r) == 1 and gap(c - n, r) == n - 1 then bridge(c - n, r, n - 1, x, y) end
                     end
                     for d = -1, 1, 2 do
                         local long = ROPELEN
@@ -249,9 +289,13 @@ function spot(j, x, y, team)
     if j == J_ROPE or j == J_LADDER then
         local long = ROPELEN
         if j == J_LADDER then long = LONG end
-        for c = c0 - 4, c0 + 4 do
-            for r = r0 - 7, r0 - long, -1 do
-                if node_at(c, r) == 1 and solid(c, r) then
+        a = c0 - 4; b = c0 + 4; top = r0 - long
+        if a < 0 then a = 0 end
+        if b > 127 then b = 127 end
+        if top < 0 then top = 0 end
+        for c = a, b do
+            for r = r0 - 7, top, -1 do
+                if NODE[r * 128 + c + 1] == 1 and solid(c, r) then
                     for d = -1, 1, 2 do
                         local h = hang(c, r, d, long)
                         if h > 1 and (r + h) * 8 > y and node_at(c + d, r + h) == 1 and better(c * 8 + 4 + d * 8, y) then
@@ -381,12 +425,12 @@ function order_tick(i)
         end
         if sp_c > 0 and (sp_c ~= o.c or sp_r ~= o.r) then o.c = sp_c; o.r = sp_r; order_flood(i) end
     end
-    local left = 0
-    for k = 1, na do
+    if o.out < o.crew then return end
+    for k = 1, na do                           -- all of them are out: as long as one is still at it the order stands
         local u = LA[k]
-        if u.on == 1 and u.ord == i and u.st < S_LOST then left = left + 1 end
+        if u.ord == i and u.on == 1 and u.st < S_LOST then return end
     end
-    if o.out >= o.crew and left == 0 then o.on = 0; FD[i].on = 0 end
+    o.on = 0; FD[i].on = 0
 end
 
 function send(i)                               -- the next of the crew out of the door
@@ -412,7 +456,7 @@ function recall(u)                             -- B: come home
 end
 
 function go_in(u)                              -- through our own door
-    u.on = 0
+    u.on = 0; roster = 1
     men_home = men_home + 1
     stow(u)
 end
@@ -827,9 +871,10 @@ function draw_works(cam)                       -- behind the raiders: hooks, hea
     end
     for i = 1, na do
         local u = LA[i]
-        if u.on == 1 and u.st < S_LOST then
+        local st, ladder = u.st, u.ladder
+        if (st == S_THROW or st == S_LADDER or st == S_AUGER or ladder > 0) and u.on == 1 and st < S_LOST then
             local x = u.x - cam
-            if u.st == S_THROW and u.t > 27 and u.t < 47 then      -- the hook on its way, paying out rope
+            if st == S_THROW and u.t > 27 and u.t < 47 then      -- the hook on its way, paying out rope
                 local o = ORD[u.ord]
                 local hx, hy = o.c * 8 + 4 + o.d * 4 - cam, o.r * 8
                 local k, fx, fy = u.t - 27, x + u.d * 6, u.dy - 24
@@ -838,14 +883,14 @@ function draw_works(cam)                       -- behind the raiders: hooks, hea
                     put(P_ROPE, fx + (hx - fx) * m // 19 - 2, fy + (hy - fy) * m // 19 - m * (19 - m) // 6)
                 end
                 put_d(P_HOOK, fx + (hx - fx) * k // 19, fy + (hy - fy) * k // 19 - k * (19 - k) // 6, -u.d)
-            elseif u.st == S_LADDER then draw_heave(u, ORD[u.ord], x)
-            elseif u.ladder > 0 and u.role < 2 then                -- one ladder, two men
+            elseif st == S_LADDER then draw_heave(u, ORD[u.ord], x)
+            elseif ladder > 0 and u.role < 2 then                  -- one ladder, two men
                 local v = mate(u)
                 local mx, my = u.x, u.dy
                 if v then mx = (u.x + v.x) // 2; my = (u.dy + v.dy) // 2
                 elseif u.ord > 0 and ORD[u.ord].out < ORD[u.ord].crew then mx = u.x - u.d * 44 end             -- the other is still indoors
                 put(P_LADDER, mx - cam - 56, my - 31 - ((u.x >> 3) & 1))
-            elseif u.st == S_AUGER then
+            elseif st == S_AUGER then
                 local h = u.bricks * 8 + (u.t % 26) * 8 // 26
                 if h > 64 then h = 64 end
                 if h > 0 then

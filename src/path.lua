@@ -6,7 +6,7 @@
 -- simply walks downhill.  One field is filled at a time, a few nodes a tick, so a change of
 -- ground costs a moment of head scratching and never a dropped frame.
 
-NODE, Q = {}, {}
+NODE, Q, FROM = {}, {}, {}
 FD = {}
 NORD = 10                       -- fields 1..8 our orders, 9..10 theirs, then the standing ones:
 FH, FG, FR, FC, FP = 11, 12, 13, 14, 15        -- home, their doors, our flag, their flag, our flag's place
@@ -21,6 +21,11 @@ function path_init()
         FD[k] = { v = v, s = 1, on = 0, st = 0, ver = 0, cross = 0, n = 0, c = { 0, 0, 0, 0 }, r = { 0, 0, 0, 0 } }
     end
     stamp = 0
+    for r = 0, 39 do                           -- the bits of FLOORS for the rows somebody could drop to row r from
+        local w = 0
+        for h = 2, DROP do if r >= h then w = w | 1 << ((r - h) >> 1) end end
+        FROM[r + 1] = w
+    end
 end
 
 function climbable(c, r)
@@ -49,9 +54,15 @@ function fields_clear()                        -- for a new level; ground_load h
     for k = 1, FP do FD[k].on = 0; FD[k].st = 0 end
 end
 
+function set_node(c, r)
+    local e = node_calc(c, r)
+    NODE[r * 128 + c + 1] = e
+    if e == 1 then FLOORS[c + 2] = FLOORS[c + 2] | 1 << (r >> 1) end
+end
+
 function nodes_near(c, r)                      -- cell c, r has changed
     for k = r, r + 3 do
-        if k < 40 then NODE[k * 128 + c + 1] = node_calc(c, k) end
+        if k < 40 then set_node(c, k) end
     end
     ver = ver + 1; ver_t = gt
 end
@@ -70,8 +81,9 @@ function field_seed(f, c, r)
     if f.n < 4 then f.n = f.n + 1; f.c[f.n] = c; f.r[f.n] = r end
 end
 
-function push(c, r)
-    local i = r * 128 + c + 1
+function push(c, r) push_at(r * 128 + c + 1) end
+
+function push_at(i)
     local n = NODE[i]
     if n == 0 or (n == 2 and pcross == 0) then return end
     if pv[i] >= ps then return end
@@ -115,10 +127,15 @@ function path_tick()
         if qh > qt then f.st = 3; busy = 0; return end
         local i = Q[qh]
         qh = qh + 1
-        local c, r = (i - 1) % 128, (i - 1) // 128
+        local c, r = (i - 1) & 127, (i - 1) >> 7
         pd = pv[i] - ps + 1
-        if r > 0 and r < 39 then
-            push(c - 1, r); push(c + 1, r); push(c - 1, r - 1); push(c + 1, r - 1); push(c - 1, r + 1); push(c + 1, r + 1)
+        if r > 0 and r < 39 then               -- most of these are no nodes: ask here, that is cheaper than a call
+            if NODE[i - 1] ~= 0 then push_at(i - 1) end
+            if NODE[i + 1] ~= 0 then push_at(i + 1) end
+            if NODE[i - 129] ~= 0 then push_at(i - 129) end
+            if NODE[i - 127] ~= 0 then push_at(i - 127) end
+            if NODE[i + 127] ~= 0 then push_at(i + 127) end
+            if NODE[i + 129] ~= 0 then push_at(i + 129) end
         end
         local k = C[i]
         if (k == LADDER or k == ROPE) and r < 39 then push(c, r + 1) end
@@ -126,7 +143,7 @@ function path_tick()
             local a = C[i - 128]
             if a == LADDER or a == ROPE then push(c, r - 1) end
         end
-        if (k > 0 and k < 5) or k == WALL then             -- who could drop onto it?
+        if (FLOORS[c + 1] | FLOORS[c + 3]) & FROM[r + 1] ~= 0 and ((k > 0 and k < 5) or k == WALL) then      -- who could drop onto it?
             local j = i - 128 * 4
             if j > 0 and C[j] == AIR then
                 for h = 2, DROP do

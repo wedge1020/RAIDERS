@@ -118,7 +118,7 @@ function draw_flags(cam)                       -- behind the raiders; those at b
         if f.st == F_CARRIED then
             local u = U[f.u]
             show = u.st ~= S_TOWER
-            draw_at(u)
+            draw_at(u, on_edge(u))
             x = at_x - cam - u.d * 4
             y = at_y - 9 - ((u.x >> 2) & 1)
             if u.st == S_LOADED then x = x - u.d * 24; y = u.by - 9 end

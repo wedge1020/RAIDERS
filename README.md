@@ -11,19 +11,6 @@ page the rivals bring gear of their own, and there is often a second front on
 another floor. The second page is the long way round: bigger raids, more
 floors, dungeons to empty, and no clock.
 
-**[Play it in your browser](https://wedge1020.github.io/RAIDERS/)**, with nothing to install.
-
-[![RAIDERS](docs/screenshots/title.png)](https://wedge1020.github.io/RAIDERS/)
-
-| | |
-|---|---|
-| ![Raiders climb a wall between the two castles](docs/screenshots/fort.png) | ![A raider flies from a catapult over the moat](docs/screenshots/catapult.png) |
-| Hold the Fort: over the wall, all of them at once | Burning Bridges: the quick way across |
-| ![Freed prisoners run through a dungeon](docs/screenshots/dungeon.png) | ![Fights on two floors](docs/screenshots/fronts.png) |
-| The Dungeon: everybody out | The Whole Orchestra: trouble on two floors |
-| ![Rivals guard the roof of their keep](docs/screenshots/keep.png) | ![The map, with the stars won so far](docs/screenshots/map.png) |
-| The Handle Is Inside: and so are they | The map: 64 levels, up to three stars each |
-
 ## Playing
 
 Nobody marches. Point at a spot, choose an order and press A: its crew comes
@@ -48,7 +35,7 @@ no way there they say so, and nothing is spent.
 | Slinger | 1 | stays there and shoots balloons at the nearest rival within 25 cells: flat if he can, over the top if he must |
 | Shield | 1 | stays there, shield in front or overhead, whichever balloon or rock lands first. One thing at a time: one in front and one from above together get him, and so do two rivals. He shoves off slingers and catapult crews he walks up to |
 | Hook | 1 | throws a hook up a wall and climbs, or hooks the edge and goes down: the same order, up to 18 cells. The rope stays, for anybody |
-| Ladder | 2 | carried between them; laid over a gap or raised at a wall (14 cells at most). It stays, and it burns |
+| Ladder | 2 | carried between them; laid over a gap or raised at a wall (14 cells at most). Pointing at a gap, or at either edge of it, lays it across. It stays, and it burns |
 | Dig | 3 | one picks a tunnel through earth, one carries what falls to a heap, one takes it home, where it is stones. Our own walls can be dug up again too |
 | Auger | 1 | twists a hole through the floor, up to 8 cells deep, and falls through |
 | Wall | 2 | four cells of wall for four stones. Rivals have to hack through it |
@@ -163,11 +150,6 @@ of 31, for v32emu and v32sim. The stock emulator does not take it. Long sounds
 would become Ogg Vorbis (`PACKFLAGS=--lossy=vorbis`), but RAIDERS has none: its
 music is played by V32SYNTH from short waves, so nothing is lost.
 
-The web page is `web/index.html`. A push to `main` that changes it, its two
-pictures or `bin/RAIDERS.v32z` publishes it again (`.github/workflows/pages.yml`).
-It plays that file as it is committed, so after a change to the game: `make`,
-then commit `bin/RAIDERS.v32z` too. It is the only thing in `bin/` that git keeps.
-
 Most will  not need to continue  to these following steps.  They are more
 for testing, and management of assets.
 
@@ -233,6 +215,12 @@ over a plan of the level: the way to tune one.
   painted over with  the earth, the sky or the  castle wall behind  them, as
   runs kept  per row and  made again only when a row changes
   (`src/ground.lua`).
+
+- **A frame is enough.** The ground of a level is read a few rows a frame, so
+  that the music goes on; what could be asked of everybody on the field is asked
+  only when it matters (`roll_call`, `on_edge`, `look_over`). A picture that would
+  not fit into what is left of a frame is drawn in the next one, whole: a frame
+  late, but it does not flicker. `X` hurries only as far as there is time.
 
 - **No memory is  used while playing.** Everything comes  from pools made
   at the start; there is no collector. Starting a level takes a few hundred

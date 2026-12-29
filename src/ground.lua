@@ -16,14 +16,16 @@ AIR, EARTH, STONE, WOOD, PLANK, MOAT, LADDER, WALL, ROPE = 0, 1, 2, 3, 4, 5, 6, 
 C = {}                          -- kind of every cell, [r * 128 + c + 1]
 HOLE = {}                       -- 0 untouched, 1 dug earth, 2 burnt wood, 3 either, inside a castle
 BURN = {}                       -- burning now
-OVER = {}                       -- while a level is loaded: cells of air above this one, for every column
+FLOORS = {}                     -- per column c, at c + 2: a bit for every two rows with a floor in them (src/path.lua); a bit too many does no harm
+CLIMB = {}                      -- the same way: 1 if there has been a ladder or a rope in that column
+rows_dirty = 0                  -- 1: some RD is
 RL, RN, RD, RLO, RHI = {}, {}, {}, {}, {}  -- per row: runs, words used, dirty, changed span
 FCOL, FROW, FAGE = {}, {}, {}         -- fires: column, row, age
 MAXFIRE = 96
 
 function ground_init()
     for i = 1, 5120 do C[i] = 0; HOLE[i] = 0; BURN[i] = 0 end
-    for c = 1, 128 do OVER[c] = 0 end
+    for c = 1, 130 do FLOORS[c] = 0; CLIMB[c] = 0 end
     for r = 1, 40 do RL[r] = {}; RN[r] = 0; RD[r] = 0; RLO[r] = 127; RHI[r] = 0 end
     for i = 1, MAXFIRE do FCOL[i] = 0; FROW[i] = 0; FAGE[i] = -1 end
 end
@@ -49,20 +51,22 @@ function ground_pieces(n)                      -- a region whose hot spot is whe
     end
 end
 
+LOAD_MOST = 180000              -- cycles of a frame that reading a level may use
+
 function ground_load(n)
     ground_pieces(n)
     ground_top = (n - 1) * 40
     local i, top = 1, (n - 1) * 40
-    for c = 1, 128 do OVER[c] = 0 end
+    for c = 1, 130 do FLOORS[c] = 0; CLIMB[c] = 0 end
     for r = 0, 39 do
-        for c = 0, 127 do
-            local k, up = tilemap.get(GRID, c, top + r) % 10, 0      -- 10 and up: inside a castle
-            C[i] = k
-            local e = 0                        -- a node (src/path.lua)?  node_calc says the same, but asks much longer
-            if k == AIR then up = OVER[c + 1] + 1
-            elseif k < MOAT and OVER[c + 1] > 2 and c > 0 and c < 127 then e = 1 end
-            OVER[c + 1] = up
-            NODE[i] = e
+        if system.cycles() > LOAD_MOST then system.wait() end      -- the rest in the next frame: the music goes on meanwhile
+        local bit = 1 << (r >> 1)
+        for c = 0, 127 do                      -- most cells are what they were in the last level, and asking is cheaper than telling
+            local k, e = tilemap.get(GRID, c, top + r), 0      -- + 10: inside a castle, + 20: a node (src/path.lua)
+            if k > 19 then e = 1; FLOORS[c + 2] = FLOORS[c + 2] | bit end
+            k = k % 10
+            if C[i] ~= k then C[i] = k end
+            if NODE[i] ~= e then NODE[i] = e end
             i = i + 1
         end
         for c = RLO[r + 1], RHI[r + 1] do HOLE[r * 128 + c + 1] = 0 end          -- only what the last level has changed
@@ -71,7 +75,8 @@ function ground_load(n)
     for i = 1, MAXFIRE do
         if FAGE[i] >= 0 then BURN[FROW[i] * 128 + FCOL[i] + 1] = 0; FAGE[i] = -1 end
     end
-    n_fire = 0
+    if system.cycles() > LOAD_MOST // 2 then system.wait() end         -- there is more to a level than its ground
+    n_fire = 0; rows_dirty = 0
     fields_clear()
 end
 
@@ -91,11 +96,13 @@ end
 function touch_row(c, r)
     if r >= 0 and r < 40 then
         r = r + 1
-        RD[r] = 1
+        RD[r] = 1; rows_dirty = 1
         if c < RLO[r] then RLO[r] = c end
         if c > RHI[r] then RHI[r] = c end
     end
 end
+
+bulk = 0                        -- 1: many cells in one go; crater() sees to the rows and the nodes itself, once
 
 function set_cell(c, r, k)
     local i = r * 128 + c + 1
@@ -104,9 +111,11 @@ function set_cell(c, r, k)
     if k == AIR then
         if old == EARTH then HOLE[i] = 1 end
         if old == WOOD then HOLE[i] = 2 end
-        if (old == EARTH or old == WOOD) and tilemap.get(GRID, c, ground_top + r) > 9 then HOLE[i] = 3 end
+        if (old == EARTH or old == WOOD) and tilemap.get(GRID, c, ground_top + r) // 10 % 2 == 1 then HOLE[i] = 3 end
     end
     C[i] = k
+    if k == LADDER or k == ROPE then CLIMB[c + 2] = 1 end
+    if bulk == 1 then ver = ver + 1; ver_t = gt; return end
     touch_row(c, r); touch_row(c, r - 1); touch_row(c, r + 1)
     nodes_near(c, r)
 end
@@ -194,6 +203,7 @@ function rebuild_row(r)
 end
 
 function ground_update_rows()                  -- at most three rows a frame
+    if rows_dirty == 0 then return end
     local left = 3
     for r = 1, 40 do
         if RD[r] == 1 then
@@ -202,6 +212,7 @@ function ground_update_rows()                  -- at most three rows a frame
             if left == 0 then return end
         end
     end
+    rows_dirty = 0
 end
 
 function draw_ground(cam)

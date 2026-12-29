@@ -33,7 +33,7 @@ function rule_tests()
     for i = 1, 900 do tick(1); if FL[1].st == F_CARRIED and r.st == S_WALK then break end end
     tick(80); T[1] = FL[1].st
     local g = man(0, r.x + 50, P_STAY); g.pluck = 3; tick(120); T[2] = FL[1].st; local lx = FL[1].x
-    g.on = 0; men_home = 3
+    g.on = 0; roster = 1; men_home = 3
     tick(200); T[3] = FL[1].st; if FL[1].x ~= lx then T[3] = 99 end
     order_give(J_CLAIM, lx, 226, 0); tick(900); T[4] = FL[1].st * 100 + ours_out()
     fresh(8); order_give(J_CLAIM, 900, 226, 0); tick(60); FL[2].st = F_LYING; FL[2].x = 700; r = man(1, 900, P_CHASE); tick(800); T[5] = FL[2].st
@@ -99,10 +99,16 @@ function rule_tests()
     fresh(8); men_home = 2; r_held = 5; r = man(1, 100, P_RAID); for i = 1, 900 do tick(1); if FL[1].st == F_CARRIED and r.st == S_WALK then break end end
     tick(200); T[38] = r_held * 10 + FL[1].st
     fresh(8); n_held = 2; n_lost = 2; men_home = men_home - 2; g = man(0, 700, P_HOME); flag_take(2, g.i); tick(30); T[39] = n_held * 10 + FL[2].st
+    fresh(29); explode(596, 160); tick(8)       -- wherever one points at the crater: across it, not at the step in its side
+    for k = 0, 3 do
+        local x = 536
+        if k == 1 then x = 548 elseif k == 2 then x = 600 elseif k == 3 then x = 660 end
+        if spot(J_LADDER, x, 150, 0) and sp_h == 0 and sp_c2 - sp_c > 10 then T[40] = T[40] + 1 end
+    end
     test_end()
 end
 T = {}
-for i = 1, 39 do T[i] = 0 end
+for i = 1, 40 do T[i] = 0 end
 '''
 WANT = [("a rival takes our flag", {1}), ("he is stopped and drops it", {2}), ("it stays where it fell", {2}), ("a claim crew walks it home, and goes in", {0}),
         ("their chaser carries theirs back", {0}), ("a shield stops a balloon from the front", {1}), ("it goes up for one from above", {1}),
@@ -115,7 +121,8 @@ WANT = [("a rival takes our flag", {1}), ("he is stopped and drops it", {2}), ("
         ("the nearest man on his way home takes the order", {11}), ("but one who has thrown his balloons goes home first", {1}), ("a crew is made up of him and men from home", {31}), ("after a win nobody throws any more", {101}), ("one ladder: carried from home, helped by whoever is out, and it can be called back", {1102}), ("soaking whoever is at the knots stops it", {6}),
         ("freed rivals march again where the level says so", {21, 22}), ("and stay at home where it does not", {0}), ("without a clock nobody runs out of time", {0}), ("some levels begin with prisoners", {62}),
         ("endless: their flag home is one more of us, one more of them, and on it goes", {1110}), ("free play: every order, no clock, walls from nothing", {111}),
-        ("soaking our man at the knots stops him too", {3}), ("a rival with our flag runs past his friends", {51}), ("taking theirs frees nobody by itself either", {21})]
+        ("soaking our man at the knots stops him too", {3}), ("a rival with our flag runs past his friends", {51}), ("taking theirs frees nobody by itself either", {21}),
+        ("a ladder at a crater goes across it", {4})]
 d = tempfile.mkdtemp(prefix="rules_")
 try:
     out = "".join("    T%d = T[%d]\n" % (i, i) for i in range(1, len(WANT) + 1))

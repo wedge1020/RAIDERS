@@ -29,6 +29,7 @@ function level_start(n, demo)
     flag_home(1); flag_home(2)
     r_late, chasers, watch = 0, 0, 0
     grabbed, stolen = 0, 0             -- when theirs was first taken; ours is gone for good
+    offers()
     castle_load()
     things_load(LV)
     for j = 1, NJOB do job_left[j] = LV.jobs[j]; if free_on == 1 then job_left[j] = -1 end end
@@ -48,6 +49,7 @@ function level_start(n, demo)
     cur_x, cur_y, cur_v = home_x + home_d * 70, home_y - 14, 0
     target, tcata, aimed = 0, 0, 0
     job_show = 0
+    aim_ver = 0
     aim_cost, draw_cost = 0, 0         -- what the last ones took, in cycles
     cam = keep_x - 320
     clamp_cam()
@@ -138,7 +140,7 @@ REST = 300                      -- ticks a freed rival needs by the fire before 
 function waiting() return n_march + r_back - r_out end        -- rivals by their fire who will march
 
 function rival_home(u)                         -- a rival is back at his own door: in some levels he goes again
-    u.on = 0; n_rivals = n_rivals - 1
+    u.on = 0; roster = 1; n_rivals = n_rivals - 1
     if LV.again == 0 then return end
     r_back = r_back + 1
     if r_next < gt + REST then r_next = gt + REST end
@@ -211,8 +213,10 @@ function sim_tick()
     roll_call()
     if demo_on == 1 and over == 0 then solution_tick() end
     fields_tick()
-    for i = 1, MAXU do
-        local u = U[i]
+    local l, n = LA, na
+    if LV.endless == 1 then l = U; n = MAXU end          -- there the freed turn up in the middle of a tick
+    for i = 1, n do
+        local u = l[i]
         if u.on == 1 and (over ~= 1 or u.st >= S_LOADED or u.st == S_FALL or u.team == 1) then unit_tick(u) end
     end
     for i = 1, NORD do if ORD[i].on == 1 then order_tick(i) end end
@@ -287,11 +291,17 @@ function aim_tick()                            -- where the order would be carri
     if tcata > 0 or over > 0 then return end   -- when this frame has the time for it
     aim_late = aim_late + 1
     if aim_late < 3 and job_was == job then return end
+    if job_was == job and aim_cx == cur_x and aim_cy == cur_y and aim_ver == ver and job > J_ATTACK and job ~= J_TORCH then return end      -- nothing has changed
     local t = system.cycles()
     if job_was ~= job then aim_cost = aim_most end                 -- another order may take longer to look up
-    if t + aim_cost + aim_cost // 4 + draw_cost > FULL * 88 // 100 then return end
+    if t + aim_cost + aim_cost // 4 + draw_cost > FULL * 88 // 100 then
+        aim_cost = aim_cost - aim_cost // 16               -- one dear search must not be the last: expect a little less each time
+        if job_was ~= job then aim_most = aim_most - aim_most // 16 end
+        return
+    end
     aim_late = 0
     job_was = job
+    aim_cx = cur_x; aim_cy = cur_y; aim_ver = ver
     aimed = 0
     if spot(job, cur_x, cur_y, 0) then aimed = 1; aim_x = sp_x; aim_y = sp_y end
     t = system.cycles() - t
@@ -300,6 +310,25 @@ function aim_tick()                            -- where the order would be carri
 end
 
 function on_offer(j) return LV.jobs[j] ~= 0 or free_on == 1 or LV.endless == 1 end       -- a card for it at the bottom?
+
+OFFER, HAVE = {}, {}            -- the jobs with a card, in order, and for every job: is there somebody, and something, to do it with?
+for i = 1, NJOB do OFFER[i] = 0; HAVE[i] = false end
+n_offer, look_at = 0, 1
+
+function offers()
+    n_offer = 0
+    for j = 1, NJOB do
+        if on_offer(j) then n_offer = n_offer + 1; OFFER[n_offer] = j end
+        HAVE[j] = supplied(j) and anybody(j)
+    end
+end
+
+function look_over()                           -- that takes asking everybody: so one card a frame, and the chosen one
+    look_at = look_at % n_offer + 1
+    local j = OFFER[look_at]
+    HAVE[j] = supplied(j) and anybody(j)
+    if j ~= job then HAVE[job] = supplied(job) and anybody(job) end
+end
 
 function next_job(d)
     for i = 1, NJOB do
@@ -467,7 +496,7 @@ end
 function draw_card(j, x, on)
     local g, y = P_CARD, 321
     if on then g = P_CARD + 1; y = 318 end
-    local have = supplied(j) and (men_home > 0 or hands(j) > 0)
+    local have = HAVE[j]
     if not have then g = P_CARD + 2 end
     prop(g, x, y)
     if not have then alpha(110) end
@@ -479,14 +508,13 @@ end
 
 function draw_hud()
     prop(P_PANEL, 0, 316)
-    local n, x, w, at = 0, 5, 45, 5
-    for j = 1, NJOB do if on_offer(j) then n = n + 1 end end
-    if n > 8 then w = (376 - 43) // (n - 1) end          -- held like a hand of cards
-    for j = 1, NJOB do
-        if on_offer(j) then
-            if j == job then at = x else draw_card(j, x, false) end
-            x = x + w
-        end
+    local x, w, at = 5, 45, 5
+    if n_offer > 8 then w = (376 - 43) // (n_offer - 1) end          -- held like a hand of cards
+    look_over()
+    for i = 1, n_offer do
+        local j = OFFER[i]
+        if j == job then at = x else draw_card(j, x, false) end
+        x = x + w
     end
     draw_card(job, at, true)
     if job_show > 0 then
@@ -556,7 +584,18 @@ function draw_tug(x, y)
     rectfill(m, y + 1, x + w, y + 15, rgba(250, 247, 238))
     rectfill(x + 4, y + 7, x + w - 4, y + 9, rgba(176, 160, 126))
     local i = x + 8 + (tug % 9)
-    while i < x + w - 5 do rectfill(i, y + 7, i + 2, y + 9, rgba(96, 84, 62)); i = i + 9 end
+    ioports.gpu.texture = -1                   -- the strands: twenty times rectfill(i, y + 7, i + 2, y + 9), at a tenth of the cost
+    ioports.gpu.region = 256
+    ioports.gpu.multiply = rgba(96, 84, 62)
+    ioports.gpu.scaleX = 3.0
+    ioports.gpu.scaleY = 3.0
+    ioports.gpu.y = y + 7
+    while i < x + w - 5 do
+        ioports.gpu.x = i
+        ioports.gpu.draw("zoom")
+        i = i + 9
+    end
+    opaque()
     rectfill(m - 2, y + 3, m + 2, y + 13, rgba(230, 86, 24))
     ioports.gpu.texture = T_PROPS
 end
