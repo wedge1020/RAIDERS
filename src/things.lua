@@ -19,7 +19,7 @@ function things_init()
 end
 
 function things_load(lv)
-    f_hi = 0; w_hi = 0; ts_hi = 0
+    f_hi = 0; w_hi = 0; ts_hi = 0; cata_gt = -1
     for i = 1, MAXO do O[i].k = 0 end
     for i = 1, MAXF do F[i].on = 0 end
     for i = 1, MAXB do B[i].on = 0 end
@@ -227,8 +227,10 @@ function board(u, o)                           -- the way on is through the air
     synth.sfx(tunes.creak)
 end
 
+cata_gt = -1                    -- when a catapult was last looked at again
+
 function cata_tick(o)
-    if o.ver ~= ver and gt - ver_t > 3 then cata_aim(o) end
+    if o.ver ~= ver and gt - ver_t > 3 and cata_gt ~= gt then cata_gt = gt; cata_aim(o) end        -- one a tick: it is a lot of sums
     if o.st == 1 then
         local u = U[o.u]
         if u.on == 0 or u.st ~= S_LOADED then o.st = 0; return end

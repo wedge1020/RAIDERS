@@ -573,8 +573,9 @@ function draw_hud()
         end
     end
     number(P_FONTSP, 612, 338, men_home)
-    ioports.gpu.texture = T_WHITE
-    spr(A_IDLE, 600, 356, 0.72, 0.72)
+    rectfill(589, 334, 610, 358, rgba(246, 241, 230))          -- one of ours, so he is black: on a light card, to be seen
+    ioports.gpu.texture = T_BLACK
+    spr(A_IDLE, 600, 357, 0.72, 0.72)
     local s = clock - gt // 60
     if clock == 0 then s = gt // 60 end        -- nobody is counting: how long it has been
     if s < 0 then s = 0 end
