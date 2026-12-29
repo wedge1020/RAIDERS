@@ -24,7 +24,7 @@ no way there they say so, and nothing is spent.
 | B | call home the raider at the cursor |
 | L, R | choose an order |
 | X (hold) | hurry, three times as fast |
-| Y | freeze; you can still look round and give orders |
+| Y (hold) | everything stops until you let go: the cursor flies, L and R go straight to one castle or the other, and you can give orders |
 | START | pause: go on, start over, **show me how**, retreat |
 
 | Order | Men | |
@@ -129,6 +129,12 @@ at first, they make one if you do not. It is over when they
 get your flag, or when all of you are tied up. The best count of each place is
 kept on the memory card.
 
+22 of the places are **twice as wide** as a level, and in ten of them castles have three, four or
+five floors that people live and fight on: ladders inside, windows to get in by with a hook or a
+harpoon, now and then a cellar. The strip at the top shows all of it, with the part in view marked:
+red dots are yours, white ones theirs, and the two little squares the flags. It fades when the cursor
+is behind it.
+
 ## Free play
 
 X instead of A on the map plays a level with every order, as often as you
@@ -213,8 +219,9 @@ over a plan of the level: the way to tune one.
   neighbours, and when the ground changes the floods run again.
 
 - **All levels share their ground.** Earth, stone, wood and castle walls are
-  sheets as big as the world, and a level is a list of the pieces it shows of
-  them (`assets/pieces.csv`, about forty a level). When a level starts each
+  sheets as big as a level (a wide one begins them again half way), and a level is a list of the pieces it shows of
+  them (`assets/pieces.csv`, some forty a level, and up to four hundred in a wide
+  one, which draws only those in view). When a level starts each
   piece becomes a GPU region, with its hot spot where the world begins; after
   that, drawing one is a region number and a draw. A new level costs no
   texture, only its little picture for the map.
@@ -250,6 +257,9 @@ drawn as a front needs a roof), `guards` (men on theirs),
 `kit` (what rivals carry, in turn), `spots` (where one with a tool puts it to
 use; for an endless place `spots(l, harpoon=[(column, row)], ...)`) and `chase` (how many come after us). Then `make art &&
 make && tools/check.py N`. Always do `make art` after changing the ground: it is
-what updates the pieces. `bats` says how many hang about indoors. Every new level
+what updates the pieces. A wide endless place is a `wide(...)`, 256 columns instead of 128: `castle(l, right, a, b, floors, top)`
+builds one of several floors on the left, or its mirror image on the right, `house` one that is nobody's, `Side(l, 0).rungs(c, r0, r1)`
+puts a ladder in, `stretch` and `twice` make a wide place of a narrow one, and `plan` writes the usual solution. `PLACES` says which
+ones are in the game, and in what order. There is room for 27 wide ones on the texture with the little plans. `bats` says how many hang about indoors. Every new level
 counts in `NLEV` in `src/save.lua`, and 32 of them make a page of the map; an
 endless one is a `place(...)`, comes after all of them, and counts in `NPLACE`.

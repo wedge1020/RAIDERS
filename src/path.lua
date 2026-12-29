@@ -14,10 +14,16 @@ FAR = 4096
 DROP = 11                       -- cells anybody can drop
 
 function path_init()
-    for i = 1, 5120 do NODE[i] = 0; Q[i] = 0 end
+    for i = 1, 10240 do
+        NODE[i] = 0; Q[i] = 0
+        if i & 255 == 0 then breathe() end
+    end
     for k = 1, FP do
         local v = {}
-        for i = 1, 5120 do v[i] = 0 end
+        for i = 1, 10240 do
+            v[i] = 0
+            if i & 511 == 0 then breathe() end
+        end
         FD[k] = { v = v, s = 1, on = 0, st = 0, ver = 0, cross = 0, line = 1, n = 0, c = { 0, 0, 0, 0 }, r = { 0, 0, 0, 0 } }
     end
     stamp = 0
@@ -29,21 +35,21 @@ function path_init()
 end
 
 function climbable(c, r)
-    if c < 0 or c > 127 or r < 0 or r > 39 then return false end
-    local k = C[r * 128 + c + 1]
+    if c < 0 or c > LASTC or r < 0 or r > 39 then return false end
+    local k = C[r * 256 + c + 1]
     return k == LADDER or k == ROPE
 end
 
 function node_calc(c, r)
-    if c < 1 or c > 126 or r < 3 or r > 39 then return 0 end
-    local i, w = r * 128 + c + 1, 1
+    if c < 1 or c >= LASTC or r < 3 or r > 39 then return 0 end
+    local i, w = r * 256 + c + 1, 1
     for k = 1, 3 do
-        local q = C[i - k * 128]
+        local q = C[i - k * 256]
         if q == WALL then w = 2 elseif q > 0 and q < 6 then return 0 end
     end
     local q = C[i]
     if (q > 0 and q < 5) or q > 5 then return w end
-    q = C[i - 128]
+    q = C[i - 256]
     if q == LADDER or q == ROPE then return w end
     return 0
 end
@@ -56,7 +62,7 @@ end
 
 function set_node(c, r)
     local e = node_calc(c, r)
-    NODE[r * 128 + c + 1] = e
+    NODE[r * 256 + c + 1] = e
     if e == 1 then FLOORS[c + 2] = FLOORS[c + 2] | 1 << (r >> 1) end
 end
 
@@ -68,20 +74,26 @@ function nodes_near(c, r)                      -- cell c, r has changed
 end
 
 function node_at(c, r)
-    if c < 0 or c > 127 or r < 0 or r > 39 then return 0 end
-    return NODE[r * 128 + c + 1]
+    if c < 0 or c > LASTC or r < 0 or r > 39 then return 0 end
+    return NODE[r * 256 + c + 1]
 end
 
 function floor_at(c, r) return node_at(c, r) == 1 and solid(c, r) end
 
 -- fields: field_open(f), field_seed(f, c, r) as often as needed; st 1 waiting, 2 filling, 3 full
+-- What a flood leads to has moved: is it time for the next one?  A wide level takes longer to flood than somebody
+-- takes to move on, and whoever starts again each time never gets to the end: there the last one is waited for
+function moved_on(f, every)
+    return WIDE == 1024 or f.on == 0 or f.st == 3 and gt % every == 0
+end
+
 function field_open(f, cross) f.on = 1; f.st = 1; f.n = 0; f.cross = cross; f.line = 1 end
 
 function field_seed(f, c, r)
     if f.n < 4 then f.n = f.n + 1; f.c[f.n] = c; f.r[f.n] = r end
 end
 
-function push(c, r) push_at(r * 128 + c + 1) end
+function push(c, r) push_at(r * 256 + c + 1) end
 
 function push_at(i)
     if pline == 0 and C[i] == LINE then return end          -- no way for two men and a ladder
@@ -94,8 +106,8 @@ function push_at(i)
 end
 
 function dist(f, c, r)                         -- steps to the goal, or -1
-    if c < 0 or c > 127 or r < 0 or r > 39 then return -1 end
-    local d = f.v[r * 128 + c + 1] - f.s
+    if c < 0 or c > LASTC or r < 0 or r > 39 then return -1 end
+    local d = f.v[r * 256 + c + 1] - f.s
     if d < 0 then return -1 end
     return d
 end
@@ -123,42 +135,45 @@ function path_tick()
     if f.on == 0 or f.st == 1 then busy = 0; return end      -- called off, or asked anew
     ps = f.s; pv = f.v; pcross = f.cross; pline = f.line
     local many = 22                            -- nodes in one tick; fewer in a crowd or a fire
-    if na > 14 or n_fire > 0 then many = 12 end
+    if WIDE > 1024 then
+        many = 40
+        if na > 14 or n_fire > 0 then many = 26 end
+    elseif na > 14 or n_fire > 0 then many = 12 end
     for q = 1, many do
         if qh > qt then f.st = 3; busy = 0; return end
         local i = Q[qh]
         qh = qh + 1
-        local c, r = (i - 1) & 127, (i - 1) >> 7
+        local c, r = (i - 1) & 255, (i - 1) >> 8
         pd = pv[i] - ps + 1
         if r > 0 and r < 39 then               -- most of these are no nodes: ask here, that is cheaper than a call
             if NODE[i - 1] ~= 0 then push_at(i - 1) end
             if NODE[i + 1] ~= 0 then push_at(i + 1) end
-            if NODE[i - 129] ~= 0 then push_at(i - 129) end
-            if NODE[i - 127] ~= 0 then push_at(i - 127) end
-            if NODE[i + 127] ~= 0 then push_at(i + 127) end
-            if NODE[i + 129] ~= 0 then push_at(i + 129) end
+            if NODE[i - 257] ~= 0 then push_at(i - 257) end
+            if NODE[i - 255] ~= 0 then push_at(i - 255) end
+            if NODE[i + 255] ~= 0 then push_at(i + 255) end
+            if NODE[i + 257] ~= 0 then push_at(i + 257) end
         end
         local k = C[i]
         if (k == LADDER or k == ROPE) and r < 39 then push(c, r + 1) end
         if r > 0 then
-            local a = C[i - 128]
+            local a = C[i - 256]
             if a == LADDER or a == ROPE then push(c, r - 1) end
         end
         if (FLOORS[c + 1] | FLOORS[c + 3]) & FROM[r + 1] ~= 0 and ((k > 0 and k < 5) or k == WALL) then      -- who could drop onto it?
-            local j = i - 128 * 4
+            local j = i - 256 * 4
             if j > 0 and C[j] == AIR then
                 for h = 2, DROP do
-                    j = j - 128
+                    j = j - 256
                     if j < 1 or C[j] ~= AIR then break end
-                    if NODE[i - h * 128 - 1] == 1 and C[i - h * 128 - 1] < 6 and C[i - h * 128 - 1] > 0 then push(c - 1, r - h) end      -- off a floor, never off a rope
-                    if NODE[i - h * 128 + 1] == 1 and C[i - h * 128 + 1] < 6 and C[i - h * 128 + 1] > 0 then push(c + 1, r - h) end
+                    if NODE[i - h * 256 - 1] == 1 and C[i - h * 256 - 1] < 6 and C[i - h * 256 - 1] > 0 then push(c - 1, r - h) end      -- off a floor, never off a rope
+                    if NODE[i - h * 256 + 1] == 1 and C[i - h * 256 + 1] < 6 and C[i - h * 256 + 1] > 0 then push(c + 1, r - h) end
                 end
             end
         end
         if CLIMB[c + 2] & 2 ~= 0 and ((k > 0 and k < 5) or k == WALL) then        -- or let go of a rope over it?
             local j = i
             for h = 1, DROP do
-                j = j - 128
+                j = j - 256
                 if j < 1 then break end
                 if C[j] == LINE then push_at(j)
                 elseif C[j] ~= AIR then break end
@@ -172,7 +187,7 @@ function path_tick()
 end
 
 function drop_to(c, r)                         -- the row somebody stepping into column c at row r lands on; 0: nowhere good
-    if c < 1 or c > 126 or r < 3 then return 0 end
+    if c < 1 or c >= LASTC or r < 3 then return 0 end
     for k = 1, 3 do if cell(c, r - k) ~= AIR then return 0 end end
     for h = 0, DROP do
         local q = cell(c, r + h)

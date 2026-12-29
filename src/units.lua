@@ -71,7 +71,7 @@ end
 
 function snap(u)                               -- onto the middle of his cell
     u.x = (u.x >> 3) * 8 + 4
-    if u.x < 12 then u.x = 12 elseif u.x > 1012 then u.x = 1012 end
+    if u.x < 12 then u.x = 12 elseif u.x > WIDE - 12 then u.x = WIDE - 12 end
     u.tx = u.x; u.ty = u.y
 end
 
@@ -235,7 +235,7 @@ function do_flung(u)
     u.py = u.py + u.vy
     local x, y = u.px // 16, u.py // 16
     if x < 6 then x = 6 end
-    if x > 1017 then x = 1017 end
+    if x > WIDE - 7 then x = WIDE - 7 end
     local c, r = x >> 3, y // 8
     if u.vy > 0 and cell(c, r) == MOAT then
         u.x = x; u.y = r * 8 + 4
@@ -297,7 +297,7 @@ function unit_tick(u)
         if t > 80 then held(u) end
     elseif st == S_HOP then
         if t % 20 > 3 then u.x = u.x + u.d end
-        if t > 70 or u.x < 0 or u.x > 1024 then held(u) end
+        if t > 70 or u.x < 0 or u.x > WIDE then held(u) end
     elseif st == S_BLOWN then
         u.vy = u.vy + 3
         u.px = u.px + u.vx; u.py = u.py + u.vy

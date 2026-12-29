@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Every level of RAIDERS, as data.
 
-A level is a grid of 128 x 40 cells of 8 px (1024 x 320 px).  Cell kinds:
+A level is a grid of 128 x 40 cells of 8 px (1024 x 320 px), a wide one of 256 x 40.  Cell kinds:
   +10 inside a castle: its back wall shows where earth or wood is gone
   +20 (only in levels.csv) somebody can stand on it: a node of src/path.lua
   0 air   1 earth (dig, bash, blast, boulder)   2 stone (nothing hurts it)
@@ -20,8 +20,9 @@ by `make check`, which proves in v32sim that the level can be won.  A step is
 """
 import os, sys
 import strings
-W, H = 128, 40
+W, H = 128, 40                 # W: of a level that is not wide; else its own l.W
 AIR, EARTH, STONE, WOOD, PLANK, MOAT = range(6)
+LADDER = 6                     # only a house's own, see rungs(); as in src/ground.lua
 CREW = [2, 1, 3, 1, 1, 1, 2, 3, 1, 2, 1, 1]                # as in src/orders.lua
 JOBS = ["claim", "guard", "attack", "bow", "shield", "rope", "ladder", "dig", "auger", "wall", "torch", "harpoon"]
 KITS = dict(none=0, balloons=1, shield=2, both=3, rope=4, torch=5, ladder=6, harpoon=7, auger=8, bow=9, guard=10, dig=11, wall=12)      # what rivals bring
@@ -30,16 +31,22 @@ def front(y):                          # heights of a castle front whose door is
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 
 
+def stands(g, c, r):                   # a floor with three cells of air over it: node_calc() in src/path.lua, for a level nobody has touched
+    return 0 < c < len(g[0]) - 1 and r > 2 and (0 < g[r][c] < MOAT or LADDER in (g[r][c], g[r - 1][c])) and not any(g[r - k][c] not in (AIR, LADDER) for k in (1, 2, 3))
+
+
 class Level:
-    def __init__(s, name, hint1, hint2, n, quota, gold, time=360, bg=0, stones=0, chase=0, fight=None, guards=None, **jobs):
+    def __init__(s, name, hint1, hint2, n, quota, gold, time=360, bg=0, stones=0, chase=0, fight=None, guards=None, wide=0, **jobs):
         s.name, s.hint1, s.hint2 = name, hint1, hint2
         s.n, s.quota, s.gold, s.time, s.bg, s.stones, s.chase = n, quota, gold, time, bg, stones, chase
+        s.W = 256 if wide else W
+        s.rungs = []                   # ladders that belong to the house: column, first row, how many
         s.guards = guards              # men on their roof, with a balloon each
         s.shift = 0                    # rows to move the whole level down, for some sky over a roof
         s.roof, s.kroof = None, None   # home, keep: x, y, half width of a roof, if it is not a castle front's
         s.fight, s.given = fight, jobs     # claim, guard and attack need only men; so does digging
         assert set(jobs) <= set(JOBS), jobs
-        s.g = [[AIR] * W for _ in range(H)]
+        s.g = [[AIR] * s.W for _ in range(H)]
         s.home = (64, 240, 1)          # door: x, floor y, way out
         s.keep = (960, 240, -1)
         s.back = None                  # another door to bring the flag to; nobody comes out of it
@@ -57,13 +64,13 @@ class Level:
         s.endless = 0
         s.bats = None                  # how many hang about indoors; 3 where there is an indoors
         s.song = 1                     # 1 march, 2 sneak, 3 castle, 4 battle, 5 fair, 6 mine, 7 siege, 8 fronts, 9 finale, 10 night, 11 dungeon, 12 relay
-        s.inside = [[0] * W for _ in range(H)]
+        s.inside = [[0] * s.W for _ in range(H)]
         s.style = ("front", "front")   # home, keep: a castle front, or a "door" inside one
         s.view = None                  # what the level card shows: x, y
 
     def box(s, k, c0, r0, c1, r1):     # inclusive
         for r in range(max(r0, 0), min(r1, H - 1) + 1):
-            for c in range(max(c0, 0), min(c1, W - 1) + 1):
+            for c in range(max(c0, 0), min(c1, s.W - 1) + 1):
                 s.g[r][c] = k
         return s
 
@@ -898,15 +905,282 @@ l.archer(98, 16, -1)
 spots(l, harpoon=[(69, 14), (44, 16)], bow=[(96, 34), (88, 16)], guard=[(64, 30)], auger=[(90, 16)]); l.kit = ["none", "harpoon", "harpoon", "balloons", "bow", "guard", "both"]
 l.sol = [B(36, 34, 60), B(34, 34, 60), G(41, 34, 60), G(43, 34, 60), Z(58, 14, 300), G(40, 16, 80), Z(83, 16, -200), S(97, 16, -1500), G(104, 16, -60), G(106, 16, -1), C(-300)]
 
+for l in L[-28:]: l.sol += [G(105, l.keep[1] // 8, -60), G(107, l.keep[1] // 8, -1), C(-120)] * 2       # if the first two do not make it
+
+# ---- wide ones: castles of several floors.  Everything is given for a castle on the left; the one on the right is its mirror image
+class Side:
+    """draws on the left of a wide level, or mirrored on the right"""
+    def __init__(s, l, right): s.l, s.right = l, right
+    def c(s, c): return s.l.W - 1 - c if s.right else c
+    def x(s, x): return s.l.W * 8 - x if s.right else x
+    def d(s, d=1): return -d if s.right else d
+    def box(s, k, a, r0, b, r1): a, b = sorted((s.c(a), s.c(b))); s.l.box(k, a, r0, b, r1); return s
+    def room(s, a, r0, b, r1): a, b = sorted((s.c(a), s.c(b))); s.l.room(a, r0, b, r1); return s
+    def ramp(s, k, a, r0, b, r1, bottom=H - 1):
+        if s.right: s.l.ramp(k, s.c(b), r1, s.c(a), r0, bottom)
+        else: s.l.ramp(k, a, r0, b, r1, bottom)
+        return s
+    def rungs(s, a, r0, r1):
+        """a ladder that belongs to the house, from the floor r0 up through the floor r1.  People walk past it on both floors"""
+        if s.l.inside[r0 - 1][s.c(a) - 1] or s.l.inside[r1 - 1][s.c(a)]: s.room(a, r1, a, r0 - 1)
+        s.box(LADDER, a, r1, a, r0 - 1); s.l.rungs.append((s.c(a), r1, r0 - r1)); return s
+
+def castle(l, right, a, b, floors, top, gate=True, windows=None):
+    """columns a (the back wall) to b (the front, with a gate and a window on every floor), floors from the
+    ground up, the roof's row top.  A ladder up at one end, then at the other.  The door is on the top floor"""
+    s = Side(l, right); s.box(STONE, a, top, b, floors[0] - 1)
+    for n, f in enumerate(floors):
+        over_ = (floors + [top])[n + 1]
+        s.room(a + 2, over_ + 1, b - 2, f - 1)
+        if n == 0: gate and s.room(b - 1, f - 4, b, f - 1)
+        elif windows is None or n in windows: s.room(b - 1, f - 3, b, f - 1)
+    for n in range(len(floors) - 1):
+        f, g = floors[n], floors[n + 1]
+        s.rungs(a + 5 if n % 2 == 0 else b - 6, f, g)                 # at the back, then near the front
+    m = (a + b) // 2
+    s.box(STONE, m - 7, top - 3, m + 7, top - 1)                         # the bell tower
+    for q in range(a, b, 4):
+        if not m - 9 < q < m + 8: s.box(STONE, q, top - 1, q + 1, top - 1)
+    roof = (s.x(m * 8 + 4), (top - 3) * 8, 50)
+    if right: l.kroof = roof
+    else: l.roof = roof
+    l.style = tuple("door" if q == int(right) else l.style[q] for q in (0, 1))
+    return s
+
+def wide(name, h1, h2, n, bg, song, view=(900, 130), **jobs):
+    l = level(name, h1, h2, n, n, n, time=0, bg=bg, chase=1, guards=1, wide=1, **jobs)
+    l.endless = 1; l.again = 1; l.song = song; l.view = view; l.most = 9; l.keep = (1984, 240, -1)
+    l.kit = ["none", "none", "balloons", "none", "shield", "balloons", "both"]; l.rivals = (5, 420, 900)
+    return l
+
+def doors(l, a, floors, down=0):       # behind the back wall a: the top floor's door, and for us another on the floor `down`
+    l.home = ((a + 8) * 8 + 4, floors[-1] * 8, 1); l.home2 = ((a + 9) * 8 + 4, floors[down] * 8, 1)
+    l.keep = ((l.W - 9 - a) * 8 + 4, floors[-1] * 8, -1)
+
+def ditch(s, a, b, r, bridge=WOOD):    # a shallow moat between the columns a and b, with a bridge
+    s.box(AIR, a, r, b, r + 2).box(MOAT, a, r + 3, b, r + 4).box(STONE, a, r + 5, b, r + 5)
+    if bridge: s.box(bridge, a, r, b, r)
+
+def stretch(l, at, by=128):            # a level that was 128 wide: so many columns more, each like the column `at`
+    mv = lambda p: p and (p[0] + 8 * by * (p[0] >= at * 8),) + tuple(p[1:])
+    l.W += by
+    for g in (l.g, l.inside):
+        for r in range(H): g[r][at:at] = [g[r][at]] * by
+    for k in ("home", "keep", "back", "home2", "sally", "sally2", "post", "roof", "kroof", "jail"): setattr(l, k, mv(getattr(l, k)))
+    l.spots = [(k,) + mv((x, y)) for k, x, y in l.spots]
+    l.obj = [(o[0],) + mv(o[1:]) for o in l.obj]
+    l.sol = [(e[0],) + mv(e[1:]) for e in l.sol]
+    l.rivals = (5, 420, 900); l.view = (900, l.view[1])
+    return l
+def twice(l, a, b):                    # wide, with what stands between the columns a and b once more, 128 further on
+    old, objs, at = list(l.spots), list(l.obj), lambda p: a * 8 <= p[1] < b * 8 + 8
+    stretch(l, b + 1)
+    for g in (l.g, l.inside):
+        for r in range(H): g[r][a + 128:b + 129] = g[r][a:b + 1]
+    more = [(k, x + 1024, y) for k, x, y in old if at((k, x, y))]
+    l.spots = more + l.spots                 # theirs begin at their end
+    l.obj += [(o[0], o[1] + 1024) + tuple(o[2:]) for o in objs if at(o)]
+    return l
+
+def house(l, a, b, floors, top, ladders=True):          # nobody's: open on both sides on every floor
+    l.box(STONE, a, top, b, floors[0] - 1)
+    for n, f in enumerate(floors): l.room(a + 2, (floors + [top])[n + 1] + 1, b - 2, f - 1).room(a, f - 3, b, f - 1)
+    if ladders:
+        for n in range(len(floors) - 1): Side(l, 0).rungs(b - 6 if n % 2 else a + 6, floors[n], floors[n + 1])
+    return l
+def find(name): return next(l for l in L if l.name == name)
+
+def plan(l, *first, near=(30, 28, 38), rush=1):  # the usual way to one flag: a slinger at home, then everybody to their door before they are all awake
+    r, c, d = l.keep[1] // 8, l.keep[0] >> 3, l.keep[2]
+    h = (l.home2 or l.home)[1] // 8
+    at = lambda q: min((k for k in range(3, H) if stands(l.g, q, k)), key=lambda k: abs(k - h))
+    b1, b2, g = near
+    door = lambda t: [K(c + d * 14, r, t), G(c + d * 15, r, -1), G(c + d * 13, r, -1)]
+    if rush == 2: l.sol = [K(c + d * 14, r, 60), K(c + d * 13, r, 62), G(c + d * 15, r, 64), G(c + d * 13, r, 66), C(200), C(230)] + [q for n in range(3) for q in door(-200) + [C(-200)]]
+    elif rush: l.sol = list(first) + door(-60 if first else 60) + [K(c + d * 13, r, -1), C(-200), C(-60)] + [q for n in range(3) for q in door(-200) + [C(-200)]]
+    else: l.sol = [B(b1, at(b1), 60), B(b2, at(b2), 60), G(g, at(g), 60)] + list(first) + [q for n in range(3) for q in (G(c + d * 15, r, -400 if n else -900), G(c + d * 13, r, -1), C(-300))]
+
+# ---- four floors each
+l = wide("THE TWO BELFRIES", "FOUR FLOORS EACH, AND THE BELLS DO NOT AGREE.", "THE LADDERS ARE FOR GUESTS. THE CELLAR IS FOR DIGGERS.", 16, 1, 11, **dict(lots, rope=3, bow=3, shield=2, stones=12))
+F = [30, 25, 20, 15]; doors(l, 4, F); l.box(EARTH, 0, 30, 255, 39); l.bats = 10
+l.ramp(EARTH, 98, 30, 114, 22, 30).box(EARTH, 115, 22, 140, 30).ramp(EARTH, 141, 22, 157, 30, 30)
+for right in (0, 1):
+    s = castle(l, right, 4, 46, F, 10); s.box(STONE, 4, 30, 46, 39).room(8, 34, 44, 38).box(EARTH, 47, 36, 68, 38).room(62, 36, 71, 38).room(45, 36, 50, 38).room(70, 31, 70, 38)
+    ditch(s, 48, 58, 30); s.box(EARTH, 51, 36, 61, 38).box(AIR, 70, 30, 70, 38).rungs(70, 39, 30).rungs(14, 39, 30).box(STONE, 12, 34, 12, 38)
+l.archer(219, 25, -1)
+spots(l, guard=[(236, 15), (214, 20), (236, 30)], bow=[(210, 30)], dig=[(193, 39)], rope=[(47, 22)]); l.kit = ["guard", "none", "balloons", "dig", "none", "bow", "both"]
+plan(l, rush=2)
+
+# ---- a lake, and somebody's summer house in it
+l = wide("THE LAKE HOUSE", "THREE FLOORS OF NEUTRAL GROUND, SURROUNDED BY WATER.", "SOMEBODY LEFT THE BRIDGES OUT. THEY BURN.", 15, 0, 8, **dict(lots, harpoon=4, rope=3, torch=2, bow=3))
+F = [30, 24, 18]; doors(l, 4, F); l.box(EARTH, 0, 30, 255, 39)
+for right in (0, 1): castle(l, right, 4, 40, F, 12)
+gulf(l, 70, 105).box(WOOD, 70, 30, 105, 30); gulf(l, 150, 185).box(WOOD, 150, 30, 185, 30)
+l.box(STONE, 108, 12, 147, 29)
+for r, r1 in ((13, 17), (19, 23), (25, 29)): l.room(108, r, 147, r1)
+l.box(STONE, 108, 13, 109, 14).box(STONE, 146, 13, 147, 14).box(STONE, 108, 19, 109, 20).box(STONE, 146, 19, 147, 20)
+mid = Side(l, 0); mid.rungs(118, 30, 24).rungs(137, 24, 18); l.bats = 9
+spots(l, guard=[(234, 18), (128, 30)], bow=[(140, 24)], torch=[(148, 30), (108, 30)], harpoon=[(105, 30), (69, 30)]); l.kit = ["guard", "none", "balloons", "none", "bow", "torch", "harpoon", "both"]
+plan(l, near=(58, 56, 64))
+
+# ---- the same house three times
+l = wide("THREE LITTLE CASTLES", "ONE IS OURS. ONE IS THEIRS. ONE IS TO LET.", "THE MIDDLE ONE HAS A LOVELY ATTIC, IF YOU CAN GET IN.", 15, 2, 9, **dict(lots, rope=4, ladder=2, bow=3))
+F = [31, 26, 21]; doors(l, 4, F); l.box(EARTH, 0, 31, 255, 39)
+for right in (0, 1):
+    s = castle(l, right, 4, 38, F, 16); s.ramp(EARTH, 52, 31, 60, 27, 31).box(EARTH, 61, 27, 68, 31).ramp(EARTH, 69, 27, 77, 31, 31)
+l.box(STONE, 100, 11, 155, 30).box(STONE, 121, 8, 134, 10)
+for n, f in enumerate((31, 26, 21, 16)): l.room(102, f - 4, 153, f - 1).room(100, f - 4 if n == 0 else f - 3, 101, f - 1).room(154, f - 4 if n == 0 else f - 3, 155, f - 1)
+for a, r in ((112, 31), (143, 26), (112, 21)): Side(l, 0).rungs(a, r, r - 5)
+l.box(EARTH, 126, 12, 129, 15).box(EARTH, 126, 22, 129, 25); l.bats = 12
+l.archer(150, 26, -1); spots(l, guard=[(234, 21), (150, 31), (150, 21)], bow=[(147, 31)], dig=[(130, 26)], rope=[(156, 24)]); l.kit = ["guard", "none", "balloons", "none", "bow", "dig", "both"]
+plan(l, near=(64, 62, 80))
+
+# ---- up on the rocks
+l = wide("THE EAGLE'S NESTS", "TWO CASTLES ON TWO ROCKS, AND A LOT OF AIR.", "THE LADDER DOWN IS LONG. THE HARPOON IS SHORT WORK.", 15, 0, 9, **dict(lots, harpoon=4, rope=4, bow=3))
+F = [22, 17, 12]; doors(l, 4, F); l.box(EARTH, 0, 34, 255, 39)
+for right in (0, 1):
+    s = Side(l, right); s.box(EARTH, 0, 22, 60, 39).box(STONE, 58, 22, 60, 39); castle(l, right, 4, 40, F, 7).rungs(61, 34, 22)
+    s.box(EARTH, 84, 24, 92, 39).box(EARTH, 93, 29, 98, 39)
+    s.rungs(83, 34, 24)
+l.box(WOOD, 93, 24, 162, 24); 
+spots(l, guard=[(234, 12), (200, 22)], bow=[(198, 22)], harpoon=[(163, 24), (61, 22)], torch=[(150, 24)]); l.kit = ["none", "guard", "balloons", "harpoon", "bow", "torch", "both"]
+l.shift = 4
+plan(l, near=(50, 48, 56))
+
+# ---- everything under the grass
+l = wide("THE LONG CELLAR", "WHOEVER DUG THIS WANTED TO GET AWAY FROM SOMEBODY.", "UP THERE IT RAINS ROCKS. DOWN HERE IT IS ONLY DARK.", 15, 1, 6, **dict(lots, auger=3, bow=3, shield=2, dig=1))
+F = [22, 17, 12]; doors(l, 4, F); l.box(EARTH, 0, 22, 255, 39)
+for right in (0, 1): castle(l, right, 4, 36, F, 7).box(STONE, 4, 22, 36, 39).room(6, 25, 34, 31).rungs(30, 32, 22).room(35, 27, 36, 31)
+l.room(37, 27, 218, 31).room(70, 24, 90, 31).room(165, 24, 185, 31).room(112, 25, 143, 35)
+l.ramp(EARTH, 112, 32, 118, 35).box(EARTH, 119, 35, 136, 39).ramp(EARTH, 137, 35, 143, 32)
+for a in (44, 100, 155, 211): l.box(WOOD, a, 27, a, 28)
+l.lobber(204, 22, -1, -60, -120, 330); l.bats = 14
+spots(l, guard=[(234, 12), (170, 32), (225, 22)], bow=[(160, 32)], auger=[(150, 22), (80, 22)], wall=[(100, 32)]); l.kit = ["none", "guard", "balloons", "none", "auger", "bow", "wall", "both"]
+l.shift = 3
+plan(l, near=(52, 50, 60))
+
+# ---- barrels on every floor
+l = wide("THE BREWERY", "THEY SAY THE BARRELS ARE EMPTY. THEY SAY IT QUIETLY.", "WOODEN FLOORS AND NAKED FLAMES. WHAT COULD HAPPEN.", 15, 2, 5, **dict(lots, torch=3, rope=3, ladder=3, bow=3))
+F = [31, 26, 21, 16]; doors(l, 4, F); l.box(EARTH, 0, 31, 255, 39)
+for right in (0, 1):
+    s = castle(l, right, 4, 44, F, 11)
+    for f in F[1:]: s.box(WOOD, 19, f, 32, f)
+    for f, c in ((31, 25), (21, 26)): l.keg(s.c(c), f)
+    s.ramp(EARTH, 60, 31, 66, 28, 31).box(EARTH, 67, 28, 74, 31).ramp(EARTH, 75, 28, 81, 31, 31)
+l.box(WOOD, 106, 24, 149, 24)
+for c in (106, 120, 135, 149): l.box(WOOD, c, 25, c, 27)
+l.box(EARTH, 124, 29, 131, 31).box(EARTH, 123, 30, 132, 31); l.keg(114, 31).keg(141, 31)
+spots(l, torch=[(141, 30), (114, 30)], guard=[(236, 16), (213, 26)], bow=[(140, 24), (186, 28)], rope=[(150, 27)]); l.kit = ["guard", "none", "torch", "balloons", "none", "bow", "rope", "both"]
+plan(l, near=(70, 68, 84))
+
+# ---- five floors, and thin
+l = wide("THE TOWER BLOCKS", "FIVE FLOORS UP AND THE LIFT IS A LADDER.", "THE NEIGHBOURS THROW THINGS.", 16, 1, 10, **dict(lots, rope=5, harpoon=4, bow=3, shield=2))
+F = [34, 29, 24, 19, 14]; doors(l, 4, F); l.box(EARTH, 0, 34, 255, 39); l.bats = 10
+for right in (0, 1):
+    s = castle(l, right, 4, 34, F, 9); s.box(STONE, 56, 19, 72, 33)
+    for f in (34, 29, 24): s.room(56, f - 4, 72, f - 1)
+    s.box(STONE, 56, 19, 57, 21).box(STONE, 71, 19, 72, 21).rungs(62, 34, 29).rungs(67, 29, 24)
+l.ramp(STONE, 100, 34, 110, 29, 34).box(STONE, 111, 29, 144, 34).ramp(STONE, 145, 29, 155, 34, 34)
+l.archer(192, 24, -1); spots(l, guard=[(237, 14), (190, 34)], bow=[(196, 29), (226, 24)], harpoon=[(183, 24)], rope=[(73, 26), (35, 26)]); l.kit = ["guard", "none", "balloons", "bow", "none", "rope", "both"]
+l.shift = 3
+plan(l, near=(80, 78, 92))
+
+# ---- one roof over all of it
+l = wide("THE GRAND GALLERY", "TWO HUNDRED STEPS OF CARPET, ON TWO FLOORS.", "PLEASE DO NOT TOUCH THE PAINTINGS. OR THE RIVALS.", 15, 1, 3, **dict(lots, torch=3, bow=3, wall=1, auger=2))
+F = [31, 20]; l.box(EARTH, 0, 31, 255, 39).box(STONE, 0, 9, 255, 30).room(3, 10, 252, 19).room(3, 21, 252, 30); l.bats = 16
+l.home = (68, 160, 1); l.home2 = (76, 248, 1); l.keep = (1980, 160, -1); l.sally2 = (1972, 248, -1, 2)
+l.style = ("door", "door"); l.roof = (136, 72, 50); l.kroof = (1912, 72, 50)
+for a in (40, 98, 157, 215): Side(l, 0).rungs(a, 31, 20)
+for a, b in ((60, 72), (183, 195)): l.room(a, 20, b, 20).box(WOOD, a, 20, b, 20)
+for a in (80, 175): l.box(WOOD, a, 21, a + 1, 30)
+l.box(EARTH, 124, 10, 131, 19).box(STONE, 120, 28, 135, 30).ramp(STONE, 114, 31, 119, 28, 30).ramp(STONE, 136, 28, 141, 31, 30)
+spots(l, torch=[(177, 26), (82, 26), (184, 20)], guard=[(236, 20), (200, 31)], bow=[(170, 20)], dig=[(132, 20)], wall=[(150, 31)]); l.kit = ["torch", "torch", "none", "balloons", "dig", "guard", "bow", "both"]
+plan(l, G(43, 20, 100), T(80, 27, 200), T(175, 27, -200), near=(52, 50, 58))
+
+# ---- they have the castle this time
+l = wide("THE SIEGE ENGINE YARD", "FOUR FLOORS OF THEM, ONE TENT OF US, AND CATAPULTS.", "A MAN CAN FLY. NOT LONG, BUT HE CAN.", 17, 2, 7, **dict(lots, rope=5, ladder=3, shield=2, bow=3, stones=16))
+F = [30, 25, 20, 15]; l.box(EARTH, 0, 30, 255, 39); s = castle(l, 1, 4, 48, F, 10); l.keep = (1948, 120, -1); l.home = (64, 240, 1)
+ditch(s, 50, 62, 30); l.ramp(EARTH, 60, 30, 72, 24, 30).box(EARTH, 73, 24, 84, 30).ramp(EARTH, 85, 24, 97, 30, 30).ramp(EARTH, 130, 30, 138, 26, 30).box(EARTH, 139, 26, 150, 30).ramp(EARTH, 151, 26, 159, 30, 30)
+l.catapult(80, 24, 1, 2).catapult(147, 26, 1, 2).catapult(178, 30, 1, 2); l.lobber(216, 30, -1, -56, -130, 330).archer(213, 25, -1)
+spots(l, guard=[(236, 15), (228, 20), (236, 30)], bow=[(143, 26)], wall=[(160, 30)]); l.kit = ["guard", "none", "balloons", "none", "bow", "wall", "both"]
+plan(l, near=(40, 38, 50))
+
+# ---- and this time we have
+l = wide("OUR HOUSE", "FOUR FLOORS, A MOAT AND ROOM FOR EVERYBODY.", "THEY HAVE COME TO SEE IT. ALL OF THEM.", 14, 0, 12, **dict(lots, bow=4, shield=2, wall=1, torch=2, stones=16))
+F = [30, 25, 20, 15]; l.box(EARTH, 0, 30, 255, 39); doors(l, 4, F); s = castle(l, 0, 4, 48, F, 10); l.keep = (1984, 240, -1)
+ditch(s, 50, 62, 30)
+for a in (80, 112, 144, 176): l.ramp(EARTH, a, 30, a + 8, 26, 30).box(EARTH, a + 9, 26, a + 14, 30).ramp(EARTH, a + 15, 26, a + 23, 30, 30)
+l.rivals = (8, 300, 700); l.most = 11
+spots(l, rope=[(49, 22)], bow=[(68, 30)], torch=[(63, 30)], ladder=[(56, 30)], harpoon=[(63, 30)]); l.kit = ["none", "balloons", "rope", "none", "shield", "bow", "both"]
+plan(l, near=(68, 66, 74))
+
 def down(l, n):                        # the whole level, n rows
     mv = lambda p: p and (p[0], p[1] + 8 * n) + tuple(p[2:])
-    l.g = [[AIR] * W for _ in range(n)] + l.g[:H - n]; l.inside = [[0] * W for _ in range(n)] + l.inside[:H - n]
+    l.g = [[AIR] * l.W for _ in range(n)] + l.g[:H - n]; l.inside = [[0] * l.W for _ in range(n)] + l.inside[:H - n]
     for k in ("home", "keep", "back", "home2", "sally", "sally2", "post", "roof", "kroof", "jail"): setattr(l, k, mv(getattr(l, k)))
+    l.rungs = [(c, r + n, h) for c, r, h in l.rungs]
     l.spots = [(k, x, y + 8 * n) for k, x, y in l.spots]
     l.obj = [o[:2] + (o[2] + 8 * n,) + o[3:5] + (o[5] + n * (o[0] == 5),) + o[6:] for o in l.obj]
     l.sol = [e if e[0] == "aim" else (e[0], e[1], e[2] + 8 * n * (e[2] > 0)) + tuple(e[3:]) for e in l.sol]
 
-for l in L[-28:]: l.sol += [G(105, l.keep[1] // 8, -60), G(107, l.keep[1] // 8, -1), C(-120)] * 2       # if the first two do not make it
+# ---- and some of the others, with twice the room
+l = twice(find("THE CHASM"), 44, 82); l.given.update(harpoon=3)
+house(l, 108, 143, [30, 25, 20], 15); l.archer(136, 25, -1); l.spots += [("guard", 128 * 8 + 4, 30 * 8 - 14)]; l.kit.insert(4, "guard")
+plan(l, Z(79, 30, 100), Z(207, 30, -400), near=(38, 36, 42))
+
+l = twice(find("THE BAT CAVE"), 28, 99); l.given.update(harpoon=3)
+l.ramp(EARTH, 108, 32, 118, 25, 32).box(EARTH, 119, 25, 136, 32).ramp(EARTH, 137, 25, 147, 32, 32); l.bats = 16
+plan(l, Z(77, 32, 100), Z(205, 32, -400), near=(26, 24, 40))
+
+l = twice(find("THE TWO TOWERS"), 45, 82); l.given.update(harpoon=3, rope=4)
+l.box(EARTH, 83, 17, 172, 39); house(l, 110, 145, [17, 12], 7); l.kit.insert(5, "guard"); l.spots += [("guard", 128 * 8 + 4, 17 * 8 - 14)]
+plan(l, Z(83, 17, 100), Z(211, 17, -400), near=(34, 32, 40))
+
+l = twice(find("THE HARBOUR"), 40, 87); l.given.update(harpoon=5)
+l.box(WOOD, 104, 23, 151, 23)
+for c in (104, 119, 136, 151): l.box(WOOD, c, 24, c, 26)
+l.box(EARTH, 121, 28, 134, 30).box(EARTH, 120, 29, 135, 30); l.keg(112, 30).keg(143, 30)
+plan(l, B(32, 30, 60), B(30, 30, 60), G(36, 30, 60), Z(60, 22, 100), Z(88, 30, -300), Z(188, 22, -300))              # the last one is theirs
+
+l = stretch(find("THE FERRY"), 56); l.given.update(harpoon=3, ladder=2)
+house(l, 72, 96, [30, 25], 20); house(l, 112, 143, [30, 25, 20], 15); house(l, 156, 180, [30, 25], 20); l.archer(138, 20, -1)
+spots(l, guard=[(168, 30), (128, 30)]); l.kit.insert(3, "guard")
+plan(l, Y(44, 30, 100), Z(219, 30, -500), near=(30, 28, 34))
+
+l = stretch(find("THE CROSSROADS"), 64)
+house(l, 105, 150, [32, 26, 20], 14); l.ramp(EARTH, 78, 32, 84, 28, 32).box(EARTH, 85, 28, 90, 32).ramp(EARTH, 91, 28, 97, 32, 32).ramp(EARTH, 158, 32, 164, 28, 32).box(EARTH, 165, 28, 170, 32).ramp(EARTH, 171, 28, 177, 32, 32)
+l.archer(144, 26, -1); plan(l, near=(38, 36, 42)); l.sol[:3] = [B(34, 16, 60), B(32, 16, 60), G(38, 16, 60), G(36, 34, 60)]
+
+l = stretch(find("THE TERRACES"), 63)
+house(l, 100, 155, [34, 28, 22], 16); l.box(EARTH, 126, 23, 129, 27).archer(148, 28, -1); gulf(l, 74, 84, 34, 36).box(WOOD, 74, 34, 84, 34); gulf(l, 171, 181, 34, 36).box(WOOD, 171, 34, 181, 34)
+spots(l, torch=[(170, 34)]); l.kit.insert(5, "torch"); plan(l, near=(30, 28, 33))
+
+l = twice(find("THE SINKHOLE"), 27, 100)
+house(l, 112, 143, [20, 15], 10); plan(l, near=(36, 34, 42))
+
+l = twice(find("MOLEHILL MOUNTAIN"), 36, 91)
+gulf(l, 112, 143, 31, 36).box(WOOD, 112, 31, 143, 31).box(STONE, 126, 32, 129, 39); spots(l, torch=[(140, 31)], harpoon=[(111, 31)]); l.kit.insert(5, "torch"); l.kit.insert(6, "harpoon")
+plan(l, near=(34, 32, 37))
+
+l = stretch(find("THE CELLARS"), 64); l.box(EARTH, 110, 15, 117, 16).box(EARTH, 138, 15, 145, 16)
+for a, r, r1 in ((66, 25, 15), (188, 25, 15), (104, 36, 25), (151, 36, 25)): Side(l, 0).rungs(a, r, r1)
+l.box(STONE, 124, 17, 131, 24); plan(l, near=(36, 34, 40)); l.sol[3:3] = [G(38, 15, 60), G(36, 15, 100)]
+
+l = stretch(find("THE CAUSEWAY"), 56)
+house(l, 112, 143, [30, 25, 20], 15); l.box(STONE, 112, 30, 143, 39).archer(136, 25, -1); spots(l, guard=[(128, 30)]); l.kit.insert(3, "guard"); plan(l, S(200, 30, -500), near=(34, 32, 38))
+
+l = stretch(find("THE EDGE OF THE MAP"), 64)
+house(l, 100, 155, [34, 29, 24, 19], 14); l.box(EARTH, 122, 15, 133, 18).archer(150, 24, -1); l.bats = 10
+spots(l, guard=[(150, 19), (110, 29)]); l.kit.insert(3, "guard"); Side(l, 0).rungs(42, 34, 16).rungs(213, 34, 16); plan(l)
+
+# The places, in their order.  The rest are good ground too, and wait for a level of their own
+PLACES = ["THE MEADOW", "THE FORD", "TWO STOREYS", "TOWN SQUARE",
+          "THE TWO BELFRIES", "THE CHASM", "THE LAKE HOUSE", "THE LONG HALL", "OUR HOUSE", "THE CROSSROADS", "THREE LITTLE CASTLES", "THE BAT CAVE",
+          "THE SIEGE ENGINE YARD", "STEPPING STONES", "THE FERRY", "THE BREWERY", "THE TERRACES", "THE ORCHARD", "THE EAGLE'S NESTS", "THE CAUSEWAY",
+          "THE GRAND GALLERY", "THE AVIARY", "MOLEHILL MOUNTAIN", "THE LONG CELLAR", "THE TWO TOWERS", "THE GRANARY", "THE SINKHOLE", "THE TOWER BLOCKS",
+          "THE HARBOUR", "THE ATTIC", "THE CELLARS", "THE EDGE OF THE MAP"]
+SPARE = [l for l in L[64:] if l.name not in PLACES]
+L[64:] = [find(n) for n in PLACES]; assert len(PLACES) == 32
 for l in L:
     if l.shift: down(l, l.shift)
     l.phys = int(l.post is not None); l.guards = l.guards or 0
@@ -916,15 +1190,12 @@ for l in L:
 
 
 FIELDS = ("bg song n quota gold time stones chase guards phys hx hy hd kx ky kd rn revery rfirst bx by fx fy sx sy sd "
-          "again most held rheld jx jy jd endless h2x h2y h2d h2n r2x r2y r2d r2n moat moatx moatw px py")
-LISTS = "jobs roofs kit spots obj sol bats"
-
-def stands(g, c, r):                   # a floor with three cells of air over it: node_calc() in src/path.lua, for a level nobody has touched
-    return 0 < c < W - 1 and r > 2 and 0 < g[r][c] < MOAT and not any(g[r - k][c] for k in (1, 2, 3))
+          "again most held rheld jx jy jd endless h2x h2y h2d h2n r2x r2y r2d r2n px py wide top")
+LISTS = "jobs roofs kit spots obj sol bats moats rungs"
 
 def ceilings(l):                       # (row, column, height) of open wall with a ceiling over it
     for r in range(2, 34):
-        for k in range(3, 124):
+        for k in range(3, l.W - 4):
             open_ = lambda r, k: l.inside[r][k] and l.g[r][k] == 0
             if not open_(r, k) or open_(r - 1, k): continue
             h = 0
@@ -940,9 +1211,11 @@ def roosts(l):                         # where bats hang: x, y of the ceiling
 def main():
     os.makedirs(os.path.join(ROOT, "assets"), exist_ok=True)
     with open(os.path.join(ROOT, "assets", "levels.csv"), "w") as f:
+        top = 0
         for l in L:
-            for r, (row, room) in enumerate(zip(l.g, l.inside)):
-                f.write(",".join(str(k + 10 * i + 20 * stands(l.g, c, r)) for c, (k, i) in enumerate(zip(row, room))) + "\n")
+            l.top = top; top += H * (l.W // W)
+            for half in range(0, l.W, W):              # the right half of a wide one under the left one
+                for r in range(H): f.write(",".join(str(l.g[r][c] + 10 * l.inside[r][c] + 20 * stands(l.g, c, r)) for c in range(half, half + W)) + "\n")
     # Everything else about a level: one long row of numbers in ROM, first where each level's begin.
     # FIELDS says what follows what; src/level_data.lua, which reads them, is written from it too
     data = []
@@ -951,7 +1224,8 @@ def main():
         for p, st, own in zip((l.home, l.keep), l.style, (l.roof, l.kroof)):
             if own: rf += [own[0], own[1], own[1], own[2], 0]
             else: assert st == "front", l.name; top, side, mid = front(p[1]); rf += [p[0], p[1] - side - 7, p[1] - top - 7, 44, 1]
-        moat = [(r, c) for r in range(H) for c in range(W) if l.g[r][c] == MOAT]
+        water = lambda r, c: 0 <= c < l.W and l.g[r][c] == MOAT and l.g[r - 1][c] != MOAT
+        moats = [q for r in range(1, H) for c in range(l.W) if water(r, c) and not water(r, c - 1) for q in (r * 8, c * 8, next(k for k in range(c, l.W + 1) if not water(r, k)) - c)]
         s = []
         for e in l.sol:                     # job (99 aim, 98 recall), x, y, tick, men
             if e[0] == "aim": s += [99, e[1], e[2], e[3], 0]
@@ -960,8 +1234,8 @@ def main():
         v = dict(zip(FIELDS.split(), (l.bg, l.song, l.n, l.quota, l.gold, l.time, l.stones, l.chase, l.guards, l.phys) + l.home + l.keep + l.rivals + l.back + l.post + l.sally
                      + (l.again, l.most, l.held, l.rheld) + (l.jail or (0, 0, 1)) + (l.endless,)
                      + (l.home2 + (1,) if l.home2 else (0, 0, 1, 0)) + (l.sally2 or (0, 0, 1, 0))
-                     + ((moat[0][0] * 8, moat[0][1] * 8, max(c for r, c in moat) - moat[0][1] + 1) if moat else (0, 0, 0)) + (l.view or (460, 130)), strict=True))
-        lists = (l.jobs, rf, [KITS[k] for k in l.kit], [q for k, x, y in l.spots for q in (KITS[k], x, y)], [q for o in l.obj for q in o], s, roosts(l))
+                     + (l.view or (460, 130)) + (l.W * 8, l.top), strict=True))
+        lists = (l.jobs, rf, [KITS[k] for k in l.kit], [q for k, x, y in l.spots for q in (KITS[k], x, y)], [q for o in l.obj for q in o], s, roosts(l), moats, [q for e in l.rungs for q in e])
         one = [v[k] for k in FIELDS.split()]
         for q in lists: one += [len(q)] + list(q)
         data.append([int(q) for q in one])

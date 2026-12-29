@@ -198,7 +198,7 @@ function how_frame()                           -- sel is the page: 1 the rules, 
     if sel == 1 then
         text_c(P_FONTBI, 320, 18, TX[X_HOW])
         for i = 0, 4 do text(P_FONTSI, 30, 54 + i * 19, TX[X_RULES + i]) end
-        for i = 5, 10 do text(P_FONTSI, 30, 60 + i * 21, TX[X_RULES + i]) end
+        for i = 5, 11 do text(P_FONTSI, 30, 60 + i * 20, TX[X_RULES + i]) end
         ioports.gpu.texture = T_BLACK
         put(A_WSACK + (st_t // 4) % 12, 510, 210)
         put(A_SWING + (st_t // 2) % N_SWING, 546, 210)
@@ -233,10 +233,11 @@ function intro_frame()                         -- look from their keep back to o
     play_t = play_t + 1
     local goal = home_x - 320
     if goal < 0 then goal = 0 end
-    if goal > 384 then goal = 384 end
+    if goal > WIDE - 640 then goal = WIDE - 640 end
     if st_t > 40 then
         local e = goal - cam
-        if e > 4 then e = 4 elseif e < -4 then e = -4 end
+        local v = (WIDE - 640) // 96           -- as long for a wide level as for any
+        if e > v then e = v elseif e < -v then e = -v end
         cam = cam + e
     end
     draw_world()
@@ -292,14 +293,15 @@ function play_frame()
     follow_cursor()
     draw_world()
     if demo_on == 0 and over == 0 then draw_cursor() end
+    draw_mini(cam)
     draw_hud()
     drawn = system.cycles() - drawn
     if drawn > 0 then draw_cost = drawn end
-    if demo_on == 1 and (play_t // 30) % 2 == 0 then tag(P_FONTBI, 320, 8, TX[X_THIS_IS]) end
+    if demo_on == 1 and (play_t // 30) % 2 == 0 then tag(P_FONTBI, 320, top_y, TX[X_THIS_IS]) end
     if frozen == 1 then
         rectfill(0, 0, 639, 3, rgba(220, 70, 20)); rectfill(0, 312, 639, 315, rgba(220, 70, 20))
-        tag(P_FONTBI, 320, 8, TX[X_FROZEN])
-    elseif steps == 3 then tag(P_FONTBI, 320, 8, "> > >") end
+        tag(P_FONTBI, 320, top_y, TX[X_FROZEN])
+    elseif steps == 3 then tag(P_FONTBI, 320, top_y, "> > >") end
     if btnp(4) and over == 0 then synth.sfx(tunes.pick); screen_go(SCR_PAUSE) end
     if over > 0 and over_t > 150 then
         if over == 1 and demo_on == 0 and free_on == 0 then save_stars(level, stars_for(n_in)) end

@@ -2,6 +2,7 @@
 """The rules of flags, fights, shields and orders, tried one by one in v32sim with men put by hand."""
 import shutil, subprocess, sys, tempfile
 import check
+import levels as LV
 LUA = '''
 function tick(n) for i = 1, n do sim_tick(); if gt % 4 == 0 then system.wait() end end end
 function fresh(n) level_start(n, 0); r_out = LV.rn; synth.stop(); tick(130) end
@@ -106,7 +107,7 @@ function rule_tests()
         if spot(J_LADDER, x, 150, 0) and sp_h == 0 and sp_c2 - sp_c > 10 then T[40] = T[40] + 1 end
     end
     -- harpoons.  Level 69 is two banks and a gulf, from column 48 to 78
-    fresh(69); order_give(J_HARP, 79 * 8 + 4, 244, 0); tick(420); T[41] = HL[1].st * 100 + HL[1].n
+    fresh(CHASM); order_give(J_HARP, 79 * 8 + 4, 244, 0); tick(420); T[41] = HL[1].st * 100 + HL[1].n
     g = man(0, 330, P_HOME); order_give(J_GUARD, 720, 226, 0); a = 0; b = 0
     for i = 1, 900 do tick(1); for k = 1, nu do if LU[k].hang > 0 then a = 1 end; if LU[k].x > 700 and LU[k].st == S_POST then b = 1 end end end
     T[42] = a * 10 + b
@@ -116,21 +117,26 @@ function rule_tests()
     n_lost = 0; order_give(J_GUARD, 760, 226, 0); a = 0
     for i = 1, 900 do tick(1); for k = 1, nu do if LU[k].hang > 0 and LU[k].x > 500 then a = 1 end end; if a == 1 then break end end
     harpoon_light(HL[1], 0); tick(400); T[44] = n_lost * 10 + n_line
-    fresh(69); for r = 30, 39 do for c = 79, 90 do set_cell(c, r, STONE) end end
+    fresh(CHASM); for r = 30, 39 do for c = 79, 90 do set_cell(c, r, STONE) end end
     if order_give(J_HARP, 79 * 8 + 4, 244, 0) == 0 then T[45] = 1 end
-    fresh(69); order_give(J_HARP, 79 * 8 + 4, 244, 0); tick(420); T[46] = n_line * 10; crater(79 * 8 + 4, 240, 30, 1); tick(20); T[46] = T[46] + n_line
-    fresh(70); order_give(J_HARP, 77 * 8 + 4, 260, 0); tick(500); order_give(J_GUARD, 720, 242, 0); a = 0; b = 0
+    fresh(CHASM); order_give(J_HARP, 79 * 8 + 4, 244, 0); tick(420); T[46] = n_line * 10; crater(79 * 8 + 4, 240, 30, 1); tick(20); T[46] = T[46] + n_line
+    fresh(BATS); order_give(J_HARP, 77 * 8 + 4, 260, 0); tick(500); order_give(J_GUARD, 720, 242, 0); a = 0; b = 0
     for i = 1, 1200 do tick(1); for k = 1, nu do local v = LU[k]; if v.wave > 0 then a = 1 end; if v.x > 700 and v.st == S_POST then b = 1 end end end
     T[47] = a * 10 + b
-    fresh(69); r_out = 0; r_next = gt; tick(900); for i = 1, MAXL do if HL[i].st == 2 and HL[i].d == -1 then T[48] = 1 end end
-    fresh(69); order_give(J_HARP, 79 * 8 + 4, 244, 0); tick(700); set_cell(100, 29, STONE); set_cell(100, 28, STONE); set_cell(100, 27, STONE); set_cell(100, 26, STONE)
+    fresh(CHASM); r_out = 0; r_next = gt; tick(900); for i = 1, MAXL do if HL[i].st == 2 and HL[i].d == -1 then T[48] = 1 end end
+    fresh(CHASM); order_give(J_HARP, 79 * 8 + 4, 244, 0); tick(700); set_cell(100, 29, STONE); set_cell(100, 28, STONE); set_cell(100, 27, STONE); set_cell(100, 26, STONE)
     order_give(J_LADDER, 790, 210, 0); tick(300); for k = 1, nu do if LU[k].ladder > 0 then T[49] = 1 end end
-    fresh(73); order_give(J_HARP, 83 * 8 + 4, 140, 0); tick(420); order_give(J_GUARD, 540, 218, 0)
+    fresh(TOWERS); order_give(J_HARP, 83 * 8 + 4, 140, 0); tick(420); order_give(J_GUARD, 540, 218, 0)
     for i = 1, 1500 do tick(1); for k = 1, nu do if LU[k].st == S_POST and LU[k].y > 200 then T[50] = 1 end end end
+    fresh(BELFRIES); tick(200); if dist(FD[FR], LV.sx >> 3, LV.sy >> 3) > 200 and dist(FD[FG], home_x >> 3, home_y >> 3) > 200 then T[51] = 1 end
+    order_give(J_ATTACK, 236 * 8 + 4, 106, 0); a = 0; for i = 1, 3600 do tick(1); for k = 1, nu do if LU[k].x > 1800 and LU[k].y < 130 then T[52] = 1 end end end
+    fresh(BELFRIES); hop(1); T[53] = (cur_x - keep_x) // keep_d; hop(0); T[53] = T[53] * 100 + (cur_x - home_x) // home_d
+    fresh(CHASM); order_give(J_HARP, 207 * 8 + 4, 244, 0); order_give(J_HARP, 79 * 8 + 4, 244, 0); a = J_HARP; tick(10); aim_x = 0; job = J_HARP; job_was = 0; aim_late = 9; draw_cost = 0
+    cur_x = 78 * 8; cur_y = 240; aimed = 0; hq_more = 0; for i = 1, 400 do aim_tick(); if i % 2 == 0 then system.wait() end end; T[54] = aimed
     test_end()
 end
 T = {}
-for i = 1, 50 do T[i] = 0 end
+for i = 1, 54 do T[i] = 0 end
 '''
 WANT = [("a rival takes our flag", {1}), ("he is stopped and drops it", {2}), ("it stays where it fell", {2}), ("a claim crew walks it home, and goes in", {0}),
         ("their chaser carries theirs back", {0}), ("a shield stops a balloon from the front", {1}), ("it goes up for one from above", {1}),
@@ -147,7 +153,11 @@ WANT = [("a rival takes our flag", {1}), ("he is stopped and drops it", {2}), ("
         ("a ladder at a crater goes across it", {4}),
         ("a harpoon leaves a rope across the gulf", {230, 231}), ("and a man crosses it, hand over hand", {11}), ("a rival with balloons knocks him off it", {11}), ("a burning rope drops whoever hangs there", {10}),
         ("no harpoon goes into stone", {1}), ("it falls when the ground it bit into goes", {10}), ("a bat holds him up, but not for ever", {11}), ("rivals shoot them too", {1}),
-        ("two men and a ladder do not cross", {0}), ("he lets go where the ground is near enough", {1})]
+        ("two men and a ladder do not cross", {0}), ("he lets go where the ground is near enough", {1}),
+        ("a wide level: they know the way from their fourth floor to ours, and we to theirs", {1}), ("up three ladders and in at their door", {1}),
+        ("L or R and a direction: the view is there at once", {4040}), ("the mark for a harpoon is found, a few looks at a time", {1})]
+for k, n in ("CHASM", "THE CHASM"), ("BATS", "THE BAT CAVE"), ("TOWERS", "THE TWO TOWERS"), ("BELFRIES", "THE TWO BELFRIES"):
+    LUA = LUA.replace("fresh(%s)" % k, "fresh(%d)" % (next(i for i, l in enumerate(LV.L, 1) if l.name == n)))
 d = tempfile.mkdtemp(prefix="rules_")
 try:
     out = "".join("    T%d = T[%d]\n" % (i, i) for i in range(1, len(WANT) + 1))

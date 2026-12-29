@@ -10,6 +10,7 @@ function level_start(n, demo)
     level = n
     LV = level_read(n)
     demo_on = demo
+    WIDE = LV.wide; LASTC = WIDE // 8 - 1
     ground_load(n)
     gt = 0
     units_clear()
@@ -54,11 +55,15 @@ function level_start(n, demo)
     aim_cost, draw_cost = 0, 0         -- what the last ones took, in cycles
     cam = keep_x - 320
     clamp_cam()
+    mini = tilemap.get(PIECES, 4, n - 1)
+    top_y = 8
+    if mini > 0 then top_y = 54 end
+    hq_more = 0
 end
 
 function clamp_cam()
     if cam < 0 then cam = 0 end
-    if cam > 384 then cam = 384 end
+    if cam > WIDE - 640 then cam = WIDE - 640 end
 end
 
 -- the fields everybody shares ------------------------------------------------------------
@@ -90,11 +95,11 @@ function to_our_flag(f, cross)                 -- the way to our roof: by either
 end
 
 function fields_tick()                         -- the flags move, and so do the floods that lead to them
-    if gt % 20 == 0 and LV.rn > 0 and (FL[1].x ~= fr_x or FL[1].y ~= fr_y) then
+    if gt % 20 == 0 and LV.rn > 0 and moved_on(FD[FR], 60) and (FL[1].x ~= fr_x or FL[1].y ~= fr_y) then
         fr_x = FL[1].x; fr_y = FL[1].y
         if FL[1].st == F_BASE then to_our_flag(FD[FR], 1) else field_open(FD[FR], 1); field_seed(FD[FR], fr_x >> 3, fr_y >> 3) end
     end
-    if gt % 30 == 10 and (chasers > 0 or FL[2].st == F_LYING) and (FL[2].x ~= fc_x or FL[2].y ~= fc_y) then
+    if gt % 30 == 10 and moved_on(FD[FC], 1) and (chasers > 0 or FL[2].st == F_LYING) and (FL[2].x ~= fc_x or FL[2].y ~= fc_y) then
         fc_x = FL[2].x; fc_y = FL[2].y
         field_open(FD[FC], 1); field_seed(FD[FC], fc_x >> 3, fc_y >> 3)
     end
@@ -319,7 +324,7 @@ function aim_tick()                            -- where the order would be carri
     if tcata > 0 or over > 0 then return end   -- when this frame has the time for it
     aim_late = aim_late + 1
     if aim_late < 3 and job_was == job then return end
-    if job_was == job and aim_cx == cur_x and aim_cy == cur_y and aim_ver == ver and job > J_ATTACK and job ~= J_TORCH then return end      -- nothing has changed
+    if job_was == job and (job ~= J_HARP or hq_more == 0) and aim_cx == cur_x and aim_cy == cur_y and aim_ver == ver and job > J_ATTACK and job ~= J_TORCH then return end      -- nothing has changed
     local t = system.cycles()
     if job_was ~= job then aim_cost = aim_most end                 -- another order may take longer to look up
     if t + aim_cost + aim_cost // 4 + draw_cost > FULL * 88 // 100 then
@@ -328,10 +333,18 @@ function aim_tick()                            -- where the order would be carri
         return
     end
     aim_late = 0
+    if job_was ~= job then hq_more = 0 end
     job_was = job
-    aim_cx = cur_x; aim_cy = cur_y; aim_ver = ver
-    aimed = 0
-    if spot(job, cur_x, cur_y, 0) then aimed = 1; aim_x = sp_x; aim_y = sp_y; aim_c = sp_c; aim_r = sp_r end
+    local more = false
+    if job == J_HARP and hq_more == 1 then more = harpoon_search(14)           -- a harpoon takes several looks; the old mark stays meanwhile
+    else
+        aim_cx = cur_x; aim_cy = cur_y; aim_ver = ver
+        spot_tries = 14
+        more = spot(job, cur_x, cur_y, 0)
+        spot_tries = 99999
+    end
+    if job ~= J_HARP or hq_more == 0 then aimed = 0 end
+    if more then aimed = 1; aim_x = sp_x; aim_y = sp_y; aim_c = sp_c; aim_r = sp_r end
     t = system.cycles() - t
     if t > aim_cost then aim_cost = t elseif t >= 0 then aim_cost = (aim_cost * 3 + t) // 4 end
     if t > aim_most then aim_most = t end
@@ -375,21 +388,28 @@ function play_input()
     if btn(1) then mx = mx + 1 end
     if btn(2) then my = -1 end
     if btn(3) then my = my + 1 end
+    frozen = 0
+    if btn(8) then frozen = 1 end
     if mx ~= 0 or my ~= 0 then
         if cur_v < 28 then cur_v = cur_v + 1 end
         local v = 2 + cur_v // 5
+        if frozen == 1 then v = 6 + cur_v * 3 // 4 end               -- to look round in: from end to end of a wide level in two seconds
         cur_x = cur_x + mx * v
         cur_y = cur_y + my * v
         if cur_x < 4 then cur_x = 4 end
-        if cur_x > 1019 then cur_x = 1019 end
+        if cur_x > WIDE - 5 then cur_x = WIDE - 5 end
         if cur_y < 8 then cur_y = 8 end
         if cur_y > 312 then cur_y = 312 end
     else
         cur_v = 0
     end
-    if btnp(9) then next_job(-1) end
-    if btnp(10) then next_job(1) end
-    if btnp(8) then frozen = 1 - frozen; synth.sfx(tunes.pick) end
+    if btnp(8) then synth.sfx(tunes.pick) end
+    if frozen == 1 then
+        if btnp(9) then hop(0) elseif btnp(10) then hop(1) end
+    else
+        if btnp(9) then next_job(-1) end
+        if btnp(10) then next_job(1) end
+    end
     find_target()
     if btnp(6) then
         if target > 0 then recall(U[target]) else synth.sfx(tunes.nope) end
@@ -423,6 +443,66 @@ function follow_cursor()
     clamp_cam()
 end
 
+-- a wide level is three screens and more: the whole of it, a dot a cell, over the picture ------------------
+MINI_X, MINI_TOP = 192, 5
+mini_a = 255                    -- how solid it is
+mini = 0                        -- which picture; 0: a level like any other
+top_y = 8                       -- where the news goes: under it
+
+function draw_mini(cam)
+    if mini == 0 then return end
+    local x, y = MINI_X, MINI_TOP
+    if cur_y < 72 and cur_x - cam > x - 30 and cur_x - cam < x + 286 then        -- out of the way of whoever wants to see what is behind it
+        if mini_a > 60 then mini_a = mini_a - 15 end
+    elseif mini_a < 255 then mini_a = mini_a + 15 end
+    rectfill(x - 3, y - 3, x + 259, y, rgba(18, 17, 15, mini_a))
+    rectfill(x - 3, y + 40, x + 259, y + 43, rgba(18, 17, 15, mini_a))
+    rectfill(x - 3, y, x, y + 40, rgba(18, 17, 15, mini_a))
+    rectfill(x + 256, y, x + 259, y + 40, rgba(18, 17, 15, mini_a))
+    alpha(mini_a)
+    blit(T_DECO, (mini - 1) % 3 * 258, MINI_Y + (mini - 1) // 3 * 42, 256, 40, x, y)
+    opaque()
+    local a = x + (cam >> 3)
+    rectfill(a, y, a + 80, y + 40, rgba(255, 210, 60, 90))
+    ioports.gpu.texture = -1                   -- the dots: like rectfill, only all of a colour at once
+    ioports.gpu.region = 256
+    ioports.gpu.scaleX = 3.0
+    ioports.gpu.scaleY = 4.0
+    ioports.gpu.multiply = rgba(250, 250, 250)
+    for i = 1, nr do dot(LR[i], x, y) end
+    ioports.gpu.multiply = rgba(200, 40, 20)
+    for i = 1, nu do dot(LU[i], x, y) end
+    opaque()
+    for i = 1, 2 do                            -- the flags, or where they are now
+        local f, k = FL[i], rgba(18, 17, 15)
+        if i == 2 then k = rgba(250, 250, 250) end
+        if i == 1 or taken == 0 then
+            local fx, fy = x + (f.x >> 3), y + (f.y >> 3) - 7
+            if fy < y then fy = y end
+            rectfill(fx - 1, fy - 1, fx + 6, fy + 5, rgba(230, 86, 24))
+            rectfill(fx, fy, fx + 5, fy + 4, k)
+        end
+    end
+    a = x + (cur_x >> 3)
+    rectfill(a, y - 3, a + 1, y, rgba(255, 210, 60))
+end
+
+function dot(u, x, y)
+    if u.on == 0 then return end
+    ioports.gpu.x = x + (u.x >> 3) - 1
+    ioports.gpu.y = y + (u.y >> 3) - 4
+    ioports.gpu.draw("zoom")
+end
+
+-- Y held: everything stands still, the cursor flies, and L and R are the two castles ---------------------
+function hop(b)                                -- 0 to the castle on the left, 1 to the one on the right
+    local x, y = home_x + home_d * 40, home_y - 14
+    if (b == 0) == (keep_x < home_x) then x = keep_x + keep_d * 40; y = keep_y - 14 end
+    cur_x = x; cur_y = y; cur_v = 0
+    if cur_y < 8 then cur_y = 8 end
+    synth.sfx(tunes.pick)
+end
+
 -- drawing ------------------------------------------------------------------------------
 function draw_flag(x, y, g)
     prop(g + (play_t // 6) % 8, x, y)
@@ -433,25 +513,24 @@ function draw_world()
     if shake > 0 then
         c = c + ((shake * 7) % 5 - 2) * shake // 8
         if c < 0 then c = 0 end
-        if c > 384 then c = 384 end
+        if c > WIDE - 640 then c = WIDE - 640 end
     end
     ground_update_rows()
-    backdrop(LV.bg, c // 2, play_t + level * 1700)     -- no two levels start with the same sky
+    backdrop(LV.bg, c * 192 // (WIDE - 640), play_t + level * 1700)     -- no two levels start with the same sky
     -- behind the battlements, so before the castles are
     for i = 1, 2 do if RF[i].front == 1 then draw_roof(i, c) end end
     draw_ground(c)
     draw_bats(c)
     draw_things(c)
     -- the moat laps
-    if LV.moat > 0 then
-        ioports.gpu.texture = T_PROPS
-        local w, x = LV.moatw, LV.moatx - c
+    for m = 1, #LV.moats // 3 do
+        local y, x, w = LV.moats[m * 3 - 2], LV.moats[m * 3 - 1] - c, LV.moats[m * 3]
         while w > 0 do
             local n = 16
             if w < 16 then n = w end
             if x < 640 and x > -128 then
                 local g = (P_WAVE + (play_t // 8) % 4) * 6
-                blit(T_PROPS, PROPS[g + 1], PROPS[g + 2], n * 8, 8, x, LV.moat - 4)
+                blit(T_PROPS, PROPS[g + 1], PROPS[g + 2], n * 8, 8, x, y - 4)
             end
             x = x + 128; w = w - 16
         end
@@ -497,7 +576,7 @@ function draw_camp(x, y, d, n, team, cam)
         if k == n then break end
         local at = x + CAMP_AT[i] * d
         local c = at >> 3
-        if at > 8 and at < 1016 and solid(c, r) and cell(c, r - 1) == AIR then
+        if at > 8 and at < WIDE - 8 and solid(c, r) and cell(c, r - 1) == AIR then
             k = k + 1
             if at - cam > -30 and at - cam < 670 then
                 local g = A_SIT + (play_t // 9 + i * 3) % N_SIT

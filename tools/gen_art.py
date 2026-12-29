@@ -116,18 +116,19 @@ def room_things(l):
     """windows, banners and shields on the back walls, one every few cells of open wall: (which, x, y)"""
     out = []
     for r, k, h in LV.ceilings(l):
-        if k % 9 != 4 or h < 6 or any(l.g[r + 3][k + j] or not l.inside[r + 3][k + j] for j in (-2, 2)): continue
+        low = l.W > LV.W and h in (4, 5)       # the floors of a castle of several: room for a shield
+        if k % 9 != 4 or h < 6 and not low or any(l.g[r + 3][k + j] or not l.inside[r + 3][k + j] for j in (-2, 2)): continue
         x, y = k * 8 + 4, r * 8 + 8
         if any(abs(p[0] - x) < 40 and abs(p[1] - 8 * (r + h)) < 12 for p, st in ((l.home, l.style[0]), (l.keep, l.style[1])) if st == "door"): continue
-        out.append((("window", "banner", "shield")[len(out) % 3], x, y))
+        out.append(("shield" if low else ("window", "banner", "shield")[len(out) % 3], x, y - 5 * low))
     return out
 
 
 # ------------------------------------------------------------------ terrain
-def rects(on):
+def rects(on, W):
     """the cells where on(r, k), as few rectangles as two simple ways find: (column, row, w, h)"""
     best = None
-    for A, B, flip in ((LV.H, LV.W, 0), (LV.W, LV.H, 1)):
+    for A, B, flip in ((LV.H, W, 0), (W, LV.H, 1)):
         done, live = [], {}
         for a in range(A + 1):
             runs, b = [], 0
@@ -145,14 +146,14 @@ def rects(on):
 
 def edges(g, kinds, solid):
     """boundary runs of the cells of `kinds`: (side, x0, y0, x1, y1)"""
-    G = lambda r, k: g[r][k] if 0 <= r < LV.H and 0 <= k < LV.W else LV.STONE
+    G = lambda r, k: g[r][k] if 0 <= r < LV.H and 0 <= k < len(g[0]) else LV.STONE
     out = []
     for side, dr, dk in (("t", -1, 0), ("b", 1, 0), ("l", 0, -1), ("r", 0, 1)):
-        for a in range(LV.H if dr else LV.W):
+        for a in range(LV.H if dr else len(g[0])):
             b0 = None
-            for b in range((LV.W if dr else LV.H) + 1):
+            for b in range((len(g[0]) if dr else LV.H) + 1):
                 r, k = (a, b) if dr else (b, a)
-                on = b < (LV.W if dr else LV.H) and G(r, k) in kinds and G(r + dr, k + dk) not in solid
+                on = b < (len(g[0]) if dr else LV.H) and G(r, k) in kinds and G(r + dr, k + dk) not in solid
                 if on and b0 is None: b0 = b
                 if not on and b0 is not None:
                     e = a + (1 if dr + dk > 0 else 0)
@@ -243,7 +244,7 @@ def pieces(l):
     g, out = l.g, []
     sheet = lambda at, r: [out.append((at[0], c * 8, at[1] + y * 8, w_ * 8, h * 8, c * 8, y * 8)) for c, y, w_, h in r]
     def deco(name, x, y): q = DECO[name]; out.append((S_DECO, q[0], q[1], q[2], q[3], x - q[4], y - q[5]))
-    sheet((S_WALL, 324), rects(lambda r, k: l.inside[r][k] and g[r][k] in (0, LV.WOOD)))
+    sheet((S_WALL, 324), rects(lambda r, k: l.inside[r][k] and g[r][k] in (0, LV.WOOD, LV.LADDER), l.W))
     for name, x, y in room_things(l): deco(name, x, y)
     for p, st, ours in ((l.home, l.style[0], True), (l.keep, l.style[1], False)):
         deco((LV.front(p[1])[0], ours) if st == "front" else "ours" if ours else "theirs", p[0], p[1])
@@ -253,16 +254,16 @@ def pieces(l):
     if l.phys: deco("plinth", *l.post)
     if l.back != l.home[:2] and not (l.home2 and l.back == l.home2[:2]): deco("ours", *l.back)
     ground = lambda sy, x, y, w, h, sx=None: out.append((S_GROUND, x if sx is None else sx, sy, w, h, x, y))
-    for k, r, w, h in rects(lambda r, k: g[r][k] == LV.MOAT):
+    for k, r, w, h in rects(lambda r, k: g[r][k] == LV.MOAT, l.W):
         for q in range(0, h, 4): ground(G_WATER, k * 8, (r + q) * 8, w * 8, min(4, h - q) * 8)
-    sheet((S_GROUND, 0), rects(lambda r, k: g[r][k] == LV.EARTH))
-    sheet((S_GROUND, G_STONE), rects(lambda r, k: g[r][k] == LV.STONE))
+    sheet((S_GROUND, 0), rects(lambda r, k: g[r][k] == LV.EARTH, l.W))
+    sheet((S_GROUND, G_STONE), rects(lambda r, k: g[r][k] == LV.STONE, l.W))
     W = lambda r, k: 0 <= r < 40 and g[r][k] == LV.WOOD
-    for k, r, w, h in rects(lambda r, k: W(r, k) and W(r - 1, k)):
+    for k, r, w, h in rects(lambda r, k: W(r, k) and W(r - 1, k), l.W):
         while h > 0: n = min(h, 8 - r % 8); ground(G_WOOD + r % 8 * 8, k * 8, r * 8, w * 8, n * 8); r += n; h -= n
-    for k, r, w, h in rects(lambda r, k: W(r, k) and not W(r - 1, k) and W(r + 1, k)):
+    for k, r, w, h in rects(lambda r, k: W(r, k) and not W(r - 1, k) and W(r + 1, k), l.W):
         for q in range(h): ground(G_SPIKE, k * 8, (r + q) * 8, w * 8, 8)
-    for k, r, w, h in rects(lambda r, k: W(r, k) and not W(r - 1, k) and not W(r + 1, k)):
+    for k, r, w, h in rects(lambda r, k: W(r, k) and not W(r - 1, k) and not W(r + 1, k), l.W):
         for q in range(h): ground(G_DECK, k * 8, (r + q) * 8, w * 8, 8)
     solid = (LV.EARTH, LV.STONE, LV.WOOD)
     for kinds in ((LV.WOOD,), (LV.EARTH,), (LV.STONE,)):
@@ -276,10 +277,15 @@ def pieces(l):
             elif kinds[0] == LV.EARTH: ground(G_TOP, x0, y0 - TOP_UP, x1 - x0, 14)
             else: ground(G_OVER, x0, y0, x1 - x0, 4)
     assert [q[0] for q in out] == sorted(q[0] for q in out)
+    if l.W > LV.W:                 # the sheets are 1024 wide: a wide level begins them again half way
+        whole, out = out, []
+        for t, sx, sy, w, h, x, y in whole:
+            if sx != x or t == S_DECO: out.append((t, sx, sy, w, h, x, y)); continue
+            while w > 0: n = min(w, 1024 - x % 1024); out.append((t, x % 1024, sy, n, h, x, y)); x += n; w -= n
     return out
 
 def compose(l, sheets):        # the same as the console does it: for the map's little pictures, and to look at
-    s, c = surf(1024, 320)
+    s, c = surf(l.W * 8, 320)
     for t, sx, sy, w, h, x, y in pieces(l):
         c.save(); c.rectangle(x, y, w, h); c.clip(); c.set_source_surface(sheets[t], x - sx, y - sy); c.paint(); c.restore()
     return s
@@ -289,6 +295,7 @@ def over(b, f):                # f has its alpha multiplied in, as cairo keeps i
     return Image.merge("RGB", [ImageChops.add(p, ImageChops.multiply(q, k)) for p, q in zip(n, b.split())])
 
 TH_W, TH_H = 67, 32            # a level's picture on the map
+MINI_W, MINI_H = 256, 40       # a wide level's, over the play: a dot a cell
 
 
 # ------------------------------------------------------------------ backgrounds, 832 x 320
@@ -671,7 +678,7 @@ def main():
     s, c = surf(1024, 648); c.save(); c.rectangle(0, 0, 1024, 320); c.clip(); earth_tex(c, random.Random(9), 1024, 320, BACK, BACK_HI, (.74, .705, .635), 1000); c.restore()
     c.save(); c.translate(0, 324); c.rectangle(0, 0, 1024, 320); c.clip(); room_tex(c, random.Random(77)); c.restore(); save(s, "backwall.png")
     ground = ground_sheet(); save(ground, "ground.png"); deco, y0 = deco_sheet(); backs = os.path.join(ROOT, "assets", "backs.png")
-    sky = cairo.ImageSurface.create_from_png(backs); sheets = (s, deco, ground); c = cairo.Context(deco); rows = []; heads = []; small = 0
+    sky = cairo.ImageSurface.create_from_png(backs); sheets = (s, deco, ground); c = cairo.Context(deco); rows = []; heads = []; small = wide = 0; mini_y = y0 + (TH_H + 1) * -(-len(LV.L) // 15)
     for l in LV.L:
         lay = pieces(l); at = len(rows); rows += lay
         heads.append([at + len(LV.L)] + [sum(q[0] == k for q in lay) for k in range(3)] + [0, 0, 0])
@@ -679,14 +686,24 @@ def main():
         x, y = small % 15 * (TH_W + 1), y0 + small // 15 * (TH_H + 1); small += 1
         assert y + h <= 1024
         pic = lambda q: Image.frombuffer("RGBA", (q.get_width(), q.get_height()), bytes(q.get_data()), "raw", "BGRA", q.get_stride(), 1)
-        q = compose(l, sheets); q.flush(); b = pic(sky).crop((0, l.bg * 324, 832, l.bg * 324 + 296)).convert("RGB").resize((1024, 296)); f = pic(q).crop((0, 24, 1024, 320))
+        q = compose(l, sheets); q.flush(); b = pic(sky).crop((0, l.bg * 324, 832, l.bg * 324 + 296)).convert("RGB").resize((l.W * 8, 296)); f = pic(q).crop((0, 24, l.W * 8, 320))
         big = over(b, f)
         t = big.resize((w, h), Image.LANCZOS).convert("RGBA"); data = bytearray(t.tobytes("raw", "BGRA"))
-        ts = cairo.ImageSurface.create_for_data(data, cairo.FORMAT_ARGB32, w, h, w * 4); c.set_source_surface(ts, x, y); c.rectangle(x, y, w, h); c.fill()
+        def paste(data, w, h, x, y): ts = cairo.ImageSurface.create_for_data(data, cairo.FORMAT_ARGB32, w, h, w * 4); c.set_source_surface(ts, x, y); c.rectangle(x, y, w, h); c.fill()
+        paste(data, w, h, x, y)
+        if l.W > LV.W:             # plain: ground dark, rooms grey, the rest paper, for the dots to be seen on
+            data = bytearray()
+            tone = {LV.AIR: (238, 232, 218), LV.EARTH: (104, 97, 86), LV.STONE: (74, 71, 66), LV.WOOD: (190, 134, 60), LV.MOAT: (92, 132, 170), LV.LADDER: (150, 120, 80)}
+            for r in range(LV.H):
+                for k in range(l.W):
+                    p = tone[l.g[r][k]] if l.g[r][k] or not l.inside[r][k] else (196, 186, 166); data += bytes((p[2], p[1], p[0], 255))
+            x, y = wide % 3 * (MINI_W + 2), mini_y + wide // 3 * (MINI_H + 2); wide += 1; heads[-1][4] = wide
+            assert y + MINI_H <= 1024, "no room for so many wide levels"
+            paste(data, MINI_W, MINI_H, x, y)
     save(deco, "deco.png")
-    out.append("G_TOP, TOP_UP, TH_Y = %d, %d, %d" % (G_TOP, TOP_UP, y0))
+    out.append("G_TOP, TOP_UP, TH_Y, MINI_Y = %d, %d, %d, %d" % (G_TOP, TOP_UP, y0, mini_y))
     with open(os.path.join(ROOT, "assets", "pieces.csv"), "w") as f: f.writelines(",".join(map(str, q)) + "\n" for q in heads + rows)      # first where each level's begin, and how many of each sheet
-    print("pieces: %d, most in a level %d; deco sheet used to %d" % (len(rows), max(sum(h[1:4]) for h in heads), y0 + (TH_H + 1) * -(-small // 15)))
+    print("pieces: %d, most in a level %d; deco sheet used to %d" % (len(rows), max(sum(h[1:4]) for h in heads), mini_y + (MINI_H + 2) * -(-wide // 3)))
     with open(os.path.join(ROOT, "src", "art_data.lua"), "w") as f: f.write("\n".join(out) + "\n")
 
 

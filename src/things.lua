@@ -122,7 +122,7 @@ end
 function crater(x, y, rad, everything)         -- rad in pixels
     local c0, c1, r0, r1 = (x - rad) // 8, (x + rad) // 8, (y - rad) // 8, (y + rad) // 8
     if c0 < 0 then c0 = 0 end
-    if c1 > 127 then c1 = 127 end
+    if c1 > LASTC then c1 = LASTC end
     if r0 < 0 then r0 = 0 end
     if r1 > 39 then r1 = 39 end
     local rr = rad * rad
@@ -132,8 +132,8 @@ function crater(x, y, rad, everything)         -- rad in pixels
         for c = c0, c1 do
             local dx, dy = c * 8 + 4 - x, r * 8 + 4 - y
             if dx * dx + dy * dy <= rr then
-                local k = C[r * 128 + c + 1]
-                if k == EARTH or ((k == WOOD or k == PLANK or k == LADDER or k == WALL or k == ROPE or k == LINE) and BURN[r * 128 + c + 1] == 0) then
+                local k = C[r * 256 + c + 1]
+                if k == EARTH or ((k == WOOD or k == PLANK or k == LADDER or k == WALL or k == ROPE or k == LINE) and BURN[r * 256 + c + 1] == 0) then
                     set_cell(c, r, AIR)
                     if c < a then a = c end
                     b = c
@@ -258,7 +258,7 @@ function cata_aim(o)                           -- lc, lr: the node its present r
         px = px + vx; py = py + vy
         local x, y = px // 16, py // 16
         if x < 6 then x = 6 end
-        if x > 1017 then x = 1017 end
+        if x > WIDE - 7 then x = WIDE - 7 end
         local c, r = x >> 3, y // 8
         if y > 330 or (vy > 0 and cell(c, r) == MOAT) then break end
         if vy > 0 and solid(c, r) and not solid(c, r - 1) then

@@ -78,8 +78,8 @@ function endless_hud()                         -- the count, and the news
     number(P_FONTSI, x, 10, BEST[level - NLEV])
     if raid_t == 0 then return end
     local s = TX[X_GIFT + (raid_n - 1) % #GIFTS]
-    if raid_t % 20 < 16 or raid_t < 200 then tag(P_FONTBI, 320, 40, TX[X_ANOTHER]) end
-    tag(P_FONTSI, 320, 76, s)
+    if raid_t % 20 < 16 or raid_t < 200 then tag(P_FONTBI, 320, top_y + 32, TX[X_ANOTHER]) end
+    tag(P_FONTSI, 320, top_y + 68, s)
 end
 
 function endless_result(y)

@@ -128,7 +128,7 @@ end
 
 function hang(c, r, d, long)                   -- how far down it is beside the edge (c, r), 0 if no place for a rope
     local e = c + d
-    if e < 1 or e > 126 then return 0 end
+    if e < 1 or e >= LASTC then return 0 end
     for k = 1, 3 do if cell(e, r - k) ~= AIR then return 0 end end
     for h = 0, long do
         local q = cell(e, r + h)
@@ -179,7 +179,7 @@ end
 
 function diggable(c, r, d)                     -- earth or wall straight ahead of the node (c, r)?
     local e, some = c + d, false
-    if e < 2 or e > 125 or node_at(e, r) == 1 or node_at(e, r - 1) == 1 or node_at(e, r + 1) == 1 then return false end
+    if e < 2 or e > LASTC - 2 or node_at(e, r) == 1 or node_at(e, r - 1) == 1 or node_at(e, r + 1) == 1 then return false end
     for k = 1, 3 do
         local q = cell(e, r - k)
         if q == EARTH or q == WALL then some = true elseif q ~= AIR then return false end
@@ -189,8 +189,10 @@ end
 
 function woody(c, r)
     local k = cell(c, r)
-    return (k == WOOD or k == PLANK or k == LADDER) and BURN[r * 128 + c + 1] == 0
+    return (k == WOOD or k == PLANK or k == LADDER) and BURN[r * 256 + c + 1] == 0
 end
+
+spot_tries = 99999
 
 function spot(j, x, y, team)
     want_x = x; want_y = y
@@ -219,7 +221,7 @@ function spot(j, x, y, team)
         if sp_c > 0 and node_at(sp_c, sp_r) > 0 then return true end
         sp_q = 3000; sp_c = 0; sp_o = 0
     end
-    if j == J_HARP then return spot_harpoon(x, y, team) end
+    if j == J_HARP then return spot_harpoon(x, y, team, spot_tries) end
     if j == J_TORCH then
         for i = 1, MAXL do                     -- a rope, at its post or at the wall if somebody can stand there: LIT + twice its number, + 1
             local h = HL[i]
@@ -245,12 +247,12 @@ function spot(j, x, y, team)
     if j == J_LADDER then w = 12 end
     local a, b, top, low = c0 - w, c0 + w, r0 - 6, r0 + 6
     if a < 0 then a = 0 end
-    if b > 127 then b = 127 end
+    if b > LASTC then b = LASTC end
     if top < 0 then top = 0 end
     if low > 39 then low = 39 end
     for c = a, b do
         for r = top, low do
-            if NODE[r * 128 + c + 1] == 1 and solid(c, r) then
+            if NODE[r * 256 + c + 1] == 1 and solid(c, r) then
                 local cx, cy = c * 8 + 4, r * 8 - 14
                 if j < J_ROPE then
                     if better(cx, cy) then sp_c = c; sp_r = r; sp_d = 1 end
@@ -300,11 +302,11 @@ function spot(j, x, y, team)
         if j == J_LADDER then long = LONG end
         a = c0 - 4; b = c0 + 4; top = r0 - long
         if a < 0 then a = 0 end
-        if b > 127 then b = 127 end
+        if b > LASTC then b = LASTC end
         if top < 0 then top = 0 end
         for c = a, b do
             for r = r0 - 7, top, -1 do
-                if NODE[r * 128 + c + 1] == 1 and solid(c, r) then
+                if NODE[r * 256 + c + 1] == 1 and solid(c, r) then
                     for d = -1, 1, 2 do
                         local h = hang(c, r, d, long)
                         if h > 1 and (r + h) * 8 > y and node_at(c + d, r + h) == 1 and better(c * 8 + 4 + d * 8, y) then
@@ -425,12 +427,12 @@ function order_tick(i)
     local late = 30
     if o.job == J_LADDER then late = 90 end              -- one at either end of it
     if o.team == 0 and o.out < o.crew and o.t >= o.out * late then send(i) end
-    if o.job == J_CLAIM and gt % 8 == 0 then
+    if o.job == J_CLAIM and gt % 8 == 0 and moved_on(FD[i], 8) then
         local g = FL[o.o]
         local c, r = g.x >> 3, g.y >> 3
         if (c ~= o.c or r ~= o.r) and g.st ~= F_CARRIED then order_flood(i) end
     end
-    if o.job == J_ATTACK and o.stage == 0 and o.o == 0 and gt % 40 == 0 then     -- his man has moved
+    if o.job == J_ATTACK and o.stage == 0 and o.o == 0 and gt % 40 == 0 and moved_on(FD[i], 80) then     -- his man has moved
         want_x = o.c * 8 + 4; want_y = o.r * 8 - 14; sp_q = 2500; sp_c = 0
         for k = 1, nr do
             local u = LR[k]
@@ -544,7 +546,7 @@ function arrived(u, f, D)
             return true
         end
         if D > u.role - 1 then return false end
-        if o.stage == 0 and D == 0 then o.stage = 1; o.t = 0 end
+        if o.stage == 0 and (D == 0 or not_led(u)) then o.stage = 1; o.t = 0 end
         if o.stage == 1 and o.t > 50 then done(u); return true end
         go(u, S_IDLE); u.wait = 10
         return true
@@ -610,6 +612,14 @@ function arrived(u, f, D)
         return true
     end
     return dig_role(u, o, D)
+end
+
+function not_led(u)                            -- are all those of his crew gone who should stand in front of him?
+    for i = 1, na do
+        local v = LA[i]
+        if v.on == 1 and v.st < S_LOST and v.ord == u.ord and v.role < u.role then return false end
+    end
+    return true
 end
 
 -- on the quiet ------------------------------------------------------------------------------

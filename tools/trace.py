@@ -28,14 +28,14 @@ def main():
     while k + 2 < len(w) and w[k] >= last and w[k] % 12 == 0 and w[k]:
         t, a, b = w[k:k + 3]; last = t; k += 3
         J[(a // 100000 % 10, a // 1000000)] = a % 100; P.setdefault((a // 100000 % 10, a // 1000000), []).append((t, a // 1000 % 100, a // 100 % 10, b // 1000, b % 1000))
-    S = 1.5; s = cairo.ImageSurface(cairo.FORMAT_RGB24, int(1024 * S), int(330 * S)); c = cairo.Context(s); c.scale(S, S)
+    S = 1.5 if l.W == LV.W else 1; s = cairo.ImageSurface(cairo.FORMAT_RGB24, int(l.W * 8 * S), int(330 * S)); c = cairo.Context(s); c.scale(S, S)
     c.set_source_rgb(.96, .94, .9); c.paint()
     for r_ in range(40):
-        for q in range(128):
+        for q in range(l.W):
             if COL[l.g[r_][q]]: c.set_source_rgb(*COL[l.g[r_][q]]); c.rectangle(q * 8, r_ * 8, 7.6, 7.6); c.fill()
     c.set_font_size(9)
     def word(x, y, t, col=(0, 0, 0)): c.set_source_rgb(*col); c.move_to(x, y); c.show_text(t)
-    for q in range(0, 128, 10): word(q * 8, 328, str(q))
+    for q in range(0, l.W, 10): word(q * 8, 328, str(q))
     for q in range(0, 40, 5): word(0, q * 8 + 8, str(q))
     for nm, p in (("HOME", l.home), ("KEEP", l.keep), ("BACK", l.back), ("SALLY", l.sally), ("HOME2", l.home2), ("SALLY2", l.sally2), ("POST", l.post)):
         if p: word(p[0] - 10, p[1] - 30 - 8 * (nm > "K"), nm, (.6, 0, .6)); c.rectangle(p[0] - 5, p[1] - 20, 10, 20); c.stroke()

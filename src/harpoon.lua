@@ -34,12 +34,15 @@ function line_row(h, k) return h.r + ((h.r2 - h.r) * k * 2 + h.n) // (h.n * 2) e
 -- is the way free from the node (c, r), n cells along in direction d, to row r2?  How many cells of it are over nothing
 function line_free(c, r, n, d, r2)
     local over = 0
+    hq_tries = hq_tries + 1
+    local m = ((r + r2) // 2) * 256 + c + d * (n // 2) + 1
+    if C[m - 512] ~= AIR and C[m - 256] ~= AIR then return 0 end          -- something in the middle: the usual thing, indoors
     for k = 0, n do
         local q = r + ((r2 - r) * k * 2 + n) // (n * 2)
         local x = c + d * k
-        local i = q * 128 + x + 1
-        if q < 5 or q > 39 or x < 1 or x > 126 then return 0 end
-        if C[i - 128] ~= AIR or C[i - 256] ~= AIR or C[i - 384] ~= AIR or C[i - 512] ~= AIR then return 0 end
+        local i = q * 256 + x + 1
+        if q < 5 or q > 39 or x < 1 or x >= LASTC then return 0 end
+        if C[i - 256] ~= AIR or C[i - 512] ~= AIR or C[i - 768] ~= AIR or C[i - 1024] ~= AIR then return 0 end
         if C[i] == AIR then over = over + 1
         elseif NODE[i] ~= 1 or C[i] > 4 then return 0 end
     end
@@ -47,11 +50,14 @@ function line_free(c, r, n, d, r2)
 end
 
 -- the nearest place to shoot at the face (c, r) from, flying in direction d.  Sets hp_c, hp_r; true if there is one
-function gun_place(c, r, d, home)
+hp_from = 5                     -- how far off to begin looking; gun_place() leaves it where it has got to when it had enough
+
+function gun_place(c, r, d, home, tries)
     local e, low = c - d, r + 4                -- where he will hang when he has got there
-    for n = 5, REACH do
+    for n = hp_from, REACH do
+        if hq_tries > tries then hp_from = n; hq_more = 1; return false end
         local x = e - d * n
-        if x < 2 or x > 125 then return false end
+        if x < 2 or x > LASTC - 2 then return false end
         local m = FLOORS[x + 2]
         if m ~= 0 then
             local best = 99
@@ -62,7 +68,7 @@ function gun_place(c, r, d, home)
             for q = a, b, 2 do
                 if m & (1 << (q >> 1)) ~= 0 then
                     for s = q, q + 1 do
-                        local i = s * 128 + x + 1
+                        local i = s * 256 + x + 1
                         local far = s - low
                         if far < 0 then far = -far end
                         if far < best and far <= n and NODE[i] == 1 and C[i] > 0 and C[i] < 5 and (home.st ~= 3 or dist(home, x, s) >= 0)
@@ -77,29 +83,31 @@ function gun_place(c, r, d, home)
 end
 
 -- spot() for a harpoon: the wall or the edge nearest to x, y that one can be shot at
-function spot_harpoon(x, y, team)
+hq_q, hq_at = {}, {}          -- what there is to shoot at, how near, and which cell
+
+function spot_harpoon(x, y, team, tries)
     local c0, r0 = x >> 3, y >> 3
     local a, b, top, low = c0 - 7, c0 + 7, r0 - 6, r0 + 6
     if a < 2 then a = 2 end
-    if b > 125 then b = 125 end
+    if b > LASTC - 2 then b = LASTC - 2 end
     if top < 3 then top = 3 end
     if low > 34 then low = 34 end
-    local home = FD[FH + team]
+    local home, n = FD[FH + team], 0
     for r = top, low do
         for c = a, b do
-            local i = r * 128 + c + 1
+            local i = r * 256 + c + 1
             if C[i] == EARTH or C[i] == WOOD then
                 for d = -1, 1, 2 do
                     if C[i - d] == AIR then
-                        local up, j = 0, i - d + 512           -- a floor to land on, or an edge to climb over
+                        local up, j = 0, i - d + 1024           -- a floor to land on, or an edge to climb over
                         local ok = NODE[j] == 1 and C[j] > 0 and C[j] < 5
-                        if not ok and NODE[i] == 1 and C[i - d + 128] == AIR and C[i - d + 256] == AIR and C[i - d + 384] == AIR and C[j] == AIR then up = 1; ok = true end
+                        if not ok and NODE[i] == 1 and C[i - d + 256] == AIR and C[i - d + 512] == AIR and C[i - d + 768] == AIR and C[j] == AIR then up = 1; ok = true end
                         if ok then
                             local dx, dy = c * 8 + 4 - x, r * 8 + 4 - y
                             local q = dx * dx + dy * dy * 2
-                            if q < sp_q and gun_place(c, r, d, home) then
-                                sp_q = q; sp_c = hp_c; sp_r = hp_r; sp_d = d; sp_c2 = c - d; sp_r2 = r + 4; sp_h = up
-                                sp_x = c * 8 + 4; sp_y = r * 8 + 4
+                            if q < sp_q then
+                                n = n + 1
+                                hq_q[n] = q; hq_at[n] = i * 4 + up * 2 + (d + 1) // 2
                             end
                         end
                     end
@@ -107,12 +115,40 @@ function spot_harpoon(x, y, team)
             end
         end
     end
-    return sp_c > 0
+    hq_n = n; hq_team = team; hq_most = sp_q; hp_from = 5
+    return harpoon_search(tries)
+end
+
+-- the nearest that somebody can shoot at: finding out is what takes long.  After `tries` lines looked along
+-- it stops, with hq_more = 1: harpoon_search() goes on from there
+hq_n, hq_team, hq_most, hq_more, hq_tries = 0, 0, 0, 0, 0
+
+function harpoon_search(tries)
+    local home, n = FD[FH + hq_team], hq_n
+    hq_more = 0; hq_tries = 0; sp_c = 0; sp_o = 0
+    while true do
+        local k = 0
+        sp_q = hq_most
+        for m = 1, n do
+            if hq_q[m] < sp_q then k = m; sp_q = hq_q[m] end
+        end
+        if k == 0 then return sp_c > 0 end
+        local q = hq_at[k]
+        local i, d = q >> 2, (q & 1) * 2 - 1
+        local c, r = (i - 1) & 255, (i - 1) >> 8
+        if gun_place(c, r, d, home, tries) then
+            sp_c = hp_c; sp_r = hp_r; sp_d = d; sp_c2 = c - d; sp_r2 = r + 4; sp_h = (q >> 1) & 1
+            sp_x = c * 8 + 4; sp_y = r * 8 + 4
+            return true
+        end
+        if hq_more == 1 then return false end
+        hq_q[k] = 99999999; hp_from = 5
+    end
 end
 
 -- where the bottom of the rope's last bit goes: cells change here, without a new look for the rows to paint
 function set_line(c, r, k)
-    C[r * 128 + c + 1] = k
+    C[r * 256 + c + 1] = k
     CLIMB[c + 2] = CLIMB[c + 2] | 2
     set_node(c, r)
 end
