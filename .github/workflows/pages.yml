@@ -1,0 +1,39 @@
+name: Pages
+
+# The game at https://OWNER.github.io/RAIDERS/ : web/index.html, the committed bin/RAIDERS.v32z and two pictures from docs/screenshots:
+# the backdrop (behind the Play button) and the title (for links to the page). Nothing is compiled.
+# The emulator is https://OWNER.github.io/v32emu/embed.js, which v32emu's own Pages workflow publishes.
+# Once, in this repository's Settings, Pages: Source: GitHub Actions.
+on:
+  push:
+    branches: [main]
+    paths: ['web/**', 'bin/RAIDERS.v32z', 'docs/screenshots/backdrop.png', 'docs/screenshots/title.png', '.github/workflows/pages.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  pages:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v6
+      - run: |
+          test -f bin/RAIDERS.v32z || { echo "::error::bin/RAIDERS.v32z is not committed: make, then git add bin/RAIDERS.v32z"; exit 1; }
+          cp -r web site
+          cp bin/RAIDERS.v32z docs/screenshots/backdrop.png docs/screenshots/title.png site/
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deployment
+        uses: actions/deploy-pages@v4

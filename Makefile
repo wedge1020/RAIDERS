@@ -7,6 +7,8 @@
 #   make levels     write assets/level*.csv and src/level_data.lua from tools/levels.py
 #   make music      check the .tone file and render the songs to obj/*.wav
 #   make clean
+#   make archive    zip the repository to ../RAIDERS-project-YYYYMMDD.zip (today; ARCHDATE= for another date),
+#                   and remove the older ones of that name once the new one is written
 #
 # Needs v32lua, v32opt and v32sim, and the Vircon32 DevTools (packrom, png2vircon) on
 # the PATH.  Any assembler will do: make ASSEMBLE=v32as
@@ -23,6 +25,9 @@ PYTHON     ?= python3
 GAME       := RAIDERS
 ARCHDATE   ?= $(shell date '+%Y%m%d')
 ARCHIVE    ?= ../$(GAME)-project-$(ARCHDATE).zip
+# the archives to replace: only files of exactly this name, eight digits for the date, in the folder above (none with an ARCHIVE= of your own)
+DATED      := ../$(GAME)-project-$(ARCHDATE).zip
+OLDARCH     = $(if $(filter $(DATED),$(ARCHIVE)),$(wildcard ../$(GAME)-project-[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9].zip))
 
 SOURCES := RAIDERS.lua $(wildcard src/*.lua) $(wildcard assets/*.csv) music/raiders.tone
 PNGS    := figures_black figures_white props backs backwall deco ground
@@ -74,10 +79,12 @@ clean:
 
 # what .gitignore leaves out is left out here too; the cartridge in bin/ is not touched
 archive:
-	@rm -f $(ARCHIVE)
-	@zip -qr $(ARCHIVE) . -x '.git' '.git/*' 'obj/*' 'bin/*' '__pycache__/*' '*/__pycache__/*' \
+	@rm -f "$(ARCHIVE).new"
+	@zip -qr "$(ARCHIVE).new" . -x '.git' '.git/*' 'obj/*' 'bin/*' '__pycache__/*' '*/__pycache__/*' \
 	                         '*.pyc' '*.zip' '*.patch' '*.v32' '*.v32z' '*.vbin' '*.vtex' '*.vsnd' \
 							 '*.asm' '*.memc' '*~' '.*.sw[op]' '*.DS_Store' '*.tmp'
+	@mv -f "$(ARCHIVE).new" "$(ARCHIVE)"
 	@echo "wrote $(ARCHIVE)"
+	@for old in $(OLDARCH); do [ "$$old" = "$(ARCHIVE)" ] || { rm -f "$$old" && echo "removed $$old"; }; done
 
 .PHONY: all levels art music check clean

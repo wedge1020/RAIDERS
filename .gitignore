@@ -1,6 +1,8 @@
 obj/
 __pycache__/
-bin/
+# the cartridge that the web page plays is kept (.github/workflows/pages.yml)
+bin/*
+!bin/RAIDERS.v32z
 *.vtex
 *.vsnd
 *.patch

@@ -11,6 +11,19 @@ page the rivals bring gear of their own, and there is often a second front on
 another floor. The second page is the long way round: bigger raids, more
 floors, dungeons to empty, and no clock.
 
+**[Play it in your browser](https://wedge1020.github.io/RAIDERS/)**, with nothing to install.
+
+[![RAIDERS](docs/screenshots/title.png)](https://wedge1020.github.io/RAIDERS/)
+
+| | |
+|---|---|
+| ![Raiders climb a wall between the two castles](docs/screenshots/fort.png) | ![A raider flies from a catapult over the moat](docs/screenshots/catapult.png) |
+| Hold the Fort: over the wall, all of them at once | Burning Bridges: the quick way across |
+| ![Freed prisoners run through a dungeon](docs/screenshots/dungeon.png) | ![Fights on two floors](docs/screenshots/fronts.png) |
+| The Dungeon: everybody out | The Whole Orchestra: trouble on two floors |
+| ![Rivals guard the roof of their keep](docs/screenshots/keep.png) | ![The map, with the stars won so far](docs/screenshots/map.png) |
+| The Handle Is Inside: and so are they | The map: 64 levels, up to three stars each |
+
 ## Playing
 
 Nobody marches. Point at a spot, choose an order and press A: its crew comes
@@ -149,6 +162,11 @@ is made from `bin/RAIDERSOpt.v32`: the same cartridge compressed, 2 MB instead
 of 31, for v32emu and v32sim. The stock emulator does not take it. Long sounds
 would become Ogg Vorbis (`PACKFLAGS=--lossy=vorbis`), but RAIDERS has none: its
 music is played by V32SYNTH from short waves, so nothing is lost.
+
+The web page is `web/index.html`. A push to `main` that changes it, its two
+pictures or `bin/RAIDERS.v32z` publishes it again (`.github/workflows/pages.yml`).
+It plays that file as it is committed, so after a change to the game: `make`,
+then commit `bin/RAIDERS.v32z` too. It is the only thing in `bin/` that git keeps.
 
 Most will  not need to continue  to these following steps.  They are more
 for testing, and management of assets.
