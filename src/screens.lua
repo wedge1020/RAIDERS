@@ -140,11 +140,18 @@ function level_box(i, x, y)
     rectfill(x + 2, y + 2, x + 70, y + 57, rgba(246, 241, 230))
     blit(T_DECO, (i - 1) % 15 * 68, TH_Y + (i - 1) // 15 * 33, 67, 32, x + 3, y + 3)
     if unlocked(i) then
-        number(P_FONTSI, x + 5, y + 39, i)
-        for s = 1, 3 do
-            local g = P_SSTAR + 1
-            if s <= STARS[i] then g = P_SSTAR end
-            prop(g, x + 19 + s * 13, y + 47)
+        if i > NLEV then number(P_FONTSI, x + 5, y + 39, i - NLEV) else number(P_FONTSI, x + 5, y + 39, i) end
+        if i > NLEV then                       -- an endless place: how many flags at best
+            if BEST[i - NLEV] > 0 then
+                prop(P_FLAG2, x + 26, y + 48)
+                number(P_FONTSI, x + 68 - number_w(P_FONTSI, BEST[i - NLEV]), y + 39, BEST[i - NLEV])
+            end
+        else
+            for s = 1, 3 do
+                local g = P_SSTAR + 1
+                if s <= STARS[i] then g = P_SSTAR end
+                prop(g, x + 19 + s * 13, y + 47)
+            end
         end
     else
         rectfill(x + 3, y + 3, x + 69, y + 57, rgba(60, 56, 51, 170))
@@ -152,19 +159,7 @@ function level_box(i, x, y)
     end
 end
 
-function place_box(k, x, y)                    -- one of the endless raid's
-    local i = NLEV + k
-    if i == sel then rectfill(x - 4, y - 4, x + 287, y + 125, rgba(220, 70, 20)) end
-    rectfill(x, y, x + 283, y + 121, rgba(18, 17, 15))
-    rectfill(x + 2, y + 2, x + 281, y + 119, rgba(246, 241, 230))
-    blit(T_DECO, (k - 1) % 3 * 277, PL_Y + (k - 1) // 3 * 89, 276, 88, x + 4, y + 4)
-    text(P_FONTSI, x + 8, y + 97, TX[X_LEVEL + i * 3 - 3])
-    local w = number_w(P_FONTSI, BEST[k]) + 12
-    number(P_FONTSI, x + 276 - w, y + 97, BEST[k])
-    text(P_FONTSI, x + 270 - w - text_w(P_FONTSI, TX[X_BEST]), y + 97, TX[X_BEST])
-end
-
-function levels_frame()                        -- three pages: 32 levels, 32 more, and the endless raid
+function levels_frame()                        -- three pages: 32 levels, 32 more, and 32 endless places
     local page = (sel - 1) // NPART
     if st_t < 2 then find_open() end
     backdrop(2 - page, 90, st_t)
@@ -175,15 +170,9 @@ function levels_frame()                        -- three pages: 32 levels, 32 mor
         rectfill(x, 18, x + 11, 29, rgba(18, 17, 15))
         if p == page then rectfill(x + 2, 20, x + 9, 27, rgba(220, 70, 20)) else rectfill(x + 2, 20, x + 9, 27, rgba(246, 241, 230)) end
     end
-    if page < 2 then
-        for i = 1, NPART do level_box(page * NPART + i, 10 + (i - 1) % 8 * 78, 44 + (i - 1) // 8 * 69) end
-    else
-        for k = 1, NPLACE do place_box(k, 28 + (k - 1) % 2 * 300, 52 + (k - 1) // 2 * 134) end
-    end
+    for i = 1, NPART do level_box(page * NPART + i, 10 + (i - 1) % 8 * 78, 44 + (i - 1) // 8 * 69) end
     local last, across = NLEV + NPLACE, 8
-    if page == 2 then across = 2 end
-    if page == 2 then text_c(P_FONTSP, 320, 322, TX[X_LEVEL + sel * 3 - 2])
-    elseif unlocked(sel) then text_c(P_FONTSP, 320, 322, TX[X_LEVEL + sel * 3 - 3]) else text_c(P_FONTSP, 320, 322, TX[X_NOT_YET]) end
+    if unlocked(sel) then text_c(P_FONTSP, 320, 322, TX[X_LEVEL + sel * 3 - 3]) else text_c(P_FONTSP, 320, 322, TX[X_NOT_YET]) end
     if page == 2 then text_c(P_FONTSP, 320, 341, TX[X_PLACE_KEYS]) else text_c(P_FONTSP, 320, 341, TX[X_LIST_KEYS]) end
     local was = sel
     if btnp(0) and sel > 1 then sel = sel - 1 end
@@ -219,8 +208,9 @@ function how_frame()                           -- sel is the page: 1 the rules, 
         text_c(P_FONTSP, 320, 334, TX[X_MORE])
     else
         for j = 1, NJOB do
-            local y = j * 27 - 9
-            prop(P_ICON + j - 1, 46, y + (j == J_LADDER and 22 or 19))
+            local y = j * 24 - 7
+            ioports.gpu.texture = T_PROPS
+            spr(P_ICON + j - 1, 46, y + 19, 0.85, 0.85)
             text(P_FONTSI, 68, y, TX[X_JOB + j - 1])
             text(P_FONTSI, 170, y, TX[X_HELP + j - 1])
         end
@@ -242,11 +232,11 @@ function intro_frame()                         -- look from their keep back to o
         cam = cam + e
     end
     draw_world()
-    if level <= NLEV then                      -- its number, on a tab; the endless raid's places have none
-        local w = text_w(P_FONTSP, TX[X_NUMBER]) + number_w(P_FONTSP, level)
-        rectfill(320 - w // 2 - 12, 53, 320 + w // 2 + 12, 74, rgba(18, 17, 15))
-        number(P_FONTSP, text(P_FONTSP, 320 - w // 2, 56, TX[X_NUMBER]), 56, level)
-    end
+    local s, n = TX[X_NUMBER], level           -- its number, on a tab
+    if n > NLEV then s = TX[X_PLACE]; n = n - NLEV end
+    local w = text_w(P_FONTSP, s) + number_w(P_FONTSP, n)
+    rectfill(320 - w // 2 - 12, 53, 320 + w // 2 + 12, 74, rgba(18, 17, 15))
+    number(P_FONTSP, text(P_FONTSP, 320 - w // 2, 56, s), 56, n)
     sheet(90, 74, 460, 124)
     text_c(P_FONTBI, 320, 84, TX[X_LEVEL + level * 3 - 3])
     text_c(P_FONTSI, 320, 118, TX[X_LEVEL + level * 3 - 2])

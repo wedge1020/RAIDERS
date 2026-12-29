@@ -5,9 +5,10 @@
 -- nobody moves and nothing is spent.  Men on their way home who are nearer than the door are
 -- given the job where they are (muster).  Rivals give the same orders at spots the level names.
 
-J_CLAIM, J_GUARD, J_ATTACK, J_BOW, J_SHIELD, J_ROPE, J_LADDER, J_DIG, J_AUGER, J_WALL, J_TORCH = 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11
-NJOB = 11
-CREW = { 2, 1, 3, 1, 1, 1, 2, 3, 1, 2, 1 }
+J_CLAIM, J_GUARD, J_ATTACK, J_BOW, J_SHIELD, J_ROPE, J_LADDER, J_DIG, J_AUGER, J_WALL, J_TORCH, J_HARP = 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12
+NJOB = 12
+LIT = 100
+CREW = { 2, 1, 3, 1, 1, 1, 2, 3, 1, 2, 1, 1 }
 LONG = 14                       -- cells a ladder reaches, along or up
 ROPELEN = 18                    -- cells a rope hangs
 WALLCOST = 4                    -- stones in a wall
@@ -218,7 +219,15 @@ function spot(j, x, y, team)
         if sp_c > 0 and node_at(sp_c, sp_r) > 0 then return true end
         sp_q = 3000; sp_c = 0; sp_o = 0
     end
+    if j == J_HARP then return spot_harpoon(x, y, team) end
     if j == J_TORCH then
+        for i = 1, MAXL do                     -- a rope, at its post or at the wall if somebody can stand there: LIT + twice its number, + 1
+            local h = HL[i]
+            if h.st == 2 then
+                if better(h.c * 8 + 4, h.r * 8 - 14) then sp_c = h.c; sp_r = h.r; sp_o = LIT + i * 2 end
+                if h.up == 0 and better(h.c2 * 8 + 4, h.r2 * 8 - 14) then sp_c = h.c2; sp_r = h.r2; sp_o = LIT + i * 2 + 1 end
+            end
+        end
         for i = 1, MAXO do
             local o = O[i]
             if o.k == K_KEG and o.st == 0 and better(o.x, o.y - 14) then sp_c = o.x >> 3; sp_r = o.y >> 3; sp_o = i end
@@ -350,6 +359,7 @@ function order_flood(i)                        -- (again) from where this order 
         o.c = g.x >> 3; o.r = g.y >> 3
         field_seed(f, o.c, o.r)
     elseif j == J_ROPE or j == J_LADDER then
+        if j == J_LADDER then f.line = 0 end
         if o.stage == 0 or o.stage == 1 then field_seed(f, o.c, o.r) end
         if o.stage == 0 or o.stage == 2 then field_seed(f, o.c2, o.r2) end
     elseif j == J_WALL then
@@ -357,7 +367,8 @@ function order_flood(i)                        -- (again) from where this order 
             for q = -1, 1 do if node_at(o.c + s, o.r + q) == 1 then field_seed(f, o.c + s, o.r + q) end end
         end
     elseif j == J_TORCH then
-        if o.o > 0 then
+        if o.o >= LIT then field_seed(f, o.c, o.r)
+        elseif o.o > 0 then
             for s = -2, 2, 4 do field_seed(f, o.c + s, o.r) end
         else
             local a, b, k = o.c, o.c, o.r
@@ -375,6 +386,8 @@ function refund(o)
     if o.job == J_WALL then if free_on == 0 then stones = stones + WALLCOST end elseif job_left[o.job] >= 0 then job_left[o.job] = job_left[o.job] + 1 end
     men_home = men_home + o.home; o.home = 0
 end
+
+function refund_one(o) if o.team == 0 then restock(o.job) end end          -- what he took along was not used
 
 function doors(k)                              -- sets dr_x, dr_y, dr_d; false if there is no such door
     if k == 1 then dr_x = home_x; dr_y = home_y; dr_d = home_d; return true end
@@ -543,6 +556,13 @@ function arrived(u, f, D)
         go(u, S_THROW)
         return true
     end
+    if j == J_HARP then
+        if D > 0 then return false end
+        if o.stage > 0 then done(u); return true end
+        o.stage = 1; u.d = o.d
+        go(u, S_THROW)
+        return true
+    end
     if j == J_LADDER then
         if D > u.role - 1 then return false end
         if o.stage > 0 then done(u); return true end
@@ -573,7 +593,8 @@ function arrived(u, f, D)
     end
     if j == J_TORCH then
         if D > 0 then return false end
-        if o.o > 0 then
+        if o.o >= LIT then harpoon_light(HL[(o.o - LIT) >> 1], o.o & 1)
+        elseif o.o > 0 then
             local k = O[o.o]
             if k.k == K_KEG and k.st == 0 then light_keg(k) end
             local a = 1                        -- and now away from here
@@ -749,7 +770,12 @@ end
 function work(u)
     local o, st, t = ORD[u.ord], u.st, u.t
     if u.ord == 0 or o.on == 0 then done(u); return end
-    if st == S_THROW then
+    if st == S_THROW and o.job == J_HARP then
+        if t == 10 then synth.sfx(tunes.creak) end
+        if t == 40 then
+            if harpoon_fire(o) then synth.sfx(tunes.twang); synth.sfx(tunes.arrow) else shout(W_NOWAY, u.x, u.y - 40); refund_one(o) end
+        elseif t > 70 then done(u) end
+    elseif st == S_THROW then
         if t == 28 then synth.sfx(tunes.twang) end
         if t == 46 then
             for k = 0, o.h - 1 do if cell(o.c2, o.r + k) == AIR then set_cell(o.c2, o.r + k, ROPE) end end

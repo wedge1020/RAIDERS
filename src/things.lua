@@ -133,7 +133,7 @@ function crater(x, y, rad, everything)         -- rad in pixels
             local dx, dy = c * 8 + 4 - x, r * 8 + 4 - y
             if dx * dx + dy * dy <= rr then
                 local k = C[r * 128 + c + 1]
-                if k == EARTH or ((k == WOOD or k == PLANK or k == LADDER or k == WALL or k == ROPE) and BURN[r * 128 + c + 1] == 0) then
+                if k == EARTH or ((k == WOOD or k == PLANK or k == LADDER or k == WALL or k == ROPE or k == LINE) and BURN[r * 128 + c + 1] == 0) then
                     set_cell(c, r, AIR)
                     if c < a then a = c end
                     b = c
@@ -358,7 +358,7 @@ function beset(o)                              -- somebody with balloons to spar
     for j = 1, nu do
         local u = LU[j]
         local dx = u.x - x
-        if dx < 52 and dx > -52 and u.on == 1 and u.st < S_LOADED and u.y - o.y < 10 and o.y - u.y < 10 then
+        if dx < 52 and dx > -52 and u.on == 1 and u.hang == 0 and u.st < S_LOADED and u.y - o.y < 10 and o.y - u.y < 10 then
             if dx < 13 and dx > -13 and u.shield > 0 and u.guard ~= 0 then return true end
             if u.pluck > 1 and not blocked(u.x, o.x, o.y) then
                 toss(u.x, u.y - 22, o.x, o.y - 15, 14, 1)
@@ -411,7 +411,7 @@ function arrow_hits(a, x, y)
                     fx_add(P_WET, 6, 3, x, y, 0, 0)
                 else
                     fx_add(P_WET, 6, 3, x, y, 0, 0)
-                    lose(u, S_SOAK, W_SOAKED); synth.sfx(tunes.splash)
+                    if u.hang > 0 then knock_off(u, W_SOAKED) else lose(u, S_SOAK, W_SOAKED) end; synth.sfx(tunes.splash)
                 end
                 return true
             end
@@ -499,7 +499,7 @@ function boulders_tick()
                 for j = 1, MAXU do
                     local u = U[j]
                     if u.on == 1 and u.st < S_TOWER and u.x - x < 17 and x - u.x < 17 and u.y - y < 30 and y - u.y < 14 and not covered(u, 0) then
-                        lose(u, S_SQUASH, W_NONE)
+                        if u.hang > 0 then knock_off(u, W_BONK) else lose(u, S_SQUASH, W_NONE) end
                     end
                 end
             end

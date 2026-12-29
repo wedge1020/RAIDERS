@@ -17,7 +17,7 @@ C = {}                          -- kind of every cell, [r * 128 + c + 1]
 HOLE = {}                       -- 0 untouched, 1 dug earth, 2 burnt wood, 3 either, inside a castle
 BURN = {}                       -- burning now
 FLOORS = {}                     -- per column c, at c + 2: a bit for every two rows with a floor in them (src/path.lua); a bit too many does no harm
-CLIMB = {}                      -- the same way: 1 if there has been a ladder or a rope in that column
+CLIMB = {}                      -- the same way: 1 if there has been a ladder or a rope in that column, + 2 if a harpoon's
 rows_dirty = 0                  -- 1: some RD is
 RL, RN, RD, RLO, RHI = {}, {}, {}, {}, {}  -- per row: runs, words used, dirty, changed span
 FCOL, FROW, FAGE = {}, {}, {}         -- fires: column, row, age
@@ -114,7 +114,7 @@ function set_cell(c, r, k)
         if (old == EARTH or old == WOOD) and tilemap.get(GRID, c, ground_top + r) // 10 % 2 == 1 then HOLE[i] = 3 end
     end
     C[i] = k
-    if k == LADDER or k == ROPE then CLIMB[c + 2] = 1 end
+    if k == LADDER or k == ROPE then CLIMB[c + 2] = CLIMB[c + 2] | 1 end
     if bulk == 1 then ver = ver + 1; ver_t = gt; return end
     touch_row(c, r); touch_row(c, r - 1); touch_row(c, r + 1)
     nodes_near(c, r)

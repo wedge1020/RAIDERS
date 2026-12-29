@@ -7,10 +7,11 @@ function set_language(n)                       -- 0 English, 1 Spanish, 2 French
 end
 
 SAVE_MARK = 7234611
-NLEV = 64                       -- the endless raid's four places come after them in LEVELS
+NLEV = 64                       -- the endless raid's places come after them in LEVELS
 NPART = 32                      -- levels on one page of the map
-NPLACE = 4
+NPLACE = 32                     -- the endless places: the last page
 BEST_SLOT = 65                  -- and one word more for each of those
+                               -- (the first free word is 98)
 LANG_SLOT = 16                  -- the first fifteen levels came before the language did
 
 function slot(n)                               -- the word that keeps the stars of level n

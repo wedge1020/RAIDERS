@@ -18,7 +18,7 @@ function path_init()
     for k = 1, FP do
         local v = {}
         for i = 1, 5120 do v[i] = 0 end
-        FD[k] = { v = v, s = 1, on = 0, st = 0, ver = 0, cross = 0, n = 0, c = { 0, 0, 0, 0 }, r = { 0, 0, 0, 0 } }
+        FD[k] = { v = v, s = 1, on = 0, st = 0, ver = 0, cross = 0, line = 1, n = 0, c = { 0, 0, 0, 0 }, r = { 0, 0, 0, 0 } }
     end
     stamp = 0
     for r = 0, 39 do                           -- the bits of FLOORS for the rows somebody could drop to row r from
@@ -75,7 +75,7 @@ end
 function floor_at(c, r) return node_at(c, r) == 1 and solid(c, r) end
 
 -- fields: field_open(f), field_seed(f, c, r) as often as needed; st 1 waiting, 2 filling, 3 full
-function field_open(f, cross) f.on = 1; f.st = 1; f.n = 0; f.cross = cross end
+function field_open(f, cross) f.on = 1; f.st = 1; f.n = 0; f.cross = cross; f.line = 1 end
 
 function field_seed(f, c, r)
     if f.n < 4 then f.n = f.n + 1; f.c[f.n] = c; f.r[f.n] = r end
@@ -84,6 +84,7 @@ end
 function push(c, r) push_at(r * 128 + c + 1) end
 
 function push_at(i)
+    if pline == 0 and C[i] == LINE then return end          -- no way for two men and a ladder
     local n = NODE[i]
     if n == 0 or (n == 2 and pcross == 0) then return end
     if pv[i] >= ps then return end
@@ -113,14 +114,14 @@ function path_tick()
         local f = FD[busy]
         stamp = stamp + 1
         f.s = stamp * FAR; f.st = 2; f.ver = ver
-        ps = f.s; pv = f.v; pcross = f.cross; pd = 0
+        ps = f.s; pv = f.v; pcross = f.cross; pd = 0; pline = f.line
         qh = 1; qt = 0
         for k = 1, f.n do push(f.c[k], f.r[k]) end
         return
     end
     local f = FD[busy]
     if f.on == 0 or f.st == 1 then busy = 0; return end      -- called off, or asked anew
-    ps = f.s; pv = f.v; pcross = f.cross
+    ps = f.s; pv = f.v; pcross = f.cross; pline = f.line
     local many = 22                            -- nodes in one tick; fewer in a crowd or a fire
     if na > 14 or n_fire > 0 then many = 12 end
     for q = 1, many do
@@ -154,6 +155,15 @@ function path_tick()
                 end
             end
         end
+        if CLIMB[c + 2] & 2 ~= 0 and ((k > 0 and k < 5) or k == WALL) then        -- or let go of a rope over it?
+            local j = i
+            for h = 1, DROP do
+                j = j - 128
+                if j < 1 then break end
+                if C[j] == LINE then push_at(j)
+                elseif C[j] ~= AIR then break end
+            end
+        end
         for o = 1, n_cata do                               -- catapults come first in the list
             local t = O[o]
             if t.lc == c and t.lr == r then push(t.x >> 3, t.y >> 3) end
@@ -175,7 +185,7 @@ function drop_to(c, r)                         -- the row somebody stepping into
 end
 
 -- one step downhill from the node u stands on.  Sets go_x, go_y.  Returns 1 walk, 2 climb,
--- 3 over the edge, 4 a wall to hack through, 5 into a catapult, 0 nothing (the flood is not there yet)
+-- 3 over the edge, 4 a wall to hack through, 5 into a catapult, 6 let go of the rope, 0 nothing (the flood is not there yet)
 function step_from(f, u)
     local c, r = u.x >> 3, u.y >> 3
     local want = dist(f, c, r) - 1
@@ -199,6 +209,8 @@ function step_from(f, u)
         local t = O[o]
         if t.x == u.x and t.y == u.y and t.lr > 0 and dist(f, t.lc, t.lr) == want then go_o = o; return 5 end
     end
+    local fall = let_go(c, r)
+    if fall > 0 and dist(f, c, fall) == want then return 6 end
     if climbable(c, r) then return 0 end       -- nobody lets go of a rope
     for p = 1, 2 do
         local to = drop_to(c + d, r)

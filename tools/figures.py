@@ -68,11 +68,11 @@ def fig(ctx, team, p):
     f1, f2 = p.get("f1", (-2, 0)), p.get("f2", (2, 0)); h1, h2 = p.get("h1", (-3, -11)), p.get("h2", (3, -11))
     kb, eb = p.get("kb", -1), p.get("eb", 1)
     if p.get("back"): p["back"](pen, locals())
-    k1, f1 = ik(hip, f1, LEG, p.get("kb1", kb)); e1, h1 = ik(sh, h1, ARM, p.get("eb1", eb))
+    k1, f1 = ik(hip, f1, LEG, p.get("kb1", kb)); e1, h1 = ik(sh, h1, p.get("arm", ARM), p.get("eb1", eb))
     t1, t2 = p.get("toe1", (1.6, 0)), p.get("toe2", (1.6, 0))          # from the ankle to the toes
     pen.line([hip, k1, f1, (f1[0] + t1[0], f1[1] + t1[1])]); pen.line([sh, e1, h1], 2)
     pen.line([hip, neck], 2.6); pen.dot(head[0], head[1], HEAD)
-    k2, f2 = ik(hip, f2, LEG, p.get("kb2", kb)); e2, h2 = ik(sh, h2, ARM, p.get("eb2", eb))
+    k2, f2 = ik(hip, f2, LEG, p.get("kb2", kb)); e2, h2 = ik(sh, h2, p.get("arm", ARM), p.get("eb2", eb))
     pen.line([hip, k2, f2, (f2[0] + t2[0], f2[1] + t2[1])])
     if p.get("mid"): p["mid"](pen, locals())
     pen.line([sh, e2, h2], 2)
@@ -364,10 +364,19 @@ def run_shield(t): return run(t, lean=.28, h1=(4, -13), h2=(7, -13 + S(2 * t * T
 def run_hook(t):                    # the coil over one arm
     def f(pen, v): w = dict(v); w["h2"] = (v["h2"][0], v["h2"][1] + 2); coil(pen, w)
     return run(t, h2=(6, -13 + S(2 * t * TAU)), front=f)
+def hang(t):                        # hand over hand along a rope 28 above his feet, legs swinging
+    s = S(t * TAU); a = 2.4 * C(t * TAU); u = lambda q: -28 - 1.6 * max(0, q)
+    return dict(arm=5.9, hip=(-.6 * s, -9.4), lean=.03 + .06 * s, nod=.3, f1=(-3.4 - 2.4 * s, .6), f2=(1.4 - 2.8 * s, -.4), h1=(5.6 + a, u(s)), h2=(-5.6 - a, u(-s)), eb1=1, eb2=-1, kb=-1, face="!" if s > .5 else "o")
+def shoo(t):                        # one hand on the rope, the other after a bat
+    s = S(t * TAU); c = C(t * TAU)
+    return dict(arm=5.9, hip=(.8 * s, -9.4), lean=-.14 + .08 * s, nod=.35 + .2 * s, f1=(-4.4 + 2 * s, .4), f2=(3.4 - 2.4 * s, -1), h1=(-5.4, -28), h2=(9.4 + .6 * s, -19 - 6.5 * c), eb1=-1, eb2=1, kb=-1, look=1.6, face="!")
+def harpoon(t):                     # at the gun on its post: sights along it, and is pushed back
+    i = round(t * 6); k = (0, .5, 1, 1, -1.6, .2)[i % 6]
+    return dict(hip=(-10 + .5 * k, -10.8), lean=.12 + .12 * k, nod=-.06, f1=(-15, 0), f2=(-7, 0), h1=(-4.4 + (2 if k < 0 else 0) * k, -18), h2=(-2.4 + (2 if k < 0 else 0) * k, -21), eb=1, eb1=1, face="!" if k < 0 else "o")
 ANIMS = [("WALK", 12, walk), ("WTORCH", 12, walk_torch), ("WBALL", 12, walk_ball), ("CLIMB", 8, climb), ("FALL", 6, fall), ("RAPPEL", 12, rappel), ("SLIDE", 8, slide),
          ("WSHIELD", 12, walk_shield), ("WSHUP", 12, walk_shield_up), ("WBOW", 12, walk_bow), ("NAIL", 8, nail), ("WLADDER", 12, walk_ladder), ("RUNGS", 8, rungs), ("HEAVE", 6, heave), ("BASH", 10, bash), ("AUGER", 16, auger), ("SPLAT", 16, splat), ("FLEE", 10, flee),
          ("TUMBLE", 12, tumble), ("SOAKED", 10, soaked), ("CHEER", 8, cheer), ("SPLASH", 8, splash),
          ("SQUASH", 12, squash), ("AIDLE", 6, archer_idle), ("ADRAW", 6, archer_draw), ("LEVER", 6, lever), ("IDLE", 8, idle),
          ("WSACK", 12, walk_sack), ("SWING", 8, swing), ("GUARD", 8, guard), ("SCOOP", 8, scoop), ("SIT", 8, sit), ("NAP", 8, nap),
          ("RUN", 10, run), ("RBALL", 10, run_ball), ("RTORCH", 10, run_torch), ("RBOW", 10, run_bow), ("RSHIELD", 10, run_shield), ("RHOOK", 10, run_hook), ("LOOK", 10, look), ("SIGNAL", 8, signal),
-         ("THROW", 8, throw), ("HOP", 10, hop), ("TIED", 8, tied), ("ROPEUP", 8, rope_up), ("WAIT", 8, wait), ("UNTIE", 8, untie)]
+         ("THROW", 8, throw), ("HOP", 10, hop), ("TIED", 8, tied), ("ROPEUP", 8, rope_up), ("WAIT", 8, wait), ("UNTIE", 8, untie), ("HANG", 12, hang), ("SHOO", 8, shoo), ("HARP", 6, harpoon)]

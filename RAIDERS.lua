@@ -1,5 +1,5 @@
 --#title "RAIDERS"
---#version "4.3"
+--#version "5.0"
 --#int
 --#texture T_BLACK  "assets/figures_black.png"
 --#texture T_WHITE  "assets/figures_white.png"
@@ -28,6 +28,7 @@
 --   src/units.lua      raiders and rivals: walking, fighting, falling
 --   src/orders.lua     the jobs: where they can be done, the crews, and the work
 --   src/things.lua     catapults, slingers, kegs, boulders, balloons, effects
+--   src/harpoon.lua    ropes shot across, and whoever hangs on them
 --   src/flags.lua      the two flags: taken, dropped, brought home
 --   src/castle.lua     the roofs, their guards, and the prisons
 --   src/bats.lua       bats, for the look of it
@@ -47,6 +48,7 @@
 --#include "src/units.lua"
 --#include "src/orders.lua"
 --#include "src/things.lua"
+--#include "src/harpoon.lua"
 --#include "src/flags.lua"
 --#include "src/castle.lua"
 --#include "src/bats.lua"
@@ -62,6 +64,7 @@ function init()
     units_init()
     orders_init()
     things_init()
+    harpoons_init()
     flags_init()
     castle_init()
     save_load()

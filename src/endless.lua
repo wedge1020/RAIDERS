@@ -1,4 +1,4 @@
--- endless.lua: the raid without an end.  Four places, no clock.  Every flag brought home counts one;
+-- endless.lua: the raid without an end.  32 places, no clock.  Every flag brought home counts one;
 -- their castle puts up another, one more raider joins us with a present for the camp, all prisoners
 -- are exchanged, and next time there is one more of them and they come a little faster.  It is over
 -- when they get our flag, or everybody is tied up.
@@ -9,7 +9,7 @@
 
 raid_quiet = 0                  -- how long their fire has been empty
 raid_n, raid_t, raid_gift = 0, 0, 0             -- flags so far; how long the news is up; the present
-GIFTS = { J_LADDER, J_BOW, J_ROPE, J_SHIELD, J_AUGER, J_TORCH, J_WALL }
+GIFTS = { J_LADDER, J_BOW, J_ROPE, J_HARP, J_SHIELD, J_AUGER, J_TORCH, J_WALL }
 MOST_US, MOST_THEM = 18, 16
 
 function endless_load()

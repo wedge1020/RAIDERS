@@ -13,7 +13,7 @@ S_SPLAT, S_SOAK, S_SQUASH, S_SPLASH, S_BLOWN, S_HOP = 19, 20, 21, 22, 23, 24
 -- plans: to the place of his order; staying there; home; to our flag; after their own flag
 P_OUT, P_STAY, P_HOME, P_RAID, P_CHASE = 1, 2, 3, 4, 5
 
-W_NONE, W_BONK, W_SOAKED, W_TWANG, W_CLANG, W_SPLOSH, W_HEY, W_SPLAT, W_OOF, W_BOOM, W_HISS, W_WHEE, W_PLINK, W_SHORT, W_POP, W_OURS, W_THIEF, W_PHEW, W_CRACK, W_NOWAY, W_AYE, W_EMPTY, W_PSST, W_FREE = -1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22
+W_NONE, W_BONK, W_SOAKED, W_TWANG, W_CLANG, W_SPLOSH, W_HEY, W_SPLAT, W_OOF, W_BOOM, W_HISS, W_WHEE, W_PLINK, W_SHORT, W_POP, W_OURS, W_THIEF, W_PHEW, W_CRACK, W_NOWAY, W_AYE, W_EMPTY, W_PSST, W_FREE, W_SHOO = -1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23
 
 MAXU = 40
 BIT = 8                         -- cells an auger bores
@@ -25,7 +25,7 @@ function units_init()
         U[i] = { i = i, on = 0, team = 0, st = 0, t = 0, x = 0, y = 0, d = 1, dy = 0, tx = 0, ty = 0, sub = 0, fell = 0, soft = 0, n = 0,
                  plan = 0, ord = 0, job = 0, role = 0, load = 0, pluck = 1, foe = 0, wait = 0, bricks = 0, run = 0, free = 0, spent = 0, roof = 0, off = 0, up = 0,
                  torch = 0, ladder = 0, shield = 0, guard = 1, gc = 0, bow = 0, aim = 0, at = 0,
-                 px = 0, py = 0, vx = 0, vy = 0, by = 0 }
+                 px = 0, py = 0, vx = 0, vy = 0, by = 0, hang = 0, wave = 0, calm = 0, hit = 0 }
     end
 end
 
@@ -43,6 +43,7 @@ function unit_new(team, x, y, d, n)
             u.tx = u.x; u.ty = y; u.sub = 0; u.fell = 0; u.soft = 0; u.n = n
             u.plan = P_HOME; u.ord = 0; u.job = 0; u.role = 0; u.load = 0; u.pluck = 1; u.foe = 0; u.wait = 0; u.bricks = 0; u.run = 0; u.free = 0; u.spent = 0; u.roof = 0; u.off = 0; u.up = 0
             u.torch = 0; u.ladder = 0; u.shield = 0; u.guard = d; u.gc = 0; u.bow = 0; u.aim = 0; u.at = 0; u.by = 0
+            u.hang = 0; u.wave = 0; u.calm = 0; u.hit = 0
             return u
         end
     end
@@ -63,7 +64,7 @@ end
 function lose(u, st, word)
     if u.st >= S_LOST then return end
     gone(u)
-    u.torch = 0; u.ladder = 0; u.shield = 0; u.bow = 0
+    u.torch = 0; u.ladder = 0; u.shield = 0; u.bow = 0; u.hang = 0
     go(u, st)
     if word >= 0 then shout(word, u.x, u.y - 36) end
 end
@@ -74,7 +75,7 @@ function snap(u)                               -- onto the middle of his cell
     u.tx = u.x; u.ty = u.y
 end
 
-function start_fall(u, soft) u.fell = 0; u.soft = soft; go(u, S_FALL) end
+function start_fall(u, soft) u.hang = 0; u.fell = 0; u.soft = soft; go(u, S_FALL) end
 
 function field_of(u)
     local f = carries(u)
@@ -89,7 +90,7 @@ end
 -- on a node, hands free: what next?
 function think(u)
     local c, r = u.x >> 3, u.y >> 3
-    if not solid(c, r) and not climbable(c, r) and not climbable(c, r - 1) then start_fall(u, 0); return end
+    if not solid(c, r) and not climbable(c, r) and not climbable(c, r - 1) and cell(c, r) ~= LINE then start_fall(u, 0); return end
     if u.run > 0 then                          -- a lit keg behind him
         u.run = u.run - 1
         local to = way_on(c, r, u.d)
@@ -111,13 +112,24 @@ function think(u)
     local k = step_from(f, u)
     if k == 0 then
         if u.st ~= S_IDLE then go(u, S_IDLE) end
+        if LV.endless == 1 and u.team == 1 and u.plan == P_HOME and u.t > 900 and f.st == 3 and dist(f, c, r) < 0 and carries(u) == 0 then
+            shout(W_OOF, u.x, u.y - 40)        -- no way home, and nobody comes to make one: he gives himself up
+            gone(u); held(u)
+            return
+        end
         if f.st == 3 and u.t % 240 == 60 and u.team == 0 and dist(f, c, r) < 0 then shout(W_NOWAY, u.x, u.y - 40) end
         return
     end
     if k == 5 then board(u, O[go_o]); return end
+    if k == 6 then start_fall(u, 0); return end
     if go_x > u.x then u.d = 1 elseif go_x < u.x then u.d = -1 end
     if k == 4 then go(u, S_CHOP); return end
     u.tx = go_x; u.ty = go_y
+    u.hang = 0
+    if n_line > 0 and k == 1 then              -- hand over hand from here, or to there?
+        if cell(go_x >> 3, go_y >> 3) == LINE then u.hang = line_at(go_x >> 3, go_y >> 3)
+        elseif cell(c, r) == LINE then u.hang = line_at(c, r) end
+    end
     if k == 2 then
         if u.st ~= S_CLIMB then go(u, S_CLIMB) end
     elseif u.st ~= S_WALK then go(u, S_WALK) end
@@ -127,6 +139,7 @@ end
 -- the men with the sacks do not, and two with a ladder manage a trot.  Home again is a stroll,
 -- except with a flag
 function pace(u)
+    if u.hang > 0 then return 6 end
     if u.free > 0 then return 14 end
     if u.load > 0 then return 6 end
     if u.team == 1 then
@@ -163,6 +176,11 @@ function on_edge(u)
 end
 
 function walk_on(u)
+    if u.wave > 0 then                         -- a bat
+        u.wave = u.wave - 1
+        if u.hang > 0 then return end
+        u.wave = 0
+    end
     if u.x == u.tx then
         u.y = u.ty
         think(u)
@@ -348,7 +366,7 @@ function guard_tick(u)
 end
 
 function covered(u, from)                      -- from: 0 above, 1 / -1 the side it comes from
-    return u.shield > 0 and u.st < S_CHOP and u.guard == from        -- nobody can hack and hide
+    return u.shield > 0 and u.st < S_CHOP and u.hang == 0 and u.guard == from        -- nobody can hack and hide
 end
 
 -- on guard with a bow: aim is 0 watching, 1 drawing, 2 resting -----------------------------
@@ -490,14 +508,14 @@ function meetings()                            -- every rival picks on the neare
     if nr == 0 then return end
     for j = 1, nr do
         local b = LR[j]
-        if b.on == 1 and b.free == 0 and free_to_fight(b.st) then
+        if b.on == 1 and b.free == 0 and b.hang == 0 and free_to_fight(b.st) then
             local best, a = 999, nil
             local x = b.x
             for i = 1, nu do                   -- most are far away: so that is asked first, and here
                 local v = LU[i]
                 local q = v.x - x
                 if q < 0 then q = -q end
-                if q < RANGE and v.on == 1 and v.free == 0 and free_to_fight(v.st) and touching(v, b) then
+                if q < RANGE and v.on == 1 and v.free == 0 and v.hang == 0 and free_to_fight(v.st) and touching(v, b) then
                     if carries(v) > 0 then q = q + 100 end
                     if q < best and not wall_between(v, b) then best = q; a = v end
                 end
@@ -541,6 +559,11 @@ end
 function unit_frame(u, e)                      -- e: on_edge(u)
     local st, t = u.st, u.t
     if over == 1 and st < S_POST and u.team == 0 then return A_CHEER + (play_t // 4 + u.n * 3) % N_CHEER end
+    if u.hang > 0 then
+        if u.wave > 0 then return A_SHOO + t // 4 % N_SHOO end
+        if st == S_WALK then return A_HANG + ((u.x * u.d) >> 1) % N_HANG end
+        if st == S_IDLE then return A_HANG + N_HANG // 4 end
+    end
     if st == S_WALK then
         if e ~= 0 then
             local c = u.tx >> 3
@@ -560,7 +583,7 @@ function unit_frame(u, e)                      -- e: on_edge(u)
                 return A_RSHIELD + g
             end
             if u.pluck > 1 then return A_RBALL + g end
-            if u.job == J_ROPE then return A_RHOOK + g end
+            if u.job == J_ROPE or u.job == J_HARP and u.plan == P_OUT then return A_RHOOK + g end
             return A_RUN + g
         end
         local f = ((u.x * u.d) >> 1) % 12
@@ -603,6 +626,11 @@ function unit_frame(u, e)                      -- e: on_edge(u)
         if u.aim == 1 then return A_ADRAW + (u.at * N_ADRAW) // 33 end
         return A_AIDLE + (t // 10) % N_AIDLE
     elseif st == S_THROW then
+        if u.job == J_HARP then
+            if t < 40 then return A_HARP + t // 10 end
+            if t < 52 then return A_HARP + 4 end
+            return A_HARP + 5
+        end
         if t < 28 then return A_SWING + (t // 2) % N_SWING end
         if t < 34 then return A_HEAVE + t - 28 end
         return A_HEAVE + 5
@@ -642,6 +670,14 @@ HANG = 22
 
 function draw_at(u, e)                         -- e: on_edge(u)
     at_x = u.x; at_y = u.dy
+    if u.hang > 0 then
+        local h = HL[u.hang]
+        if h.n > 0 then
+            local y = rope_y(h, u.x) + ROPE_Y          -- his hands are on it
+            if y - u.y < 12 and u.y - y < 12 then at_y = y end
+        end
+        return
+    end
     if u.st == S_CLIMB then
         local c, r = u.x >> 3, u.y >> 3
         if cell(c, r) ~= ROPE then r = r - 1 end
@@ -686,7 +722,7 @@ function draw_team(team, cam)
                     local w = wall_side(u)
                     if w ~= 0 then d = w end
                 elseif e > 0 then d = -d
-                elseif st < S_THROW and u.shield > 0 and u.guard ~= 0 then d = u.guard end
+                elseif st < S_THROW and u.shield > 0 and u.guard ~= 0 and u.hang == 0 then d = u.guard end
                 put_d(unit_frame(u, e), x, y, d)
                 if st == S_HOP or st == S_SPLASH then opaque() end
             end

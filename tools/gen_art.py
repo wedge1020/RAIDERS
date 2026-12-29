@@ -288,7 +288,7 @@ def over(b, f):                # f has its alpha multiplied in, as cairo keeps i
     n = f.split(); k = ImageChops.invert(n[3])
     return Image.merge("RGB", [ImageChops.add(p, ImageChops.multiply(q, k)) for p, q in zip(n, b.split())])
 
-TH_W, TH_H, PL_W, PL_H = 67, 32, 276, 88       # a level's picture on the map, and a place's
+TH_W, TH_H = 67, 32            # a level's picture on the map
 
 
 # ------------------------------------------------------------------ backgrounds, 832 x 320
@@ -386,12 +386,15 @@ def background(c, kind, R):
 
 # ------------------------------------------------------------------ the prop sheet
 class Sheet:
-    def __init__(s, w, h): s.s, s.c = surf(w, h); s.w = w; s.x = s.y = s.rowh = 0; s.reg = []; s.names = []
+    def __init__(s, w, h): s.s, s.c = surf(w, h); s.w = w; s.y = 0; s.rows = []; s.reg = []; s.names = []
     def add(s, name, w, h, hx, hy, draw, *a):
-        if s.x + w + 2 > s.w: s.x = 0; s.y += s.rowh + 2; s.rowh = 0
-        x, y = s.x + 1, s.y + 1; c = s.c
+        # rows are as high as what began them; the lowest one that it fits into, or a new one
+        fit = [q for q in s.rows if q[2] >= h and q[0] + w + 2 <= s.w]
+        if fit: row = min(fit, key=lambda q: q[2])
+        else: row = [0, s.y, h]; s.rows.append(row); s.y += h + 2
+        x, y = row[0] + 1, row[1] + 1; c = s.c
         c.save(); c.rectangle(x, y, w, h); c.clip(); c.translate(x + hx, y + hy); draw(c, *a); c.restore()
-        s.x += w + 2; s.rowh = max(s.rowh, h)
+        row[0] += w + 2
         if name: s.names.append((name, len(s.reg)))
         s.reg.append((x, y, w, h, x + hx, y + hy))
 
@@ -545,7 +548,7 @@ def make_props():
         fill(c, [(2, 3), (40, 2), (41, 35), (1, 36)], base, INK, 2.4)
         if sel: stroke(c, [(4, 33.4), (38, 32.6)], 2.4, F.FIRE1)
     for s in range(3): add("CARD" if s == 0 else None, 43, 38, 0, 0, card, s == 1, s == 2)
-    poses = [F.walk(.1, h2=(5, -15), h1=(1, -12), mid=F.flag_at(.1)), F.guard(.2), F.throw(.2), F.archer_draw(.9), F.walk_shield(.1), F.swing(.05), F.walk_ladder(.1), F.bash(.65), F.auger(.03), F.nail(.35), F.walk_torch(.1)]
+    poses = [F.walk(.1, h2=(5, -15), h1=(1, -12), mid=F.flag_at(.1)), F.guard(.2), F.throw(.2), F.archer_draw(.9), F.walk_shield(.1), F.swing(.05), F.walk_ladder(.1), F.bash(.65), F.auger(.03), F.nail(.35), F.walk_torch(.1), F.harpoon(.34)]
     def icon(c, p, i):
         c.scale(.8, .8)
         if i == 6:                                  # a short one, to fit the card
@@ -554,7 +557,15 @@ def make_props():
                 for y in (-35.5, -30): stroke(c, [(-14, y), (18, y)], w, col)
         if i == 9:
             for k in range(3): fill(c, [(9, -7 * k), (17, -7 * k), (17, -7 * k - 6), (9, -7 * k - 6)], (.74, .72, .66), INK, 1.6)
+        if i == 11: gun(c); dart(c, 13, -26)
         F.fig(c, 0, p)
+    def gun(c):                                     # what a harpoon is shot from: a bow on a post, and the rope stays tied to it
+        def d(p):
+            p.line([(0, 0), (0, -25)], 2.6); p.line([(-4.5, 0), (0, -7), (4.5, 0)], 2); p.line([(-6, -24), (6, -26)], 2.6)
+            p.line([(2.5, -32), (5.5, -26), (3.5, -20)], 1.9)
+        outlined(c, d)
+    def dart(c, x=0, y=0):                          # its head is in the wall already
+        outlined(c, lambda p: (p.line([(x - 9, y), (x + 1, y)], 2), p.line([(x - 5, y - 3.4), (x, y), (x - 5, y + 3.4)], 1.7)))
     for i, p in enumerate(poses):
         add("ICON" if i == 0 else None, 30, 34, 13, 33, icon, p, i)
     def cursor(c, on):
@@ -567,6 +578,10 @@ def make_props():
     def rope(c):
         c.set_source_rgb(*PAPER); c.rectangle(0, 0, 4, 8); c.fill(); c.set_source_rgb(*INK); c.rectangle(1, 0, 2, 8); c.fill()
     add("ROPE", 4, 4, 0, 0, rope)
+    def cord(c):                                    # 64 pixels of rope, laid from post to wall
+        c.set_source_rgb(*PAPER); c.rectangle(0, 0, 64, 5); c.fill(); c.set_source_rgb(*INK); c.rectangle(0, 1, 64, 3); c.fill()
+        for i in range(16): stroke(c, [(i * 4 + .6, 3.4), (i * 4 + 2.6, 1.6)], .8, F.FIRE2)
+    add("CORD", 64, 5, 0, 2, cord); add("GUN", 18, 38, 9, 35, gun); add("DART", 16, 12, 11, 6, dart)
     def hook(c):                                    # bites the edge; the rope hangs to the right
         def d(p): p.line([(1, 2), (-2, -3), (-7, -3.5), (-9, 0)], 1.8); p.line([(-4, -3.5), (-6, 1)], 1.6); p.dot(1, 1, 1.7)
         outlined(c, d)
@@ -644,7 +659,7 @@ def main():
     assert n <= FIG_ACROSS * (1024 // FIG_H), "no room on the sheet for %d figures" % n
     out.append("FIG_COUNT = %d" % n)
     out.append("FIG_W, FIG_H, FIG_X, FIG_Y, FIG_ACROSS = %d, %d, %d, %d, %d" % (FIG_W, FIG_H, FIG_X, FIG_Y, FIG_ACROSS))
-    sh = make_props(); assert sh.y + sh.rowh < 1024, sh.y; save(sh.s, "props.png")
+    sh = make_props(); assert sh.y < 1024, sh.y; save(sh.s, "props.png")
     out += ["P_%s = %d" % p for p in sh.names]
     out.append("PROP_COUNT = %d" % len(sh.reg)); out.append("PROPS = { " + ", ".join(str(int(v)) for r in sh.reg for v in r) + " }")
     s, c = surf(1024, 1024)
@@ -656,14 +671,12 @@ def main():
     s, c = surf(1024, 648); c.save(); c.rectangle(0, 0, 1024, 320); c.clip(); earth_tex(c, random.Random(9), 1024, 320, BACK, BACK_HI, (.74, .705, .635), 1000); c.restore()
     c.save(); c.translate(0, 324); c.rectangle(0, 0, 1024, 320); c.clip(); room_tex(c, random.Random(77)); c.restore(); save(s, "backwall.png")
     ground = ground_sheet(); save(ground, "ground.png"); deco, y0 = deco_sheet(); backs = os.path.join(ROOT, "assets", "backs.png")
-    sky = cairo.ImageSurface.create_from_png(backs); sheets = (s, deco, ground); c = cairo.Context(deco); rows = []; heads = []; small = 0; places = 0
-    y1 = y0 + -(-sum(not l.endless for l in LV.L) // 15) * (TH_H + 1)
+    sky = cairo.ImageSurface.create_from_png(backs); sheets = (s, deco, ground); c = cairo.Context(deco); rows = []; heads = []; small = 0
     for l in LV.L:
         lay = pieces(l); at = len(rows); rows += lay
         heads.append([at + len(LV.L)] + [sum(q[0] == k for q in lay) for k in range(3)] + [0, 0, 0])
-        w, h = (PL_W, PL_H) if l.endless else (TH_W, TH_H)
-        if l.endless: x, y = places % 3 * (PL_W + 1), y1 + places // 3 * (PL_H + 1); places += 1
-        else: x, y = small % 15 * (TH_W + 1), y0 + small // 15 * (TH_H + 1); small += 1
+        w, h = TH_W, TH_H
+        x, y = small % 15 * (TH_W + 1), y0 + small // 15 * (TH_H + 1); small += 1
         assert y + h <= 1024
         pic = lambda q: Image.frombuffer("RGBA", (q.get_width(), q.get_height()), bytes(q.get_data()), "raw", "BGRA", q.get_stride(), 1)
         q = compose(l, sheets); q.flush(); b = pic(sky).crop((0, l.bg * 324, 832, l.bg * 324 + 296)).convert("RGB").resize((1024, 296)); f = pic(q).crop((0, 24, 1024, 320))
@@ -671,9 +684,9 @@ def main():
         t = big.resize((w, h), Image.LANCZOS).convert("RGBA"); data = bytearray(t.tobytes("raw", "BGRA"))
         ts = cairo.ImageSurface.create_for_data(data, cairo.FORMAT_ARGB32, w, h, w * 4); c.set_source_surface(ts, x, y); c.rectangle(x, y, w, h); c.fill()
     save(deco, "deco.png")
-    out.append("G_TOP, TOP_UP, TH_Y, PL_Y = %d, %d, %d, %d" % (G_TOP, TOP_UP, y0, y1))
+    out.append("G_TOP, TOP_UP, TH_Y = %d, %d, %d" % (G_TOP, TOP_UP, y0))
     with open(os.path.join(ROOT, "assets", "pieces.csv"), "w") as f: f.writelines(",".join(map(str, q)) + "\n" for q in heads + rows)      # first where each level's begin, and how many of each sheet
-    print("pieces: %d, most in a level %d; deco sheet used to %d" % (len(rows), max(sum(h[1:4]) for h in heads), y1 + (PL_H + 1) * -(-places // 3)))
+    print("pieces: %d, most in a level %d; deco sheet used to %d" % (len(rows), max(sum(h[1:4]) for h in heads), y0 + (TH_H + 1) * -(-small // 15)))
     with open(os.path.join(ROOT, "src", "art_data.lua"), "w") as f: f.write("\n".join(out) + "\n")
 
 

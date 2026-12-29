@@ -1,6 +1,6 @@
 -- play.lua: one level, from the first horn to the last raider
 
-job_left = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }      -- -1: as often as there are men
+job_left = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }      -- -1: as often as there are men
 sol_done = {}
 sol_slot = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }
 sol_ord, sol_fin = {}, {}
@@ -32,6 +32,7 @@ function level_start(n, demo)
     offers()
     castle_load()
     things_load(LV)
+    harpoons_clear()
     for j = 1, NJOB do job_left[j] = LV.jobs[j]; if free_on == 1 then job_left[j] = -1 end end
     job = 1
     for i = 1, #LV.sol // 5 do sol_done[i] = 0; sol_ord[i] = 0; sol_fin[i] = 0 end
@@ -115,6 +116,7 @@ function spawn_tick()
             if x ~= LV.sx or y ~= LV.sy then x = LV.sx; y = LV.sy; d = LV.sd
             elseif LV.r2n > 0 then x = LV.r2x; y = LV.r2y; d = LV.r2d end
         end
+        if k < 4 and LV.endless == 1 and dist(FD[FR], x >> 3, y >> 3) < 0 and FD[FR].st == 3 then k = way_kit() end
         if k < 4 and dist(FD[FR], x >> 3, y >> 3) < 0 then
             if FD[FR].st == 3 then r_late = r_late + 1 end
         else
@@ -135,6 +137,14 @@ function spawn_tick()
     end
 end
 
+function way_kit()                             -- no way to our flag: who of theirs has something to make one with?
+    for i = 1, #LV.kit do
+        local k = LV.kit[i]
+        if k > 3 and k ~= 9 and k ~= 10 and k ~= 12 then return k end
+    end
+    return 0
+end
+
 REST = 300                      -- ticks a freed rival needs by the fire before he marches again
 
 function waiting() return n_march + r_back - r_out end        -- rivals by their fire who will march
@@ -146,25 +156,42 @@ function rival_home(u)                         -- a rival is back at his own doo
     if r_next < gt + REST then r_next = gt + REST end
 end
 
-function equip(u, k)                           -- what a rival brings along: 0 nothing, 1 two balloons, 2 shield, 3 both, 4 rope, 5 torch, 6 ladder
+-- what a rival brings along: 0 nothing, 1 two balloons, 2 a shield, 3 both; and from 4 on whatever the job
+-- in KIT_JOB takes, which he does at the first place the level names for it where it can still be done
+KIT_JOB = { 0, 0, 0, J_ROPE, J_TORCH, J_LADDER, J_HARP, J_AUGER, J_BOW, J_GUARD, J_DIG, J_WALL }
+
+function equip(u, k)
     u.plan = P_RAID
     if k == 1 or k == 3 then u.pluck = 2 end
     if k == 2 or k == 3 then u.shield = 1; u.guard = u.d end
     if k < 4 then return end
-    local s = LV.spots
-    for i = 1, #s // 3 do                      -- the first place his tool is wanted
-        if s[i * 3 - 2] == k then
-            local j = J_ROPE
-            if k == 5 then j = J_TORCH elseif k == 6 then j = J_LADDER end
+    local j, s = KIT_JOB[k], LV.spots
+    for i = 1, #s // 3 do
+        if s[i * 3 - 2] == k and not (j < J_SHIELD and manned(s[i * 3 - 1], s[i * 3])) then
             local n = order_give(j, s[i * 3 - 1], s[i * 3], 1)
             if n > 0 then
                 ORD[n].crew = 1; ORD[n].out = 1
                 u.plan = P_OUT; u.ord = n; u.job = j; u.role = 1
-                if k == 5 then u.torch = 1 elseif k == 6 then u.ladder = 1 end
+                if j == J_TORCH then u.torch = 1 elseif j == J_LADDER then u.ladder = 1
+                elseif j == J_BOW then u.bow = 1 elseif j == J_GUARD then u.pluck = 3 end
                 return
             end
         end
     end
+end
+
+function manned(x, y)                          -- one of theirs stays there already, or is on his way
+    for i = 1, na do
+        local u = LA[i]
+        if u.on == 1 and u.team == 1 then
+            if u.plan == P_STAY and u.x - x < 24 and x - u.x < 24 and u.y - y < 40 and y - u.y < 40 then return true end
+            if u.plan == P_OUT and u.ord > 0 and (u.job == J_BOW or u.job == J_GUARD) then
+                local o = ORD[u.ord]
+                if o.c * 8 - x < 24 and x - o.c * 8 < 24 then return true end
+            end
+        end
+    end
+    return false
 end
 
 -- the level's own solution: job, x, y, not before, and what it waits for.  A negative time counts from
@@ -220,8 +247,9 @@ function sim_tick()
         if u.on == 1 and (over ~= 1 or u.st >= S_LOADED or u.st == S_FALL or u.team == 1) then unit_tick(u) end
     end
     for i = 1, NORD do if ORD[i].on == 1 then order_tick(i) end end
-    if gt % 2 == 0 and over == 0 then meetings() end
+    if gt % 2 == 0 and over == 0 then meetings(); pelt() end
     things_tick()
+    harpoons_tick()
     flags_tick()
     prisons_tick()
     bats_tick()
@@ -303,7 +331,7 @@ function aim_tick()                            -- where the order would be carri
     job_was = job
     aim_cx = cur_x; aim_cy = cur_y; aim_ver = ver
     aimed = 0
-    if spot(job, cur_x, cur_y, 0) then aimed = 1; aim_x = sp_x; aim_y = sp_y end
+    if spot(job, cur_x, cur_y, 0) then aimed = 1; aim_x = sp_x; aim_y = sp_y; aim_c = sp_c; aim_r = sp_r end
     t = system.cycles() - t
     if t > aim_cost then aim_cost = t elseif t >= 0 then aim_cost = (aim_cost * 3 + t) // 4 end
     if t > aim_most then aim_most = t end
@@ -437,6 +465,7 @@ function draw_world()
     if goal_x == keep_x and goal_y == keep_y then wait = wait + watchers; watchers = 0 end
     if wait > 0 then draw_camp(goal_x, goal_y, LV.sd, wait, 1, c) end
     if watchers > 0 then draw_camp(keep_x, keep_y, keep_d, watchers, 1, c) end
+    draw_harpoons(c)
     draw_prisons(c)
     draw_works(c)
     draw_team(1, c)
@@ -619,6 +648,14 @@ function draw_cursor()
     local x, y = cur_x - cam, cur_y - 46
     if aimed == 1 then
         x = aim_x - cam; y = aim_y - 42
+        if job == J_HARP then                  -- where it will be shot from, and the way of the rope
+            local z, w = aim_c * 8 + 4 - cam, aim_r * 8 - ROPE_Y
+            alpha(140); put_d(P_GUN, z, aim_r * 8, x - z); opaque()
+            for i = 0, 11 do
+                local k = i * 12 + play_t // 3 % 12
+                put(P_DOT, z + (x - z) * k // 144, w + (aim_y - w) * k // 144)
+            end
+        end
         prop(P_CURSOR + 1, x, aim_y)
     else alpha(120) end
     if y < 20 then y = 20 end

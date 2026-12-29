@@ -105,10 +105,32 @@ function rule_tests()
         if k == 1 then x = 548 elseif k == 2 then x = 600 elseif k == 3 then x = 660 end
         if spot(J_LADDER, x, 150, 0) and sp_h == 0 and sp_c2 - sp_c > 10 then T[40] = T[40] + 1 end
     end
+    -- harpoons.  Level 69 is two banks and a gulf, from column 48 to 78
+    fresh(69); order_give(J_HARP, 79 * 8 + 4, 244, 0); tick(420); T[41] = HL[1].st * 100 + HL[1].n
+    g = man(0, 330, P_HOME); order_give(J_GUARD, 720, 226, 0); a = 0; b = 0
+    for i = 1, 900 do tick(1); for k = 1, nu do if LU[k].hang > 0 then a = 1 end; if LU[k].x > 700 and LU[k].st == S_POST then b = 1 end end end
+    T[42] = a * 10 + b
+    r = man(1, 660, P_STAY); r.pluck = 3; g = man(0, 330, P_HOME); for i = 1, nu do LU[i].on = 0 end; roster = 1; n_lost = 0
+    order_give(J_GUARD, 760, 226, 0); for i = 1, 900 do tick(1); if n_lost > 0 then break end end
+    T[43] = n_lost * 10 + alive(r); r.on = 0; roster = 1
+    n_lost = 0; order_give(J_GUARD, 760, 226, 0); a = 0
+    for i = 1, 900 do tick(1); for k = 1, nu do if LU[k].hang > 0 and LU[k].x > 500 then a = 1 end end; if a == 1 then break end end
+    harpoon_light(HL[1], 0); tick(400); T[44] = n_lost * 10 + n_line
+    fresh(69); for r = 30, 39 do for c = 79, 90 do set_cell(c, r, STONE) end end
+    if order_give(J_HARP, 79 * 8 + 4, 244, 0) == 0 then T[45] = 1 end
+    fresh(69); order_give(J_HARP, 79 * 8 + 4, 244, 0); tick(420); T[46] = n_line * 10; crater(79 * 8 + 4, 240, 30, 1); tick(20); T[46] = T[46] + n_line
+    fresh(70); order_give(J_HARP, 77 * 8 + 4, 260, 0); tick(500); order_give(J_GUARD, 720, 242, 0); a = 0; b = 0
+    for i = 1, 1200 do tick(1); for k = 1, nu do local v = LU[k]; if v.wave > 0 then a = 1 end; if v.x > 700 and v.st == S_POST then b = 1 end end end
+    T[47] = a * 10 + b
+    fresh(69); r_out = 0; r_next = gt; tick(900); for i = 1, MAXL do if HL[i].st == 2 and HL[i].d == -1 then T[48] = 1 end end
+    fresh(69); order_give(J_HARP, 79 * 8 + 4, 244, 0); tick(700); set_cell(100, 29, STONE); set_cell(100, 28, STONE); set_cell(100, 27, STONE); set_cell(100, 26, STONE)
+    order_give(J_LADDER, 790, 210, 0); tick(300); for k = 1, nu do if LU[k].ladder > 0 then T[49] = 1 end end
+    fresh(73); order_give(J_HARP, 83 * 8 + 4, 140, 0); tick(420); order_give(J_GUARD, 540, 218, 0)
+    for i = 1, 1500 do tick(1); for k = 1, nu do if LU[k].st == S_POST and LU[k].y > 200 then T[50] = 1 end end end
     test_end()
 end
 T = {}
-for i = 1, 40 do T[i] = 0 end
+for i = 1, 50 do T[i] = 0 end
 '''
 WANT = [("a rival takes our flag", {1}), ("he is stopped and drops it", {2}), ("it stays where it fell", {2}), ("a claim crew walks it home, and goes in", {0}),
         ("their chaser carries theirs back", {0}), ("a shield stops a balloon from the front", {1}), ("it goes up for one from above", {1}),
@@ -120,9 +142,12 @@ WANT = [("a rival takes our flag", {1}), ("he is stopped and drops it", {2}), ("
         ("a chaser who gets to the prison frees them", {0}), ("so does a raider, but it takes a while; the freed leave men and flags alone", {2510}),
         ("the nearest man on his way home takes the order", {11}), ("but one who has thrown his balloons goes home first", {1}), ("a crew is made up of him and men from home", {31}), ("after a win nobody throws any more", {101}), ("one ladder: carried from home, helped by whoever is out, and it can be called back", {1102}), ("soaking whoever is at the knots stops it", {6}),
         ("freed rivals march again where the level says so", {21, 22}), ("and stay at home where it does not", {0}), ("without a clock nobody runs out of time", {0}), ("some levels begin with prisoners", {62}),
-        ("endless: their flag home is one more of us, one more of them, and on it goes", {1110}), ("free play: every order, no clock, walls from nothing", {111}),
+        ("endless: their flag home is one more of us, one more of them, and on it goes", {1110}), ("free play: every order, no clock, walls from nothing", {112}),
         ("soaking our man at the knots stops him too", {3}), ("a rival with our flag runs past his friends", {51}), ("taking theirs frees nobody by itself either", {21}),
-        ("a ladder at a crater goes across it", {4})]
+        ("a ladder at a crater goes across it", {4}),
+        ("a harpoon leaves a rope across the gulf", {230, 231}), ("and a man crosses it, hand over hand", {11}), ("a rival with balloons knocks him off it", {11}), ("a burning rope drops whoever hangs there", {10}),
+        ("no harpoon goes into stone", {1}), ("it falls when the ground it bit into goes", {10}), ("a bat holds him up, but not for ever", {11}), ("rivals shoot them too", {1}),
+        ("two men and a ladder do not cross", {0}), ("he lets go where the ground is near enough", {1})]
 d = tempfile.mkdtemp(prefix="rules_")
 try:
     out = "".join("    T%d = T[%d]\n" % (i, i) for i in range(1, len(WANT) + 1))

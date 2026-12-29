@@ -22,9 +22,9 @@ import os, sys
 import strings
 W, H = 128, 40
 AIR, EARTH, STONE, WOOD, PLANK, MOAT = range(6)
-CREW = [2, 1, 3, 1, 1, 1, 2, 3, 1, 2, 1]                  # as in src/orders.lua
-JOBS = ["claim", "guard", "attack", "bow", "shield", "rope", "ladder", "dig", "auger", "wall", "torch"]
-KITS = dict(none=0, balloons=1, shield=2, both=3, rope=4, torch=5, ladder=6)      # what rivals bring
+CREW = [2, 1, 3, 1, 1, 1, 2, 3, 1, 2, 1, 1]                # as in src/orders.lua
+JOBS = ["claim", "guard", "attack", "bow", "shield", "rope", "ladder", "dig", "auger", "wall", "torch", "harpoon"]
+KITS = dict(none=0, balloons=1, shield=2, both=3, rope=4, torch=5, ladder=6, harpoon=7, auger=8, bow=9, guard=10, dig=11, wall=12)      # what rivals bring
 def front(y):                          # heights of a castle front whose door is at y: middle tower, side towers, wall between
     top = max(50, min(118, y - 62)); return top, max(46, top - 22), max(46, top - 48)
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
@@ -696,7 +696,8 @@ l.archer(74, 25, -1).archer(92, 15, -1)
 l.rivals = (12, 200, 60); l.kit = ["none", "balloons", "none", "shield"]
 l.sol = [B(36, 35, 60), B(34, 35, 60), B(38, 35, 60), G(42, 35, 80), G(44, 35, 80), G(41, 35, 700), G(40, 35, 1300), G(43, 35, 2000), T(50, 10, 100), G(89, 35, -3400), X(79, 10, -100), X(83, 10, -30), S(91, 15, -60), Y(102, 15, -60), G(107, 15, -60), G(109, 15, -1), G(105, 15, -1), K(120, 11, -300), C(-300)]
 
-# ================================================================== the raid without an end: see src/endless.lua.  Their solutions bring home one flag
+# ================================================================== the raid without an end: see src/endless.lua.  Their solutions bring home one flag.
+# Where there is no way across at first the kit begins with something to make one
 def place(name, h1, h2, n, bg, song, view=(460, 130), **jobs):
     l = level(name, h1, h2, n, n, n, time=0, bg=bg, chase=1, guards=1, **jobs)
     l.endless = 1; l.again = 1; l.song = song; l.view = view; l.most = 9
@@ -724,6 +725,179 @@ l.box(EARTH, 0, 30, 127, 39).ramp(STONE, 46, 30, 54, 26, 30).box(STONE, 55, 26, 
 l.lobber(98, 30, -1, -64, -126, 260).archer(70, 26, -1)
 l.sol = [B(34, 30, 60), B(32, 30, 60), G(40, 30, 60), S(69, 26, -2600), V(69, 26, -60), S(96, 30, -300), G(106, 30, -60), G(66, 26, -1), G(62, 26, -1), C(-300)]
 
+def Z(c, r, t=-1, *m): return ("harpoon", c * 8 + 4, r * 8 + 4, t) + m           # the cell it is to bite into
+def spots(l, **k):                     # where theirs are put to use, by column and row: harpoon=[(c, r)], ...
+    for kit, at in k.items():
+        for c, r in at: l.spots.append((kit, c * 8 + 4, r * 8 + (4 if kit in ("harpoon", "rope", "ladder", "torch") else -14)))
+def gulf(l, a, b, r=30, water=36):     # nothing between the columns a and b, and water at the bottom of it
+    return l.box(AIR, a, r, b, 39).box(MOAT, a, water, b, 39)
+lots = dict(ladder=1, bow=2, shield=1, rope=2, auger=1, torch=1, wall=1, dig=1, harpoon=2, stones=8)
+
+l = place("THE CHASM", "IT IS FURTHER THAN IT LOOKS. A LADDER WILL NOT DO.", "A ROPE WORKS FOR EVERYBODY WHO FINDS IT.", 12, 0, 8, **lots)
+l.box(EARTH, 0, 30, 127, 39); gulf(l, 48, 78)
+spots(l, harpoon=[(47, 30)], bow=[(88, 30)]); l.kit = ["harpoon", "none", "balloons", "bow", "shield", "balloons", "both"]
+l.sol = [B(38, 30, 60), B(36, 30, 60), Z(79, 30, 60), G(42, 30, 80), G(104, 30, -2600), G(106, 30, -1), C(-300)]
+
+l = place("THE BAT CAVE", "THEY SLEEP UPSIDE DOWN AND WAKE UP CROSS.", "HOLD ON WITH ONE HAND. WAVE WITH THE OTHER.", 12, 1, 11, **lots)
+l.box(EARTH, 0, 32, 127, 39).box(STONE, 30, 6, 97, 13).room(32, 14, 95, 31).box(EARTH, 30, 14, 31, 20).box(EARTH, 96, 14, 97, 20); gulf(l, 50, 76, 32, 37)
+l.home = (64, 256, 1); l.keep = (960, 256, -1); l.bats = 12
+spots(l, harpoon=[(49, 32)], guard=[(84, 32)]); l.kit = ["harpoon", "none", "balloons", "guard", "shield", "none", "both"]
+l.sol = [B(40, 32, 60), B(38, 32, 60), Z(77, 32, 60), G(44, 32, 80), G(104, 32, -2600), G(106, 32, -1), C(-300)]
+
+l = place("STEPPING STONES", "ONE ROCK, ONE RIVER, NO TOWELS.", "THE SECOND ROPE IS THE ONE EVERYBODY FORGETS.", 13, 2, 5, **dict(lots, harpoon=3))
+l.box(EARTH, 0, 30, 127, 39); gulf(l, 38, 90); l.box(STONE, 58, 28, 70, 39).box(EARTH, 58, 28, 59, 30).box(EARTH, 69, 28, 70, 30)
+spots(l, harpoon=[(70, 28), (37, 30)], bow=[(64, 28)]); l.kit = ["harpoon", "harpoon", "none", "balloons", "bow", "shield", "both"]
+l.sol = [B(30, 30, 60), B(28, 30, 60), Z(58, 28, 60), G(34, 30, 80), Z(91, 30, -200), G(104, 30, -2600), G(106, 30, -1), C(-300)]
+
+l = place("THE OLD BRIDGE", "IT HAS HELD FOR A HUNDRED YEARS. ASK IT NICELY.", "SOMEBODY OVER THERE COLLECTS TORCHES.", 12, 0, 1, **lots)
+l.box(EARTH, 0, 30, 127, 39); gulf(l, 48, 78).box(WOOD, 48, 30, 78, 30).box(WOOD, 62, 31, 64, 35)
+spots(l, torch=[(76, 30)], harpoon=[(47, 30)]); l.kit = ["none", "balloons", "none", "torch", "harpoon", "shield", "both"]
+l.sol = [B(38, 30, 60), B(36, 30, 60), G(42, 30, 60), G(104, 30, -2600), G(106, 30, -1), C(-300)]
+
+l = place("THE TWO TOWERS", "NEITHER SIDE WILL COME DOWN. IT IS A MATTER OF PRINCIPLE.", "THE VALLEY IS LOVELY. GETTING OUT OF IT IS NOT.", 13, 2, 9, (460, 110), **lots)
+l.home = (64, 136, 1); l.keep = (960, 136, -1)
+l.box(EARTH, 0, 17, 44, 39).box(EARTH, 83, 17, 127, 39).box(EARTH, 45, 33, 82, 39).ramp(EARTH, 56, 33, 63, 29, 33).ramp(EARTH, 64, 29, 71, 33, 33)
+spots(l, harpoon=[(44, 17)], rope=[(82, 24), (45, 24)], bow=[(88, 17)]); l.kit = ["harpoon", "none", "rope", "balloons", "bow", "shield", "both"]
+l.sol = [B(34, 17, 60), B(32, 17, 60), Z(83, 17, 60), G(40, 17, 80), G(104, 17, -2600), G(106, 17, -1), C(-300)]
+
+l = place("THE ORCHARD", "SOMEBODY HAS BEEN KEEPING KEGS UNDER THE TREES.", "THE TREES ARE GONE. DRAW YOUR OWN CONCLUSIONS.", 12, 0, 1, **lots)
+l.box(EARTH, 0, 31, 127, 39)
+for a in (30, 54, 78): l.ramp(EARTH, a, 31, a + 6, 28, 31).box(EARTH, a + 7, 28, a + 11, 31).ramp(EARTH, a + 12, 28, a + 18, 31, 31)
+l.home = (64, 248, 1); l.keep = (960, 248, -1); l.keg(51, 31).keg(75, 31)
+spots(l, torch=[(75, 30), (51, 30)], bow=[(86, 28)], wall=[(76, 31)]); l.kit = ["none", "balloons", "torch", "none", "bow", "wall", "both"]
+l.sol = [B(28, 31, 60), B(26, 31, 60), G(38, 28, 60), G(104, 31, -2600), G(106, 31, -1), C(-300)]
+
+l = place("THE LONG HALL", "TWO WOODEN DOORS AND NOBODY HAS THE KEY.", "MIND THE CEILING. IT IS LOOKING AT YOU.", 13, 1, 3, **dict(lots, torch=2))
+l.box(EARTH, 0, 30, 127, 39).box(STONE, 28, 12, 99, 17).room(30, 18, 97, 29).box(STONE, 28, 18, 29, 23).box(STONE, 98, 18, 99, 23).box(WOOD, 52, 18, 53, 29).box(WOOD, 74, 18, 75, 29); l.bats = 9
+spots(l, torch=[(76, 26), (54, 26)], guard=[(88, 30)]); l.kit = ["torch", "torch", "none", "balloons", "guard", "shield", "both"]
+l.sol = [B(36, 30, 60), B(34, 30, 60), G(40, 30, 60), T(52, 26, 900), T(74, 26, -200), G(104, 30, -2000), G(106, 30, -1), C(-300)]
+
+l = place("THE TERRACES", "DOWN THREE STEPS, UP THREE STEPS, REPEAT UNTIL TIRED.", "THE WINE IS DREADFUL. THE VIEW IS FREE.", 13, 2, 12, (460, 120), **lots)
+l.home = (64, 176, 1); l.keep = (960, 176, -1); l.box(EARTH, 0, 22, 127, 39).box(AIR, 34, 22, 93, 25).box(AIR, 43, 26, 84, 29).box(AIR, 51, 30, 76, 33)
+l.ramp(EARTH, 34, 22, 41, 26).ramp(EARTH, 43, 26, 49, 30).ramp(EARTH, 51, 30, 57, 34).ramp(EARTH, 70, 34, 76, 30).ramp(EARTH, 78, 30, 84, 26).ramp(EARTH, 86, 26, 93, 22)
+spots(l, bow=[(96, 22)], guard=[(63, 34)], wall=[(90, 24)]); l.kit = ["none", "balloons", "bow", "none", "guard", "shield", "both"]
+l.sol = [B(30, 22, 60), B(28, 22, 60), G(33, 22, 60), G(104, 22, -2600), G(106, 22, -1), C(-300)]
+
+l = place("THE CELLARS", "THREE FLOORS. SOMEBODY IS WALKING ON YOUR CEILING.", "EVERY FLOOR IS SOMEBODY ELSE'S ROOF.", 14, 1, 11, (420, 110), **dict(lots, auger=2))
+l.home = (64, 120, 1); l.home2 = (64, 288, 1); l.keep = (960, 120, -1); l.sally = (960, 288, -1); l.sally2 = (870, 120, -1, 2)
+slab(l, 15, 2); l.box(EARTH, 30, 15, 46, 16).box(EARTH, 78, 15, 94, 16).box(STONE, 20, 25, 107, 26).box(EARTH, 36, 25, 44, 26).box(EARTH, 84, 25, 92, 26).box(EARTH, 0, 36, 127, 39)
+spots(l, auger=[(86, 15), (88, 25)], bow=[(96, 36)], guard=[(80, 15)]); l.kit = ["none", "balloons", "auger", "bow", "none", "guard", "both"]
+l.sol = [B(36, 36, 60), B(34, 36, 60), G(40, 36, 60), G(38, 15, 60), G(36, 15, 100), G(104, 15, -2600), G(106, 15, -1), C(-300)]
+
+l = place("THE CAUSEWAY", "ONE STONE ROAD, ONE ROCK THROWER.", "WALK IN THE MIDDLE. DUCK AT THE ENDS.", 13, 2, 7, **dict(lots, shield=2))
+l.box(EARTH, 0, 30, 127, 39); gulf(l, 40, 86, 31).box(STONE, 40, 30, 86, 32).box(AIR, 60, 30, 65, 32).box(WOOD, 60, 30, 65, 30)
+l.lobber(100, 30, -1, -48, -110, 300)
+spots(l, torch=[(66, 30)], ladder=[(63, 30)], bow=[(90, 30)]); l.kit = ["none", "none", "balloons", "bow", "torch", "ladder", "both"]
+l.sol = [B(34, 30, 60), B(32, 30, 60), G(38, 30, 60), S(97, 30, -2600), G(106, 30, -60), G(92, 30, -1), C(-300)]
+
+l = place("THE SCAFFOLD", "TEMPORARY SINCE THE DAY IT WENT UP.", "NAILS, PLANKS, OPTIMISM. ALL OF IT BURNS.", 12, 0, 5, (460, 120), **lots)
+l.box(EARTH, 0, 31, 127, 39).box(WOOD, 40, 22, 86, 22); l.home = (64, 248, 1); l.keep = (960, 248, -1)
+for c in (40, 55, 71, 86): l.box(WOOD, c, 23, c, 25)
+l.box(EARTH, 55, 29, 71, 31).ramp(EARTH, 50, 31, 54, 29, 31).ramp(EARTH, 72, 29, 76, 31, 31).archer(80, 22, -1, True)
+spots(l, rope=[(87, 26)], bow=[(74, 22)], torch=[(55, 24)]); l.kit = ["none", "balloons", "rope", "none", "bow", "torch", "both"]
+l.sol = [B(34, 31, 60), B(32, 31, 60), G(38, 31, 60), S(74, 29, -2600), G(104, 31, -300), G(106, 31, -1), C(-300)]
+
+l = place("THE ARCH", "OVER IT, OR THROUGH IT WITH A PICK.", "IT WAS HERE BEFORE THE CASTLES. IT WILL BE HERE AFTER.", 13, 2, 9, **lots)
+l.box(EARTH, 0, 30, 127, 39).ramp(EARTH, 34, 30, 48, 16, 30).box(EARTH, 49, 16, 78, 19).ramp(EARTH, 79, 16, 93, 30, 30).box(AIR, 46, 20, 81, 29).box(EARTH, 44, 20, 47, 29).box(EARTH, 80, 20, 83, 29)
+spots(l, dig=[(84, 30)], bow=[(76, 16)], guard=[(64, 16)]); l.kit = ["none", "balloons", "dig", "none", "bow", "guard", "both"]
+l.sol = [B(30, 30, 60), B(28, 30, 60), G(33, 30, 60), G(104, 30, -2800), G(106, 30, -1), C(-300)]
+
+l = place("THE LANDING", "FOUR CATAPULTS AND A PUBLIC FOOTPATH.", "NOBODY REMEMBERS WHICH WAY THEY WERE POINTING.", 12, 0, 12, **dict(lots, ladder=2))
+l.box(EARTH, 0, 30, 127, 39); gulf(l, 46, 56); gulf(l, 71, 81); l.box(STONE, 57, 30, 70, 39)
+l.catapult(41, 30, 1, 1).catapult(86, 30, -1, 1).catapult(68, 30, 1, 1).catapult(59, 30, -1, 1)
+spots(l, ladder=[(76, 30), (51, 30)], guard=[(64, 30)]); l.kit = ["none", "none", "balloons", "ladder", "guard", "shield", "both"]
+l.sol = [B(34, 30, 60), B(32, 30, 60), Y(51, 30, 60), Y(76, 30, -60), G(38, 30, 60), G(104, 30, -2300), G(106, 30, -1), C(-300)]
+
+l = place("THE GRANARY", "FLOUR, DUST, KEGS AND A NO SMOKING SIGN.", "THE SIGN IS IN A LANGUAGE NOBODY READS.", 13, 1, 11, **lots)
+l.box(EARTH, 0, 31, 127, 39).box(STONE, 36, 10, 91, 13).room(38, 14, 89, 30).box(STONE, 36, 14, 37, 24).box(STONE, 90, 14, 91, 24).box(WOOD, 50, 22, 77, 22)
+l.home = (64, 248, 1); l.keep = (960, 248, -1); l.bats = 6
+l.box(EARTH, 62, 27, 65, 30).ramp(EARTH, 54, 31, 61, 27, 31).ramp(EARTH, 66, 27, 73, 31, 31).keg(50, 31).keg(77, 31)
+spots(l, torch=[(77, 30), (50, 30)], rope=[(78, 26)], bow=[(86, 31)]); l.kit = ["none", "balloons", "none", "torch", "bow", "rope", "both"]
+l.sol = [B(32, 31, 60), B(30, 31, 60), G(35, 31, 60), G(104, 31, -2600), G(106, 31, -1), C(-300)]
+
+l = place("THE HIGH ROAD", "THEIR FRONT DOOR IS UP THERE. SO IS THE WEATHER.", "GOING UP IS THE HARD PART. COMING DOWN IS QUICKER.", 13, 0, 8, (560, 120), **lots)
+l.home = (64, 256, 1); l.keep = (960, 128, -1); l.box(EARTH, 0, 32, 127, 39).ramp(EARTH, 40, 32, 56, 24).box(EARTH, 57, 24, 67, 39).ramp(EARTH, 68, 24, 78, 16).box(EARTH, 79, 16, 127, 39)
+spots(l, bow=[(82, 16)], guard=[(62, 24)], wall=[(66, 24)]); l.kit = ["none", "balloons", "bow", "none", "wall", "guard", "both"]
+l.sol = [B(34, 32, 60), B(32, 32, 60), G(39, 32, 60), G(104, 16, -2600), G(106, 16, -1), C(-300)]
+
+l = place("THE SINKHOLE", "THE GROUND FLOOR USED TO BE THE FIRST FLOOR.", "HOLES ARE EASY. IT IS THE BOTTOMS THAT HURT.", 13, 2, 6, (460, 120), **dict(lots, auger=2))
+l.home = (64, 160, 1); l.keep = (960, 160, -1); l.box(EARTH, 0, 20, 127, 22).box(STONE, 0, 20, 24, 39).box(STONE, 103, 20, 127, 39).box(EARTH, 0, 32, 127, 39).box(AIR, 58, 20, 69, 22).box(WOOD, 58, 20, 69, 20)
+l.box(STONE, 25, 23, 26, 31).box(STONE, 101, 23, 102, 31).box(EARTH, 60, 29, 67, 31)
+spots(l, torch=[(66, 20)], auger=[(80, 20)], ladder=[(64, 20)], harpoon=[(57, 20)]); l.kit = ["none", "balloons", "none", "torch", "harpoon", "ladder", "both"]
+l.sol = [B(36, 20, 60), B(34, 20, 60), G(42, 20, 60), G(104, 20, -2600), G(106, 20, -1), C(-300)]
+
+l = place("MOLEHILL MOUNTAIN", "OVER THE TOP TAKES AN HOUR. THROUGH IT TAKES THREE MEN.", "THE MOLE HAS BEEN ASKED TO COMMENT.", 13, 0, 6, (460, 110), **dict(lots, dig=1))
+l.box(EARTH, 0, 31, 127, 39).ramp(EARTH, 38, 31, 56, 13, 31).box(EARTH, 57, 13, 70, 31).ramp(EARTH, 71, 13, 89, 31, 31).box(STONE, 60, 20, 67, 23)
+l.home = (64, 248, 1); l.keep = (960, 248, -1)
+spots(l, dig=[(86, 31)], bow=[(68, 13)], guard=[(60, 13)]); l.kit = ["none", "dig", "balloons", "bow", "none", "guard", "both"]
+l.sol = [B(34, 31, 60), B(32, 31, 60), G(37, 31, 60), G(104, 31, -3000), G(106, 31, -1), C(-300)]
+
+l = place("THE RAMPARTS", "SOMEBODY BUILT A WALL. SOMEBODY ELSE BUILT ANOTHER.", "GOOD FENCES MAKE GOOD TARGETS.", 13, 2, 7, **dict(lots, rope=4))
+l.box(EARTH, 0, 30, 127, 39).box(EARTH, 44, 22, 49, 29).box(EARTH, 78, 22, 83, 29).ramp(EARTH, 36, 30, 43, 26, 30).ramp(EARTH, 84, 26, 91, 30, 30).box(STONE, 58, 26, 69, 30)
+l.ramp(STONE, 54, 30, 57, 27, 30).ramp(STONE, 70, 27, 73, 30, 30)
+spots(l, rope=[(84, 24), (50, 26), (43, 24), (77, 26)], harpoon=[(49, 22)], bow=[(81, 22)]); l.kit = ["rope", "rope", "rope", "none", "balloons", "bow", "both"]
+l.sol = [B(30, 30, 60), B(28, 30, 60), X(43, 24, 60), X(50, 26, -100), X(77, 26, -100), X(84, 24, -100), G(34, 30, 100), G(104, 30, -2000), G(106, 30, -1), C(-300)]
+
+l = place("THE AVIARY", "BUILT FOR PARROTS. THE PARROTS LEFT.", "THE NEW TENANTS DO NOT SING.", 13, 1, 10, (460, 110), **dict(lots, harpoon=3))
+l.home = (64, 168, 1); l.keep = (960, 168, -1)
+l.box(EARTH, 0, 21, 127, 39).box(STONE, 34, 3, 93, 5).room(36, 6, 91, 33).box(EARTH, 34, 6, 35, 12).box(EARTH, 92, 6, 93, 12).box(EARTH, 36, 21, 43, 33).box(EARTH, 84, 21, 91, 33).box(EARTH, 58, 25, 69, 33); l.bats = 14
+spots(l, harpoon=[(69, 25), (43, 21)], rope=[(83, 26), (44, 26)], bow=[(64, 25)]); l.kit = ["harpoon", "harpoon", "none", "rope", "balloons", "bow", "both"]
+l.sol = [B(30, 21, 60), B(28, 21, 60), Z(58, 25, 60), G(33, 21, 80), Z(84, 21, -200), G(104, 21, -2600), G(106, 21, -1), C(-300)]
+
+l = place("THE FERRY", "THE FERRYMAN IS ON HOLIDAY. HE TOOK THE BOAT.", "A SHORT GAP, A LONG GAP, AND A SHORT TEMPER.", 13, 0, 8, **lots)
+l.box(EARTH, 0, 30, 127, 39); gulf(l, 38, 50); gulf(l, 62, 90)
+spots(l, harpoon=[(61, 30), (37, 30)], ladder=[(44, 30)], bow=[(94, 30)]); l.kit = ["harpoon", "ladder", "none", "balloons", "bow", "shield", "both"]
+l.sol = [B(30, 30, 60), B(28, 30, 60), Y(44, 30, 60), Z(91, 30, -100), G(34, 30, 100), G(104, 30, -2400), G(106, 30, -1), C(-300)]
+
+l = place("THE CROSSROADS", "TWO ROADS, ONE CROSSING, NO RIGHT OF WAY.", "UPSTAIRS GOES DOWN. DOWNSTAIRS GOES UP.", 14, 2, 8, (460, 110), **lots)
+l.home = (64, 128, 1); l.home2 = (64, 272, 1); l.keep = (960, 128, -1); l.sally = (960, 272, -1); l.sally2 = (870, 128, -1, 2)
+l.box(EARTH, 0, 34, 127, 39).box(STONE, 0, 16, 40, 17).box(STONE, 87, 16, 127, 17).ramp(STONE, 41, 16, 57, 32, 39).ramp(STONE, 70, 32, 86, 16, 39).box(EARTH, 58, 32, 69, 39)
+for k in range(14): l.box(AIR, 41 + k, 19 + k, 41 + k, 33).box(AIR, 86 - k, 19 + k, 86 - k, 33)
+spots(l, bow=[(96, 34)], guard=[(64, 32)], wall=[(74, 28)]); l.kit = ["none", "balloons", "none", "bow", "guard", "shield", "both"]
+l.sol = [B(34, 16, 60), B(32, 16, 60), G(38, 16, 60), G(36, 34, 60), G(104, 16, -2600), G(106, 16, -1), C(-300)]
+
+l = place("THE ATTIC", "SOME OF THE FLOORBOARDS ARE FOR VENTILATION.", "DO NOT LOOK DOWN. DO NOT LOOK UP EITHER.", 13, 1, 3, (460, 110), **dict(lots, ladder=2))
+l.home = (64, 152, 1); l.keep = (960, 152, -1)
+l.box(STONE, 0, 19, 127, 21).box(STONE, 24, 3, 103, 6).room(26, 7, 101, 18).box(STONE, 24, 7, 25, 12).box(STONE, 102, 7, 103, 12).box(EARTH, 0, 32, 127, 39); l.bats = 10
+for a, b in ((44, 52), (75, 83)): l.room(a, 19, b, 21).box(WOOD, a, 19, b, 19)
+l.box(EARTH, 58, 19, 69, 21).box(STONE, 20, 22, 22, 31).box(STONE, 105, 22, 107, 31)
+spots(l, torch=[(76, 19), (51, 19)], ladder=[(79, 19), (48, 19)], bow=[(88, 19)]); l.kit = ["none", "balloons", "none", "torch", "ladder", "bow", "both"]
+l.sol = [B(36, 19, 60), B(34, 19, 60), G(40, 19, 60), G(104, 19, -2600), G(106, 19, -1), C(-300)]
+
+l = place("THE WELL", "MAKE A WISH. MAKE IT A QUICK ONE.", "ELEVEN CELLS IS A DROP. TWELVE IS A STORY.", 13, 0, 11, (460, 120), **dict(lots, rope=3))
+l.home = (64, 152, 1); l.keep = (960, 152, -1); l.box(EARTH, 0, 19, 127, 39).box(AIR, 50, 19, 77, 29).box(STONE, 50, 30, 77, 32).box(STONE, 46, 19, 47, 39).box(STONE, 60, 29, 67, 30)
+spots(l, harpoon=[(49, 19)], rope=[(77, 24), (50, 24)], guard=[(70, 30)]); l.kit = ["rope", "none", "harpoon", "balloons", "guard", "shield", "both"]
+l.sol = [B(34, 19, 60), B(32, 19, 60), X(50, 24, 60), X(77, 24, -100), G(40, 19, 80), G(104, 19, -2600), G(106, 19, -1), C(-300)]
+
+l = place("THE BALCONIES", "ROMANTIC, IF IT WERE NOT FOR THE BALLOONS.", "SING IF YOU LIKE. BRING A HARPOON.", 13, 1, 2, (460, 110), **dict(lots, harpoon=3))
+l.home = (64, 144, 1); l.home2 = (64, 272, 1); l.keep = (960, 144, -1); l.sally = (960, 272, -1); l.sally2 = (870, 144, -1, 2)
+l.box(EARTH, 0, 18, 46, 20).box(EARTH, 81, 18, 127, 20).box(EARTH, 0, 34, 127, 39); gulf(l, 58, 69, 34, 37).box(WOOD, 58, 34, 69, 34)
+spots(l, harpoon=[(46, 18)], torch=[(68, 34)], bow=[(86, 18)], ladder=[(63, 34)]); l.kit = ["none", "harpoon", "balloons", "none", "bow", "torch", "both"]
+l.sol = [B(36, 34, 60), B(34, 34, 60), G(40, 34, 60), Z(81, 18, 300), G(42, 18, 80), G(104, 18, -2600), G(106, 18, -1), C(-300)]
+
+l = place("THE KEYHOLE", "THE DOOR IS ONE MAN HIGH. THE QUEUE IS LONGER.", "AFTER YOU. NO, AFTER YOU.", 13, 2, 7, **dict(lots, shield=2))
+l.box(EARTH, 0, 30, 127, 39).box(STONE, 48, 10, 79, 24)
+l.box(EARTH, 48, 10, 50, 13).box(EARTH, 77, 10, 79, 13)
+spots(l, wall=[(80, 30)], guard=[(64, 30)], bow=[(86, 30)]); l.kit = ["none", "balloons", "none", "guard", "bow", "wall", "both"]
+l.sol = [B(34, 30, 60), B(32, 30, 60), G(40, 30, 60), S(60, 30, -2600), G(104, 30, -300), G(106, 30, -1), C(-300)]
+
+l = place("THE OVERHANG", "THEIR CASTLE STICKS OUT. IT ALWAYS HAS.", "A HOOK GOES UP. A HARPOON GOES ACROSS. ONE OF THEM IS RIGHT.", 13, 0, 9, (560, 110), **lots)
+l.home = (64, 200, 1); l.keep = (960, 120, -1); l.box(EARTH, 0, 25, 40, 39); l.box(EARTH, 74, 15, 127, 17).box(EARTH, 96, 18, 127, 39).box(EARTH, 41, 34, 95, 39)
+spots(l, harpoon=[(40, 25)], rope=[(73, 24), (41, 29)], bow=[(80, 15)]); l.kit = ["rope", "none", "harpoon", "balloons", "bow", "shield", "both"]
+l.sol = [B(32, 25, 60), B(30, 25, 60), Z(74, 15, 60), G(37, 25, 80), G(104, 15, -2600), G(106, 15, -1), C(-300)]
+
+l = place("THE HARBOUR", "CRANES, CRATES AND A SMELL OF FISH.", "THE TIDE IS OUT. THE RIVALS ARE IN.", 13, 2, 5, **dict(lots, harpoon=3))
+l.box(EARTH, 0, 30, 127, 39); gulf(l, 40, 87); l.box(STONE, 52, 33, 75, 39).box(EARTH, 60, 22, 67, 32).box(WOOD, 52, 33, 59, 33).box(WOOD, 68, 33, 75, 33)
+spots(l, harpoon=[(67, 22), (39, 30)], bow=[(64, 22)], rope=[(68, 26), (59, 26)], torch=[(74, 33)]); l.kit = ["harpoon", "harpoon", "none", "balloons", "bow", "torch", "both"]
+l.sol = [B(32, 30, 60), B(30, 30, 60), Z(60, 22, 60), G(36, 30, 80), Z(88, 30, -200), G(104, 30, -2600), G(106, 30, -1), C(-300)]
+
+l = place("THE EDGE OF THE MAP", "BEYOND HERE THE MAP SAYS ONLY: HERE BE RAIDERS.", "EVERYTHING WE KNOW, FOR AS LONG AS WE LAST.", 15, 1, 9, (460, 110), **dict(lots, harpoon=3, bow=3, shield=2))
+l.home = (64, 128, 1); l.home2 = (64, 272, 1); l.keep = (960, 128, -1); l.sally = (960, 272, -1); l.sally2 = (870, 128, -1, 2)
+l.box(EARTH, 0, 16, 44, 18).box(EARTH, 83, 16, 127, 18).box(EARTH, 0, 34, 127, 39).box(EARTH, 58, 14, 69, 18).ramp(EARTH, 52, 34, 58, 30, 34).box(EARTH, 59, 30, 68, 34).ramp(EARTH, 69, 30, 75, 34, 34)
+l.archer(98, 16, -1)
+spots(l, harpoon=[(69, 14), (44, 16)], bow=[(96, 34), (88, 16)], guard=[(64, 30)], auger=[(90, 16)]); l.kit = ["none", "harpoon", "harpoon", "balloons", "bow", "guard", "both"]
+l.sol = [B(36, 34, 60), B(34, 34, 60), G(41, 34, 60), G(43, 34, 60), Z(58, 14, 300), G(40, 16, 80), Z(83, 16, -200), S(97, 16, -1500), G(104, 16, -60), G(106, 16, -1), C(-300)]
+
 def down(l, n):                        # the whole level, n rows
     mv = lambda p: p and (p[0], p[1] + 8 * n) + tuple(p[2:])
     l.g = [[AIR] * W for _ in range(n)] + l.g[:H - n]; l.inside = [[0] * W for _ in range(n)] + l.inside[:H - n]
@@ -732,6 +906,7 @@ def down(l, n):                        # the whole level, n rows
     l.obj = [o[:2] + (o[2] + 8 * n,) + o[3:5] + (o[5] + n * (o[0] == 5),) + o[6:] for o in l.obj]
     l.sol = [e if e[0] == "aim" else (e[0], e[1], e[2] + 8 * n * (e[2] > 0)) + tuple(e[3:]) for e in l.sol]
 
+for l in L[-28:]: l.sol += [G(105, l.keep[1] // 8, -60), G(107, l.keep[1] // 8, -1), C(-120)] * 2       # if the first two do not make it
 for l in L:
     if l.shift: down(l, l.shift)
     l.phys = int(l.post is not None); l.guards = l.guards or 0

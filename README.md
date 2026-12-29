@@ -6,7 +6,7 @@ figures camp round a fire at your castle and keep watch on its roof, white
 ones at theirs. Each side's flag flies from the roof of its castle. Bring the
 white one home, and keep the black one.
 
-64 levels on two pages, and an endless raid. In the second half of the first
+64 levels on two pages, and 32 places for an endless raid on a third. In the second half of the first
 page the rivals bring gear of their own, and there is often a second front on
 another floor. The second page is the long way round: bigger raids, more
 floors, dungeons to empty, and no clock.
@@ -39,11 +39,20 @@ no way there they say so, and nothing is spent.
 | Dig | 3 | one picks a tunnel through earth, one carries what falls to a heap, one takes it home, where it is stones. Our own walls can be dug up again too |
 | Auger | 1 | twists a hole through the floor, up to 8 cells deep, and falls through |
 | Wall | 2 | four cells of wall for four stones. Rivals have to hack through it |
-| Torch | 1 | sets fire to wood, or to a keg, and runs |
+| Torch | 1 | sets fire to wood, to a keg or to a harpoon's rope, and runs |
+| Harpoon | 1 | shoots a rope across, up to 44 cells and no steeper than one up in one along. Point at the wall or the edge it is to bite into; a dotted line shows where he will shoot from |
 
 Guards, slingers and shields stay until they are called home; a slingshot or
 a shield that comes home can go out again, and a guard comes out with three
 balloons again.
+
+**Harpoons.** The point goes into earth or wood, never into stone, and the rope
+stays, for anybody of either side. Whoever crosses it goes hand over hand and
+has no hand free: he cannot throw or hold a shield, and one balloon knocks him
+off. He lets go by himself where that is a short way and no more than 11 cells
+deep. Two men with a ladder do not cross. A torch at its post (or at the wall,
+if there is a floor) burns it, and it falls when the ground at either end goes.
+Bats come and look at whoever hangs there, and he stops to wave them away.
 
 **The chase.** In many levels some of the rivals at their fire do not march,
 but come out with two balloons each as soon as your man leaves with their
@@ -111,10 +120,12 @@ lost.
 
 ## The endless raid
 
-Four places, no clock. Every white flag brought home counts one. Then their
+32 places, no clock, all of them open. Every white flag brought home counts one. Then their
 castle puts up another, all prisoners on both sides go free, one more raider
-joins you with a present (a ladder, a slingshot, a hook ...), and there is one
-more of them, a little quicker and with a little more gear. It is over when they
+joins you with a present (a ladder, a slingshot, a hook, a harpoon ...), and there is one
+more of them, a little quicker and with a little more gear: whatever you can order they
+can do too, except that each of them works alone. Where there is no way across
+at first, they make one if you do not. It is over when they
 get your flag, or when all of you are tied up. The best count of each place is
 kept on the memory card.
 
@@ -184,10 +195,11 @@ over a plan of the level: the way to tune one.
 | `RAIDERS.lua`, `src/` | the game; the top of `RAIDERS.lua` says what each file does |
 | `src/endless.lua` | the endless raid |
 | `src/bats.lua` | bats. They live indoors, leave when somebody walks by, and play no part in anything |
+| `src/harpoon.lua` | the ropes shot across, who hangs on them, and the bats that mind |
 | `src/castle.lua` | the roofs, the duels up there, and the prisons |
 | `tools/levels.py` | the levels and a solution for each: **edit this to change or add levels** |
 | `tools/strings.py` | every text, in English, Spanish and French: **edit this to change the wording** (level texts keep their English in `levels.py`), then `make art`; a text too wide for its place stops the build |
-| `tools/figures.py` | the stick figures: a small skeleton, 47 animations a side |
+| `tools/figures.py` | the stick figures: a small skeleton, 50 animations a side |
 | `tools/gen_art.py`, `strokefont.py` | paints every texture and the lettering, and works out which pieces of them each level is made of |
 | `music/raiders.tone` | fifteen tunes and the noises, for V32SYNTH |
 
@@ -235,8 +247,9 @@ front there are `home2` (another door of ours; a crew uses the nearer one),
 `sally` and `sally2` (where rivals come from), `post` (where our flag
 stands, if it is to be walked to), `roof` and `kroof` (a castle that is not
 drawn as a front needs a roof), `guards` (men on theirs),
-`kit` (what rivals carry, in turn), `spots` (where one with a rope, ladder or
-torch puts it to use) and `chase` (how many come after us). Then `make art &&
+`kit` (what rivals carry, in turn), `spots` (where one with a tool puts it to
+use; for an endless place `spots(l, harpoon=[(column, row)], ...)`) and `chase` (how many come after us). Then `make art &&
 make && tools/check.py N`. Always do `make art` after changing the ground: it is
 what updates the pieces. `bats` says how many hang about indoors. Every new level
-counts in `NLEV` in `src/save.lua`, and 32 of them make a page of the map.
+counts in `NLEV` in `src/save.lua`, and 32 of them make a page of the map; an
+endless one is a `place(...)`, comes after all of them, and counts in `NPLACE`.
