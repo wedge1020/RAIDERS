@@ -122,15 +122,19 @@ function title_frame()
     end
 end
 
-open_to = { 0, 0 }                             -- how far each page is open
+open_to = { 0, 0, 0 }                             -- how far each page is open
 
 function find_open()                           -- two past the last one won on its page; three are always open
-    for p = 1, NLEV // NPART do
+    for p = 1, 3 do
         local best = 1
-        for i = 1, NPART do if STARS[(p - 1) * NPART + i] > 0 then best = i end end
+        for i = 1, page_n(p - 1) do if STARS[(p - 1) * NPART + i] > 0 then best = i end end
         open_to[p] = (p - 1) * NPART + best + 2
     end
 end
+
+function page_of(n) if n > NLEV then return 3 end return (n - 1) // NPART end
+function page_at(p) if p == 3 then return NLEV end return p * NPART end          -- what comes before its first one
+function page_n(p) if p == 2 then return NLEV - 2 * NPART end return NPART end
 
 function unlocked(n) return n > NLEV or n <= open_to[(n - 1) // NPART + 1] end
 
@@ -159,32 +163,32 @@ function level_box(i, x, y)
     end
 end
 
-function levels_frame()                        -- three pages: 32 levels, 32 more, and 32 endless places
-    local page = (sel - 1) // NPART
+function levels_frame()                        -- four pages: 32 levels, 32 more, those with mobs and dark halls, and 32 endless places
+    local page = page_of(sel)
     if st_t < 2 then find_open() end
-    backdrop(2 - page, 90, st_t)
+    backdrop((page + 1) % 3, 90, st_t)
     rectfill(0, 321, 639, 359, rgba(60, 56, 51))
     text_c(P_FONTBI, 320, 8, TX[X_WHERE + page])
-    for p = 0, 2 do                            -- which page this is
-        local x = 578 + p * 18
+    for p = 0, 3 do                            -- which page this is
+        local x = 560 + p * 18
         rectfill(x, 18, x + 11, 29, rgba(18, 17, 15))
         if p == page then rectfill(x + 2, 20, x + 9, 27, rgba(220, 70, 20)) else rectfill(x + 2, 20, x + 9, 27, rgba(246, 241, 230)) end
     end
-    for i = 1, NPART do level_box(page * NPART + i, 10 + (i - 1) % 8 * 78, 44 + (i - 1) // 8 * 69) end
+    for i = 1, page_n(page) do level_box(page_at(page) + i, 10 + (i - 1) % 8 * 78, 44 + (i - 1) // 8 * 69) end
     local last, across = NLEV + NPLACE, 8
     if unlocked(sel) then text_c(P_FONTSP, 320, 322, TX[X_LEVEL + sel * 3 - 3]) else text_c(P_FONTSP, 320, 322, TX[X_NOT_YET]) end
-    if page == 2 then text_c(P_FONTSP, 320, 341, TX[X_PLACE_KEYS]) else text_c(P_FONTSP, 320, 341, TX[X_LIST_KEYS]) end
+    if page == 3 then text_c(P_FONTSP, 320, 341, TX[X_PLACE_KEYS]) else text_c(P_FONTSP, 320, 341, TX[X_LIST_KEYS]) end
     local was = sel
     if btnp(0) and sel > 1 then sel = sel - 1 end
     if btnp(1) and sel < last then sel = sel + 1 end
-    if btnp(2) and sel - page * NPART > across then sel = sel - across end
-    if btnp(3) and sel + across <= last and (sel + across - 1) // NPART == page then sel = sel + across end
-    if btnp(9) and page > 0 then sel = (page - 1) * NPART + 1 end
-    if btnp(10) and page < 2 then sel = (page + 1) * NPART + 1 end
+    if btnp(2) and sel - page_at(page) > across then sel = sel - across end
+    if btnp(3) and sel + across <= last and page_of(sel + across) == page then sel = sel + across end
+    if btnp(9) and page > 0 then sel = page_at(page - 1) + 1 end
+    if btnp(10) and page < 3 then sel = page_at(page + 1) + 1 end
     if sel ~= was then synth.sfx(tunes.pick) end
     local go, free = btnp(5), btnp(7)
     if btnp(6) then screen_go(SCR_TITLE)
-    elseif go or free and page < 2 then
+    elseif go or free and page < 3 then
         if not unlocked(sel) then synth.sfx(tunes.nope)
         elseif go then begin_level(sel, 0, 0)
         else begin_level(sel, 0, 1) end
@@ -208,7 +212,7 @@ function how_frame()                           -- sel is the page: 1 the rules, 
         text_c(P_FONTSP, 320, 334, TX[X_MORE])
     else
         for j = 1, NJOB do
-            local y = j * 24 - 7
+            local y = j * 23 - 9
             ioports.gpu.texture = T_PROPS
             spr(P_ICON + j - 1, 46, y + 19, 0.85, 0.85)
             text(P_FONTSI, 68, y, TX[X_JOB + j - 1])

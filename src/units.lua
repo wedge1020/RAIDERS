@@ -13,7 +13,7 @@ S_SPLAT, S_SOAK, S_SQUASH, S_SPLASH, S_BLOWN, S_HOP = 19, 20, 21, 22, 23, 24
 -- plans: to the place of his order; staying there; home; to our flag; after their own flag
 P_OUT, P_STAY, P_HOME, P_RAID, P_CHASE = 1, 2, 3, 4, 5
 
-W_NONE, W_BONK, W_SOAKED, W_TWANG, W_CLANG, W_SPLOSH, W_HEY, W_SPLAT, W_OOF, W_BOOM, W_HISS, W_WHEE, W_PLINK, W_SHORT, W_POP, W_OURS, W_THIEF, W_PHEW, W_CRACK, W_NOWAY, W_AYE, W_EMPTY, W_PSST, W_FREE, W_SHOO = -1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23
+W_NONE, W_BONK, W_SOAKED, W_TWANG, W_CLANG, W_SPLOSH, W_HEY, W_SPLAT, W_OOF, W_BOOM, W_HISS, W_WHEE, W_PLINK, W_SHORT, W_POP, W_OURS, W_THIEF, W_PHEW, W_CRACK, W_NOWAY, W_AYE, W_EMPTY, W_PSST, W_FREE, W_SHOO, W_DARK, W_RUN, W_RABBLE, W_STOVE = -1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27
 
 MAXU = 40
 BIT = 8                         -- cells an auger bores
@@ -25,7 +25,7 @@ function units_init()
         U[i] = { i = i, on = 0, team = 0, st = 0, t = 0, x = 0, y = 0, d = 1, dy = 0, tx = 0, ty = 0, sub = 0, fell = 0, soft = 0, n = 0,
                  plan = 0, ord = 0, job = 0, role = 0, load = 0, pluck = 1, foe = 0, wait = 0, bricks = 0, run = 0, free = 0, spent = 0, roof = 0, off = 0, up = 0,
                  torch = 0, ladder = 0, shield = 0, guard = 1, gc = 0, bow = 0, aim = 0, at = 0,
-                 px = 0, py = 0, vx = 0, vy = 0, by = 0, hang = 0, wave = 0, calm = 0, hit = 0 }
+                 px = 0, py = 0, vx = 0, vy = 0, by = 0, hang = 0, wave = 0, calm = 0, hit = 0, mob = 0, scare = 0 }
     end
 end
 
@@ -43,7 +43,7 @@ function unit_new(team, x, y, d, n)
             u.tx = u.x; u.ty = y; u.sub = 0; u.fell = 0; u.soft = 0; u.n = n
             u.plan = P_HOME; u.ord = 0; u.job = 0; u.role = 0; u.load = 0; u.pluck = 1; u.foe = 0; u.wait = 0; u.bricks = 0; u.run = 0; u.free = 0; u.spent = 0; u.roof = 0; u.off = 0; u.up = 0
             u.torch = 0; u.ladder = 0; u.shield = 0; u.guard = d; u.gc = 0; u.bow = 0; u.aim = 0; u.at = 0; u.by = 0
-            u.hang = 0; u.wave = 0; u.calm = 0; u.hit = 0
+            u.hang = 0; u.wave = 0; u.calm = 0; u.hit = 0; u.mob = 0; u.scare = 0
             return u
         end
     end
@@ -141,6 +141,8 @@ end
 function pace(u)
     if u.hang > 0 then return 6 end
     if u.free > 0 then return 14 end
+    if u.mob > 0 then return 9 end
+    if u.scare > 0 then return 18 end
     if u.load > 0 then return 6 end
     if u.team == 1 then
         if u.plan == P_CHASE then return 14 end
@@ -486,8 +488,8 @@ function clash(a, b)                           -- raider a, rival b; true if a i
     if b.x < a.x or (b.x == a.x and b.d > 0) then away = -1 end        -- the way from a to b
     local sa = covered(a, away)
     local sb = covered(b, -away)
-    if sa and crowd(a, LR, nr) > 1 then sa = false end
-    if sb and crowd(b, LU, nu) > 1 then sb = false end
+    if sa and b.mob == 0 and crowd(a, LR, nr) > 1 then sa = false end
+    if sb and a.mob == 0 and crowd(b, LU, nu) > 1 then sb = false end
     if sa or sb then
         if (gt // 2) % 32 == 0 then
             if sa then toss(b.x - away * 6, b.y - 22, a.x + away * 10, a.y - 15, 15, 1) else toss(a.x + away * 6, a.y - 22, b.x - away * 10, b.y - 15, 15, 1) end
@@ -508,15 +510,16 @@ function meetings()                            -- every rival picks on the neare
     if nr == 0 then return end
     for j = 1, nr do
         local b = LR[j]
-        if b.on == 1 and b.free == 0 and b.hang == 0 and free_to_fight(b.st) then
+        if b.on == 1 and b.free == 0 and b.scare == 0 and b.hang == 0 and free_to_fight(b.st) then
             local best, a = 999, nil
             local x = b.x
             for i = 1, nu do                   -- most are far away: so that is asked first, and here
                 local v = LU[i]
                 local q = v.x - x
                 if q < 0 then q = -q end
-                if q < RANGE and v.on == 1 and v.free == 0 and v.hang == 0 and free_to_fight(v.st) and touching(v, b) then
+                if q < RANGE and v.on == 1 and v.free == 0 and v.scare == 0 and v.hang == 0 and free_to_fight(v.st) and touching(v, b) then
                     if carries(v) > 0 then q = q + 100 end
+                    if (v.mob > 0) ~= (b.mob > 0) and v.shield == 0 and b.shield == 0 then q = 999 end           -- nobody argues with a mob
                     if q < best and not wall_between(v, b) then best = q; a = v end
                 end
             end
@@ -563,6 +566,12 @@ function unit_frame(u, e)                      -- e: on_edge(u)
         if u.wave > 0 then return A_SHOO + t // 4 % N_SHOO end
         if st == S_WALK then return A_HANG + ((u.x * u.d) >> 1) % N_HANG end
         if st == S_IDLE then return A_HANG + N_HANG // 4 end
+    end
+    if u.mob > 0 and e == 0 and (st == S_WALK or st == S_IDLE) then          -- every other one has a torch
+        local f = (u.x * u.d) >> 1
+        if st == S_IDLE then f = t // 4 + u.i * 3 end
+        if u.role % 2 == 1 then return A_WTORCH + f % 12 end
+        return A_WFORK + f % 10
     end
     if st == S_WALK then
         if e ~= 0 then

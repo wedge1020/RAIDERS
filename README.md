@@ -6,7 +6,7 @@ figures camp round a fire at your castle and keep watch on its roof, white
 ones at theirs. Each side's flag flies from the roof of its castle. Bring the
 white one home, and keep the black one.
 
-64 levels on two pages, and 32 places for an endless raid on a third. In the second half of the first
+72 levels on three pages (the third, with dark halls and mobs, has room for 24 more), and 32 places for an endless raid on a fourth. In the second half of the first
 page the rivals bring gear of their own, and there is often a second front on
 another floor. The second page is the long way round: bigger raids, more
 floors, dungeons to empty, and no clock.
@@ -39,12 +39,22 @@ no way there they say so, and nothing is spent.
 | Dig | 3 | one picks a tunnel through earth, one carries what falls to a heap, one takes it home, where it is stones. Our own walls can be dug up again too |
 | Auger | 1 | twists a hole through the floor, up to 8 cells deep, and falls through |
 | Wall | 2 | four cells of wall for four stones. Rivals have to hack through it |
-| Torch | 1 | sets fire to wood, to a keg or to a harpoon's rope, and runs |
+| Torch | 1 | sets fire to wood, to a keg or to a harpoon's rope, and runs; or lights the lamp in a dark hall |
 | Harpoon | 1 | shoots a rope across, up to 44 cells and no steeper than one up in one along. Point at the wall or the edge it is to bite into; a dotted line shows where he will shoot from |
+| Mob | 4 | march there together with torches and pitchforks, burn what is wooden there, and go home. Three at home at least, one mob at a time |
 
 Guards, slingers and shields stay until they are called home; a slingshot or
 a shield that comes home can go out again, and a guard comes out with three
 balloons again.
+
+**Dark halls.** Nobody of yours goes into one until its lamp is lit: by a torch, or by a mob on its way
+past. They can always find the way out. Rivals live there and need no light; all you see of them is a pair
+of eyes, and nobody slings at what he cannot see. Some lamps have rivals who mind, and put them out again when they
+come by.
+
+**Mobs.** Nobody stands up to one, however many balloons he has: guards, slingers and catapult crews drop everything and
+run home, and so do yours when theirs comes. Only a shield stops a mob. Slingers do from afar: a mob of
+less than three goes home. Two mobs that meet soak each other.
 
 **Harpoons.** The point goes into earth or wood, never into stone, and the rope
 stays, for anybody of either side. Whoever crosses it goes hand over hand and
@@ -201,6 +211,7 @@ over a plan of the level: the way to tune one.
 | `RAIDERS.lua`, `src/` | the game; the top of `RAIDERS.lua` says what each file does |
 | `src/endless.lua` | the endless raid |
 | `src/bats.lua` | bats. They live indoors, leave when somebody walks by, and play no part in anything |
+| `src/dark.lua` | dark halls and their lamps, and the mobs |
 | `src/harpoon.lua` | the ropes shot across, who hangs on them, and the bats that mind |
 | `src/castle.lua` | the roofs, the duels up there, and the prisons |
 | `tools/levels.py` | the levels and a solution for each: **edit this to change or add levels** |
@@ -260,6 +271,7 @@ make && tools/check.py N`. Always do `make art` after changing the ground: it is
 what updates the pieces. A wide endless place is a `wide(...)`, 256 columns instead of 128: `castle(l, right, a, b, floors, top)`
 builds one of several floors on the left, or its mirror image on the right, `house` one that is nobody's, `Side(l, 0).rungs(c, r0, r1)`
 puts a ladder in, `stretch` and `twice` make a wide place of a narrow one, and `plan` writes the usual solution. `PLACES` says which
-ones are in the game, and in what order. There is room for 27 wide ones on the texture with the little plans. `bats` says how many hang about indoors. Every new level
+ones are in the game, and in what order. There is room for 27 wide ones on the texture with the little plans. `l.hall(c0, r0, c1, r1, c, r, minded)` makes a box of
+cells dark, with its lamp over the floor `r` at column `c`; the kit `mob` is four rivals at once. `bats` says how many hang about indoors. Every new level
 counts in `NLEV` in `src/save.lua`, and 32 of them make a page of the map; an
 endless one is a `place(...)`, comes after all of them, and counts in `NPLACE`.

@@ -1,7 +1,7 @@
 -- path.lua: who can get where
 --
 -- A node is a place to stand: cell (c, r) with the feet at y = r * 8.  NODE keeps, for
--- every cell, 0 no, 1 yes, 2 only if the wall standing there were gone.  A field is a flood
+-- every cell, 0 no, 1 yes, 2 only if the wall standing there were gone, 3 only with a light (src/dark.lua).  A field is a flood
 -- from one or more goals: how many steps from every node to the nearest goal.  Everybody
 -- simply walks downhill.  One field is filled at a time, a few nodes a tick, so a change of
 -- ground costs a moment of head scratching and never a dropped frame.
@@ -24,7 +24,7 @@ function path_init()
             v[i] = 0
             if i & 511 == 0 then breathe() end
         end
-        FD[k] = { v = v, s = 1, on = 0, st = 0, ver = 0, cross = 0, line = 1, n = 0, c = { 0, 0, 0, 0 }, r = { 0, 0, 0, 0 } }
+        FD[k] = { v = v, s = 1, on = 0, st = 0, ver = 0, cross = 0, line = 1, light = 1, n = 0, c = { 0, 0, 0, 0 }, r = { 0, 0, 0, 0 } }
     end
     stamp = 0
     for r = 0, 39 do                           -- the bits of FLOORS for the rows somebody could drop to row r from
@@ -48,10 +48,12 @@ function node_calc(c, r)
         if q == WALL then w = 2 elseif q > 0 and q < 6 then return 0 end
     end
     local q = C[i]
-    if (q > 0 and q < 5) or q > 5 then return w end
-    q = C[i - 256]
-    if q == LADDER or q == ROPE then return w end
-    return 0
+    if not ((q > 0 and q < 5) or q > 5) then
+        q = C[i - 256]
+        if q ~= LADDER and q ~= ROPE then return 0 end
+    end
+    if n_unlit > 0 and w == 1 and hall_at(c * 8, r * 8) > 0 then return 3 end
+    return w
 end
 
 function fields_clear()                        -- for a new level; ground_load has filled in NODE
@@ -63,7 +65,7 @@ end
 function set_node(c, r)
     local e = node_calc(c, r)
     NODE[r * 256 + c + 1] = e
-    if e == 1 then FLOORS[c + 2] = FLOORS[c + 2] | 1 << (r >> 1) end
+    if e & 1 == 1 then FLOORS[c + 2] = FLOORS[c + 2] | 1 << (r >> 1) end
 end
 
 function nodes_near(c, r)                      -- cell c, r has changed
@@ -87,7 +89,7 @@ function moved_on(f, every)
     return WIDE == 1024 or f.on == 0 or f.st == 3 and gt % every == 0
 end
 
-function field_open(f, cross) f.on = 1; f.st = 1; f.n = 0; f.cross = cross; f.line = 1 end
+function field_open(f, cross) f.on = 1; f.st = 1; f.n = 0; f.cross = cross; f.line = 1; f.light = 1 end
 
 function field_seed(f, c, r)
     if f.n < 4 then f.n = f.n + 1; f.c[f.n] = c; f.r[f.n] = r end
@@ -98,7 +100,7 @@ function push(c, r) push_at(r * 256 + c + 1) end
 function push_at(i)
     if pline == 0 and C[i] == LINE then return end          -- no way for two men and a ladder
     local n = NODE[i]
-    if n == 0 or (n == 2 and pcross == 0) then return end
+    if n == 0 or (n == 2 and pcross == 0) or (n == 3 and plight == 0) then return end
     if pv[i] >= ps then return end
     pv[i] = ps + pd
     qt = qt + 1
@@ -126,18 +128,18 @@ function path_tick()
         local f = FD[busy]
         stamp = stamp + 1
         f.s = stamp * FAR; f.st = 2; f.ver = ver
-        ps = f.s; pv = f.v; pcross = f.cross; pd = 0; pline = f.line
+        ps = f.s; pv = f.v; pcross = f.cross; pd = 0; pline = f.line; plight = f.light
         qh = 1; qt = 0
         for k = 1, f.n do push(f.c[k], f.r[k]) end
         return
     end
     local f = FD[busy]
     if f.on == 0 or f.st == 1 then busy = 0; return end      -- called off, or asked anew
-    ps = f.s; pv = f.v; pcross = f.cross; pline = f.line
+    ps = f.s; pv = f.v; pcross = f.cross; pline = f.line; plight = f.light
     local many = 22                            -- nodes in one tick; fewer in a crowd or a fire
     if WIDE > 1024 then
         many = 40
-        if na > 14 or n_fire > 0 then many = 26 end
+        if na > 18 then many = 18 elseif na > 14 or n_fire > 0 then many = 26 end
     elseif na > 14 or n_fire > 0 then many = 12 end
     for q = 1, many do
         if qh > qt then f.st = 3; busy = 0; return end
@@ -165,8 +167,8 @@ function path_tick()
                 for h = 2, DROP do
                     j = j - 256
                     if j < 1 or C[j] ~= AIR then break end
-                    if NODE[i - h * 256 - 1] == 1 and C[i - h * 256 - 1] < 6 and C[i - h * 256 - 1] > 0 then push(c - 1, r - h) end      -- off a floor, never off a rope
-                    if NODE[i - h * 256 + 1] == 1 and C[i - h * 256 + 1] < 6 and C[i - h * 256 + 1] > 0 then push(c + 1, r - h) end
+                    if NODE[i - h * 256 - 1] & 1 == 1 and C[i - h * 256 - 1] < 6 and C[i - h * 256 - 1] > 0 then push(c - 1, r - h) end      -- off a floor, never off a rope
+                    if NODE[i - h * 256 + 1] & 1 == 1 and C[i - h * 256 + 1] < 6 and C[i - h * 256 + 1] > 0 then push(c + 1, r - h) end
                 end
             end
         end

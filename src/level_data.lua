@@ -56,4 +56,5 @@ function level_fields(l)                       -- in the order in which they lie
     l.bats = next_list()
     l.moats = next_list()
     l.rungs = next_list()
+    l.dark = next_list()
 end

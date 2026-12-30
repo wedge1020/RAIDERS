@@ -9,7 +9,7 @@
 
 raid_quiet = 0                  -- how long their fire has been empty
 raid_n, raid_t, raid_gift = 0, 0, 0             -- flags so far; how long the news is up; the present
-GIFTS = { J_LADDER, J_BOW, J_ROPE, J_HARP, J_SHIELD, J_AUGER, J_TORCH, J_WALL }
+GIFTS = { J_LADDER, J_BOW, J_ROPE, J_HARP, J_SHIELD, J_AUGER, J_TORCH, J_WALL, J_MOB }
 MOST_US, MOST_THEM = 18, 16
 
 function endless_load()

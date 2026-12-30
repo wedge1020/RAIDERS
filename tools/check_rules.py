@@ -93,7 +93,7 @@ function rule_tests()
     end
     fresh(33); gt = 90000; tick(3); T[33] = over
     level_start(34, 0); T[34] = n_held * 10 + men_home
-    fresh(65); g = man(0, home_x + 60, P_HOME); flag_take(2, g.i); tick(200); T[35] = raid_n * 1000 + (n_all - LV.n) * 100 + (n_march - LV.rn) * 10 + over + FL[2].st
+    fresh(MEADOW); g = man(0, home_x + 60, P_HOME); flag_take(2, g.i); tick(200); T[35] = raid_n * 1000 + (n_all - LV.n) * 100 + (n_march - LV.rn) * 10 + over + FL[2].st
     free_on = 1; level_start(1, 0); T[36] = clock; for j = 1, NJOB do if supplied(j) then T[36] = T[36] + 1 end end
     stones = 0; order_give(J_WALL, 300, 226, 0); tick(900); if cell(37, 29) == WALL or cell(36, 29) == WALL or cell(38, 29) == WALL then T[36] = T[36] + 100 end free_on = 0
     fresh(8); n_held = 2; n_lost = 2; men_home = men_home - 2; g = man(0, PR[2].x - 8, P_STAY); tick(60); r = man(1, PR[2].x + 40, P_CHASE); r.pluck = 2; tick(260); T[37] = n_held
@@ -133,10 +133,24 @@ function rule_tests()
     fresh(BELFRIES); hop(1); T[53] = (cur_x - keep_x) // keep_d; hop(0); T[53] = T[53] * 100 + (cur_x - home_x) // home_d
     fresh(CHASM); order_give(J_HARP, 207 * 8 + 4, 244, 0); order_give(J_HARP, 79 * 8 + 4, 244, 0); a = J_HARP; tick(10); aim_x = 0; job = J_HARP; job_was = 0; aim_late = 9; draw_cost = 0
     cur_x = 78 * 8; cur_y = 240; aimed = 0; hq_more = 0; for i = 1, 400 do aim_tick(); if i % 2 == 0 then system.wait() end end; T[54] = aimed
+    fresh(LAMP1); T[55] = node_at(60, 30) * 10 + order_give(J_CLAIM, 0, 0, 0); tick(120); T[55] = T[55] * 10 + ORD[1].on
+    order_give(J_TORCH, 64 * 8 + 4, 230, 0); tick(700); T[56] = node_at(60, 30) * 10 + O[1].st; order_give(J_CLAIM, 0, 0, 0); tick(120); T[56] = T[56] * 10 + ORD[1].on
+    fresh(LAMP2); lamp_set(O[1], 1); u = man(1, 440, P_RAID); tick(200); T[57] = O[1].st * 10 + node_at(50, 30)
+    fresh(LAMP2); u = man(0, 400, P_HOME); tick(300); T[58] = u.on; if u.on == 1 and u.x < 300 then T[58] = 0 end
+    fresh(8); u = man(1, 500, P_STAY); u.pluck = 3; crowd_of(0, 400, 4); tick(60); T[59] = u.scare > 0 and 1 or 0; T[59] = T[59] * 10 + u.pluck
+    fresh(8); u = man(1, 460, P_STAY); u.shield = 1; u.guard = -1; crowd_of(0, 400, 4); tick(200); T[60] = alive(u) * 10; if u.plan == P_STAY and U[2].x < 460 then T[60] = T[60] + 1 end
+    fresh(8); crowd_of(0, 400, 2); tick(12); T[61] = MB[1].n
+    fresh(BELFRIES); u = man(1, 1900, P_STAY); u.y = 240; u.dy = 240; flat(1700, 1, 0); tick(60); T[62] = alive(u)
+    fresh(2); FL[2].st = F_LYING; FL[2].x = 54 * 8 + 4; FL[2].y = 37 * 8 + 4; tick(400); T[63] = 0; if solid(FL[2].x >> 3, FL[2].y >> 3) and cell(FL[2].x >> 3, FL[2].y >> 3) ~= MOAT then T[63] = 1 end
     test_end()
 end
+function crowd_of(team, x, n)
+    for i = 1, n do local v = man(team, x + i * 8, P_OUT); v.mob = 1 + team; v.role = i; v.ord = 1 end
+    ORD[1].on = 1; ORD[1].job = J_MOB; ORD[1].team = 0; ORD[1].crew = n; ORD[1].out = n; ORD[1].c = 80; ORD[1].r = 30; ORD[1].stage = 0; ORD[1].t = 0
+    order_flood(1); MB[1].full = 1
+end
 T = {}
-for i = 1, 54 do T[i] = 0 end
+for i = 1, 63 do T[i] = 0 end
 '''
 WANT = [("a rival takes our flag", {1}), ("he is stopped and drops it", {2}), ("it stays where it fell", {2}), ("a claim crew walks it home, and goes in", {0}),
         ("their chaser carries theirs back", {0}), ("a shield stops a balloon from the front", {1}), ("it goes up for one from above", {1}),
@@ -148,15 +162,19 @@ WANT = [("a rival takes our flag", {1}), ("he is stopped and drops it", {2}), ("
         ("a chaser who gets to the prison frees them", {0}), ("so does a raider, but it takes a while; the freed leave men and flags alone", {2510}),
         ("the nearest man on his way home takes the order", {11}), ("but one who has thrown his balloons goes home first", {1}), ("a crew is made up of him and men from home", {31}), ("after a win nobody throws any more", {101}), ("one ladder: carried from home, helped by whoever is out, and it can be called back", {1102}), ("soaking whoever is at the knots stops it", {6}),
         ("freed rivals march again where the level says so", {21, 22}), ("and stay at home where it does not", {0}), ("without a clock nobody runs out of time", {0}), ("some levels begin with prisoners", {62}),
-        ("endless: their flag home is one more of us, one more of them, and on it goes", {1110}), ("free play: every order, no clock, walls from nothing", {112}),
+        ("endless: their flag home is one more of us, one more of them, and on it goes", {1110}), ("free play: every order, no clock, walls from nothing", {113}),
         ("soaking our man at the knots stops him too", {3}), ("a rival with our flag runs past his friends", {51}), ("taking theirs frees nobody by itself either", {21}),
         ("a ladder at a crater goes across it", {4}),
         ("a harpoon leaves a rope across the gulf", {230, 231}), ("and a man crosses it, hand over hand", {11}), ("a rival with balloons knocks him off it", {11}), ("a burning rope drops whoever hangs there", {10}),
         ("no harpoon goes into stone", {1}), ("it falls when the ground it bit into goes", {10}), ("a bat holds him up, but not for ever", {11}), ("rivals shoot them too", {1}),
         ("two men and a ladder do not cross", {0}), ("he lets go where the ground is near enough", {1}),
         ("a wide level: they know the way from their fourth floor to ours, and we to theirs", {1}), ("up three ladders and in at their door", {1}),
-        ("L or R and a direction: the view is there at once", {4040}), ("the mark for a harpoon is found, a few looks at a time", {1})]
-for k, n in ("CHASM", "THE CHASM"), ("BATS", "THE BAT CAVE"), ("TOWERS", "THE TWO TOWERS"), ("BELFRIES", "THE TWO BELFRIES"):
+        ("L or R and a direction: the view is there at once", {4040}), ("the mark for a harpoon is found, a few looks at a time", {1}),
+        ("nobody of ours goes into a dark hall", {310}), ("a torch at the lamp, and it is a hall like any other", {111}),
+        ("a rival who minds puts the lamp out", {3}), ("home we find even in the dark", {0}),
+        ("nobody waits for a mob, whatever he has with him", {13}), ("only a shield stops it", {11}), ("two are no mob", {0}),
+        ("in a wide level a balloon flies on beyond the middle", {0}), ("a flag in the moat drifts ashore", {1})]
+for k, n in ("MEADOW", "THE MEADOW"), ("LAMP1", "LIGHTS OUT"), ("LAMP2", "THEY LIKE IT DARK"), ("CHASM", "THE CHASM"), ("BATS", "THE BAT CAVE"), ("TOWERS", "THE TWO TOWERS"), ("BELFRIES", "THE TWO BELFRIES"):
     LUA = LUA.replace("fresh(%s)" % k, "fresh(%d)" % (next(i for i, l in enumerate(LV.L, 1) if l.name == n)))
 d = tempfile.mkdtemp(prefix="rules_")
 try:

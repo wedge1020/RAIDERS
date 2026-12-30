@@ -120,7 +120,9 @@ def room_things(l):
         if k % 9 != 4 or h < 6 and not low or any(l.g[r + 3][k + j] or not l.inside[r + 3][k + j] for j in (-2, 2)): continue
         x, y = k * 8 + 4, r * 8 + 8
         if any(abs(p[0] - x) < 40 and abs(p[1] - 8 * (r + h)) < 12 for p, st in ((l.home, l.style[0]), (l.keep, l.style[1])) if st == "door"): continue
-        out.append(("shield" if low else ("window", "banner", "shield")[len(out) % 3], x, y - 5 * low))
+        name = "shield" if low else ("window", "banner", "shield")[len(out) % 3]
+        if name == "window" and any(c0 <= x // 8 <= c1 and r0 <= y // 8 <= r1 for c0, r0, c1, r1 in l.dark): name = "banner"      # or it would not be dark
+        out.append((name, x, y - 5 * low))
     return out
 
 
@@ -408,6 +410,15 @@ class Sheet:
 def outlined(c, draw, ink=INK, edge=PAPER):
     pen = F.Pen(c, ink, edge); draw(pen); pen.flush()
 
+GLOW_W, GLOW_H, DARK, DARK_A = 96, 80, (14, 12, 20), 236         # as in src/dark.lua
+def glow(c):                                        # the dark round a light, in rings that are not quite round
+    c.save(); c.rectangle(0, 648, 2 * GLOW_W, 2 * GLOW_H); c.clip(); c.set_operator(cairo.OPERATOR_SOURCE); R = random.Random(4)
+    for k, a in ((9, 1), (1, .74), (.84, .46), (.66, .2), (.48, 0)):
+        c.new_path()
+        for i in range(48): t = i * TAU / 48; q = k * (1 + R.uniform(-.018, .018)); c.line_to(GLOW_W + math.cos(t) * q * (GLOW_W - 4), 648 + GLOW_H + math.sin(t) * q * (GLOW_H - 4))
+        c.close_path(); c.set_source_rgba(*(v / 255 for v in DARK), DARK_A / 255 * a); c.fill()
+    c.restore()
+
 def make_props():
     sh = Sheet(1024, 1024); R = random.Random(7); add = sh.add
     # torn edges of a dug cell, strips of 16 cells: mask 1 above, 2 below, 4 left, 8 right is still solid
@@ -556,6 +567,7 @@ def make_props():
         if sel: stroke(c, [(4, 33.4), (38, 32.6)], 2.4, F.FIRE1)
     for s in range(3): add("CARD" if s == 0 else None, 43, 38, 0, 0, card, s == 1, s == 2)
     poses = [F.walk(.1, h2=(5, -15), h1=(1, -12), mid=F.flag_at(.1)), F.guard(.2), F.throw(.2), F.archer_draw(.9), F.walk_shield(.1), F.swing(.05), F.walk_ladder(.1), F.bash(.65), F.auger(.03), F.nail(.35), F.walk_torch(.1), F.harpoon(.34)]
+    poses.append(F.walk_fork(.1))
     def icon(c, p, i):
         c.scale(.8, .8)
         if i == 6:                                  # a short one, to fit the card
@@ -565,6 +577,7 @@ def make_props():
         if i == 9:
             for k in range(3): fill(c, [(9, -7 * k), (17, -7 * k), (17, -7 * k - 6), (9, -7 * k - 6)], (.74, .72, .66), INK, 1.6)
         if i == 11: gun(c); dart(c, 13, -26)
+        if i == 12: c.save(); c.translate(-7, 0); F.fig(c, 0, F.walk_torch(.4)); c.restore()
         F.fig(c, 0, p)
     def gun(c):                                     # what a harpoon is shot from: a bow on a post, and the rope stays tied to it
         def d(p):
@@ -610,6 +623,10 @@ def make_props():
         for y in range(4, 60, 8): stroke(c, [(1, y), (13, y)], 2, INK)
         for x in (2.5, 7, 11.5): stroke(c, [(x, 0), (x, 58)], .9, (.6, .57, .52))
     add("GATE", 14, 64, 0, 0, gate)
+    def lamp(c, t):                                 # a bracket on the wall and a bowl; t: burning
+        outlined(c, lambda p: (p.line([(0, 12), (0, 3)], 2.6), p.line([(-4, 12), (4, 12)], 2.2), p.poly([(-6, -1), (6, -1), (3.6, 4), (-3.6, 4)])))
+        if t is not None: q = F.Pen(c, INK, INK); F.flame(q, 0, -1, 12, t); F.flame(q, -3, -1, 7, t + .4); q.flush()
+    for t in range(5): add("LAMP" if t == 0 else None, 20, 38, 10, 23, lamp, None if t == 0 else (t - 1) / 4)
     def spark(c, t):
         for i in range(7): a = i * TAU / 7 + t; stroke(c, [(math.cos(a) * 2, math.sin(a) * 2), (math.cos(a) * (5 + i % 3), math.sin(a) * (5 + i % 3))], 1.5, F.FIRE2 if i % 2 else F.FIRE1)
     for t in range(3): add("SPARK" if t == 0 else None, 18, 18, 9, 9, spark, t * .5)
@@ -675,7 +692,7 @@ def main():
     out.append("CLOUDS = { " + ", ".join("{ " + ", ".join(map(str, q)) + " }" for q in CLOUDS) + " }   -- shape, start, height, speed")
     out.append("STARRY = { " + ", ".join(map(str, STARS)) + " }"); out.append("SUN_X, SUN_Y = %d, %d" % SUN)
     save(s, "backs.png"); out.append("MILL_X, MILL_Y = %d, %d" % tuple(MILL))
-    s, c = surf(1024, 648); c.save(); c.rectangle(0, 0, 1024, 320); c.clip(); earth_tex(c, random.Random(9), 1024, 320, BACK, BACK_HI, (.74, .705, .635), 1000); c.restore()
+    s, c = surf(1024, 648 + 2 * GLOW_H); glow(c); c.save(); c.rectangle(0, 0, 1024, 320); c.clip(); earth_tex(c, random.Random(9), 1024, 320, BACK, BACK_HI, (.74, .705, .635), 1000); c.restore()
     c.save(); c.translate(0, 324); c.rectangle(0, 0, 1024, 320); c.clip(); room_tex(c, random.Random(77)); c.restore(); save(s, "backwall.png")
     ground = ground_sheet(); save(ground, "ground.png"); deco, y0 = deco_sheet(); backs = os.path.join(ROOT, "assets", "backs.png")
     sky = cairo.ImageSurface.create_from_png(backs); sheets = (s, deco, ground); c = cairo.Context(deco); rows = []; heads = []; small = wide = 0; mini_y = y0 + (TH_H + 1) * -(-len(LV.L) // 15)
@@ -701,6 +718,7 @@ def main():
             assert y + MINI_H <= 1024, "no room for so many wide levels"
             paste(data, MINI_W, MINI_H, x, y)
     save(deco, "deco.png")
+    out.append("GLOW_X, GLOW_Y = 0, 648")
     out.append("G_TOP, TOP_UP, TH_Y, MINI_Y = %d, %d, %d, %d" % (G_TOP, TOP_UP, y0, mini_y))
     with open(os.path.join(ROOT, "assets", "pieces.csv"), "w") as f: f.writelines(",".join(map(str, q)) + "\n" for q in heads + rows)      # first where each level's begin, and how many of each sheet
     print("pieces: %d, most in a level %d; deco sheet used to %d" % (len(rows), max(sum(h[1:4]) for h in heads), mini_y + (MINI_H + 2) * -(-wide // 3)))

@@ -1,6 +1,6 @@
 -- play.lua: one level, from the first horn to the last raider
 
-job_left = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }      -- -1: as often as there are men
+job_left = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }      -- -1: as often as there are men
 sol_done = {}
 sol_slot = { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }
 sol_ord, sol_fin = {}, {}
@@ -8,6 +8,7 @@ free_on = 0                        -- 1: free play, any level with every order, 
 
 function level_start(n, demo)
     level = n
+    n_unlit = 0; n_dark = 0
     LV = level_read(n)
     demo_on = demo
     WIDE = LV.wide; LASTC = WIDE // 8 - 1
@@ -33,6 +34,10 @@ function level_start(n, demo)
     offers()
     castle_load()
     things_load(LV)
+    breathe()
+    dark_load()
+    mob_clear()
+    breathe()
     harpoons_clear()
     for j = 1, NJOB do job_left[j] = LV.jobs[j]; if free_on == 1 then job_left[j] = -1 end end
     job = 1
@@ -121,14 +126,17 @@ function spawn_tick()
             if x ~= LV.sx or y ~= LV.sy then x = LV.sx; y = LV.sy; d = LV.sd
             elseif LV.r2n > 0 then x = LV.r2x; y = LV.r2y; d = LV.r2d end
         end
-        if k < 4 and LV.endless == 1 and dist(FD[FR], x >> 3, y >> 3) < 0 and FD[FR].st == 3 then k = way_kit() end
-        if k < 4 and dist(FD[FR], x >> 3, y >> 3) < 0 then
+        if (k < 4 or k == 13) and LV.endless == 1 and dist(FD[FR], x >> 3, y >> 3) < 0 and FD[FR].st == 3 then k = way_kit() end
+        if (k < 4 or k == 13) and dist(FD[FR], x >> 3, y >> 3) < 0 then
             if FD[FR].st == 3 then r_late = r_late + 1 end
         else
             r_out = r_out + 1
             r_next = gt + r_every
             local u = unit_new(1, x, y, d, r_out)
-            if u then n_rivals = n_rivals + 1; equip(u, k) end
+            if u then
+                n_rivals = n_rivals + 1; equip(u, k)
+                if k == 13 then mob_rivals(u, x, y, d) end
+            end
         end
     end
     if left_at > 0 and chasers < LV.chase + raid_n // 3 and (LV.endless == 0 or waiting() > 0) and gt >= left_at + 80 + chasers * 40 then
@@ -145,7 +153,7 @@ end
 function way_kit()                             -- no way to our flag: who of theirs has something to make one with?
     for i = 1, #LV.kit do
         local k = LV.kit[i]
-        if k > 3 and k ~= 9 and k ~= 10 and k ~= 12 then return k end
+        if k > 3 and k ~= 9 and k ~= 10 and k < 12 then return k end
     end
     return 0
 end
@@ -163,13 +171,13 @@ end
 
 -- what a rival brings along: 0 nothing, 1 two balloons, 2 a shield, 3 both; and from 4 on whatever the job
 -- in KIT_JOB takes, which he does at the first place the level names for it where it can still be done
-KIT_JOB = { 0, 0, 0, J_ROPE, J_TORCH, J_LADDER, J_HARP, J_AUGER, J_BOW, J_GUARD, J_DIG, J_WALL }
+KIT_JOB = { 0, 0, 0, J_ROPE, J_TORCH, J_LADDER, J_HARP, J_AUGER, J_BOW, J_GUARD, J_DIG, J_WALL, J_MOB }
 
 function equip(u, k)
     u.plan = P_RAID
     if k == 1 or k == 3 then u.pluck = 2 end
     if k == 2 or k == 3 then u.shield = 1; u.guard = u.d end
-    if k < 4 then return end
+    if k < 4 or k == 13 then return end
     local j, s = KIT_JOB[k], LV.spots
     for i = 1, #s // 3 do
         if s[i * 3 - 2] == k and not (j < J_SHIELD and manned(s[i * 3 - 1], s[i * 3])) then
@@ -252,6 +260,7 @@ function sim_tick()
         if u.on == 1 and (over ~= 1 or u.st >= S_LOADED or u.st == S_FALL or u.team == 1) then unit_tick(u) end
     end
     for i = 1, NORD do if ORD[i].on == 1 then order_tick(i) end end
+    if gt % 4 == 1 then mob_tick() end         -- not in the ticks with meetings()
     if gt % 2 == 0 and over == 0 then meetings(); pelt() end
     things_tick()
     harpoons_tick()
@@ -488,7 +497,7 @@ function draw_mini(cam)
 end
 
 function dot(u, x, y)
-    if u.on == 0 then return end
+    if u.on == 0 or n_unlit > 0 and u.team == 1 and hall_at(u.x, u.y) > 0 then return end
     ioports.gpu.x = x + (u.x >> 3) - 1
     ioports.gpu.y = y + (u.y >> 3) - 4
     ioports.gpu.draw("zoom")
@@ -522,6 +531,7 @@ function draw_world()
     draw_ground(c)
     draw_bats(c)
     draw_things(c)
+    draw_lamps(c)
     -- the moat laps
     for m = 1, #LV.moats // 3 do
         local y, x, w = LV.moats[m * 3 - 2], LV.moats[m * 3 - 1] - c, LV.moats[m * 3]
@@ -550,6 +560,7 @@ function draw_world()
     draw_team(1, c)
     draw_team(0, c)
     draw_marks(c)
+    draw_dark(c)
     draw_fire(c)
     draw_flying(c)
     draw_lost_sight()

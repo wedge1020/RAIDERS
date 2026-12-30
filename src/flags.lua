@@ -78,8 +78,8 @@ function flags_tick()
             local c, r = f.x >> 3, f.y // 8
             if f.y > 320 then flag_home(i)     -- off the world: nobody could ever reach it
             elseif cell(c, r) == MOAT then     -- afloat, making for the nearer bank
-                f.y = LV.moat
-                r = f.y >> 3
+                while cell(c, r - 1) == MOAT do r = r - 1 end
+                f.y = r * 8
                 local go_to = 0
                 for k = 1, 60 do
                     if solid(c - k, r) then go_to = -1; break end
@@ -98,7 +98,7 @@ function flags_tick()
                 if solid(c, r - 1) then f.y = f.y - 8 end
                 for j = 1, MAXU do
                     local u = U[j]
-                    if u.on == 1 and u.st == S_WALK and near(u, f.x, f.y) and u.free == 0 and carries(u) == 0 and (u.team == 1 or i == 1 or u.job == J_CLAIM) and u.load == 0 then
+                    if u.on == 1 and u.st == S_WALK and near(u, f.x, f.y) and u.free == 0 and u.scare == 0 and carries(u) == 0 and (u.team == 1 or i == 1 or u.job == J_CLAIM) and u.load == 0 then
                         flag_take(i, j)
                         break
                     end

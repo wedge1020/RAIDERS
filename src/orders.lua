@@ -5,10 +5,10 @@
 -- nobody moves and nothing is spent.  Men on their way home who are nearer than the door are
 -- given the job where they are (muster).  Rivals give the same orders at spots the level names.
 
-J_CLAIM, J_GUARD, J_ATTACK, J_BOW, J_SHIELD, J_ROPE, J_LADDER, J_DIG, J_AUGER, J_WALL, J_TORCH, J_HARP = 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12
-NJOB = 12
+J_CLAIM, J_GUARD, J_ATTACK, J_BOW, J_SHIELD, J_ROPE, J_LADDER, J_DIG, J_AUGER, J_WALL, J_TORCH, J_HARP, J_MOB = 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13
+NJOB = 13
 LIT = 100
-CREW = { 2, 1, 3, 1, 1, 1, 2, 3, 1, 2, 1, 1 }
+CREW = { 2, 1, 3, 1, 1, 1, 2, 3, 1, 2, 1, 1, 4 }
 LONG = 14                       -- cells a ladder reaches, along or up
 ROPELEN = 18                    -- cells a rope hangs
 WALLCOST = 4                    -- stones in a wall
@@ -30,12 +30,13 @@ end
 
 function supplied(j)                           -- is there anything left to do it with?
     if j == J_WALL then return stones >= WALLCOST or free_on == 1 end
+    if j == J_MOB and MB[1].n > 0 then return false end          -- one at a time
     return job_left[j] ~= 0 or has_gear(j) > 0
 end
 
 -- whoever is only on his way home can be given the next order where he is --------------------
 function spare(u, j)                           -- can u, out there, take on job j?
-    if u.plan ~= P_HOME or u.on == 0 or u.team == 1 or u.ord > 0 or u.load > 0 or u.run > 0 then return false end
+    if u.plan ~= P_HOME or u.on == 0 or u.team == 1 or u.ord > 0 or u.load > 0 or u.run > 0 or u.scare > 0 then return false end
     if u.st ~= S_WALK and u.st ~= S_IDLE and u.st ~= S_CLIMB then return false end
     if u.spent > 0 and (j == J_GUARD or j == J_ATTACK) then return false end       -- has to go in for balloons
     return carries(u) == 0
@@ -44,11 +45,13 @@ end
 function hands(j)                              -- how many could be sent, at home and out there
     local n = men_home
     if j == J_LADDER and n == 0 then return 0 end          -- the ladders are at home
+    if j == J_MOB then if n < NERVE then return 0 end return n end          -- a mob leaves together, or not at all
     for k = 1, nu do if spare(LU[k], j) then n = n + 1 end end
     return n
 end
 
 function anybody(j)                            -- hands(j) > 0
+    if j == J_MOB then return men_home >= NERVE end
     if men_home > 0 then return true end
     if j == J_LADDER then return false end
     for k = 1, nu do if spare(LU[k], j) then return true end end
@@ -84,6 +87,7 @@ function outfit(u, i, far)                          -- one more of the crew of o
     elseif j == J_BOW then u.bow = 1
     elseif j == J_SHIELD then u.shield = 1; u.guard = u.d
     elseif j == J_TORCH then u.torch = 1
+    elseif j == J_MOB then u.mob = 1; u.bricks = 0
     elseif j == J_LADDER then                  -- two from home have an end each; one who was out there
         if far == 1 then u.role = 2; o.go = 1  -- goes ahead with empty hands, and helps to put it up
         else u.ladder = 1; if o.go == 1 then u.role = 1 end end
@@ -94,7 +98,7 @@ end
 function muster(i, door)                       -- those out there who are nearer the job than the door is, or are needed
     local o, f = ORD[i], FD[i]
     local own = o.job == J_LADDER              -- only if there are not enough at home
-    while o.out < o.crew and not (own and (door < 0 or o.crew - o.out <= o.home)) do
+    while o.job ~= J_MOB and o.out < o.crew and not (own and (door < 0 or o.crew - o.out <= o.home)) do
         local q, u = 9999, nil
         for k = 1, nu do
             local v = LU[k]
@@ -232,7 +236,7 @@ function spot(j, x, y, team)
         end
         for i = 1, MAXO do
             local o = O[i]
-            if o.k == K_KEG and o.st == 0 and better(o.x, o.y - 14) then sp_c = o.x >> 3; sp_r = o.y >> 3; sp_o = i end
+            if (o.k == K_KEG or o.k == K_LAMP) and o.st == 0 and better(o.x, o.y - 14) then sp_c = o.x >> 3; sp_r = o.y >> 3; sp_o = i end
         end
         if sp_c > 0 then return true end
         c0 = x >> 3; r0 = y >> 3
@@ -252,9 +256,10 @@ function spot(j, x, y, team)
     if low > 39 then low = 39 end
     for c = a, b do
         for r = top, low do
-            if NODE[r * 256 + c + 1] == 1 and solid(c, r) then
+            local e = NODE[r * 256 + c + 1]
+            if (e == 1 or e == 3 and (team == 1 or j < J_ROPE or j == J_MOB)) and solid(c, r) then
                 local cx, cy = c * 8 + 4, r * 8 - 14
-                if j < J_ROPE then
+                if j < J_ROPE or j == J_MOB then
                     if better(cx, cy) then sp_c = c; sp_r = r; sp_d = 1 end
                 elseif j == J_ROPE or j == J_LADDER then
                     if j == J_LADDER then
@@ -356,6 +361,7 @@ function order_flood(i)                        -- (again) from where this order 
     local o, f = ORD[i], FD[i]
     local j = o.job
     field_open(f, 0)
+    if o.team == 0 and j ~= J_TORCH and j ~= J_MOB then f.light = 0 end
     if j == J_CLAIM then
         local g = FL[o.o]
         o.c = g.x >> 3; o.r = g.y >> 3
@@ -370,6 +376,7 @@ function order_flood(i)                        -- (again) from where this order 
         end
     elseif j == J_TORCH then
         if o.o >= LIT then field_seed(f, o.c, o.r)
+        elseif o.o > 0 and O[o.o].k == K_LAMP then field_seed(f, o.c, o.r)
         elseif o.o > 0 then
             for s = -2, 2, 4 do field_seed(f, o.c + s, o.r) end
         else
@@ -415,7 +422,10 @@ function order_tick(i)
             refund(o)
             order_refused(i)
             o.on = 0; f.on = 0
-            if demo_on == 0 then shout(W_NOWAY, o.ax, o.ay - 24); synth.sfx(tunes.nope) end
+            if demo_on == 0 then
+                if n_unlit > 0 and o.job ~= J_TORCH and o.job ~= J_MOB then shout(W_DARK, o.ax, o.ay - 24) else shout(W_NOWAY, o.ax, o.ay - 24) end
+                synth.sfx(tunes.nope)
+            end
             return
         end
         if best >= 0 and best < 8 then o.pd = best - 2 end
@@ -425,7 +435,7 @@ function order_tick(i)
         return
     end
     local late = 30
-    if o.job == J_LADDER then late = 90 end              -- one at either end of it
+    if o.job == J_LADDER then late = 90 elseif o.job == J_MOB then late = 16 end              -- one at either end of it
     if o.team == 0 and o.out < o.crew and o.t >= o.out * late then send(i) end
     if o.job == J_CLAIM and gt % 8 == 0 and moved_on(FD[i], 8) then
         local g = FL[o.o]
@@ -459,7 +469,7 @@ function send(i)                               -- the next of the crew out of th
 end
 
 function done(u)                               -- his part is over
-    u.ord = 0; u.load = 0
+    u.ord = 0; u.load = 0; u.mob = 0
     if u.team == 0 then u.plan = P_HOME else u.plan = P_RAID end
     if u.st ~= S_IDLE then go(u, S_IDLE) end
 end
@@ -486,6 +496,7 @@ function arrived(u, f, D)
     end
     local p = u.plan
     if u.load > 0 then return delivered(u, D) end
+    if u.mob > 0 and p ~= P_HOME and mob_wait(u, D) then return true end
     if p == P_HOME then
         if D ~= 0 then return false end
         if u.job == J_CLAIM and FL[2].st == F_LYING and u.team == 0 then       -- he went back for it
@@ -497,6 +508,7 @@ function arrived(u, f, D)
         return true
     end
     if p == P_RAID then
+        if D >= 0 and D < 2 then u.mob = 0 end                 -- from here on every man for himself
         if D == 0 and FL[1].st == F_BASE and LV.phys == 0 then enter_castle(u, 1); return true end
         if D == 0 and FL[1].st ~= F_CARRIED and near(u, FL[1].x, FL[1].y) then flag_take(1, u.i); return true end
         if D >= 0 and D < 3 and FL[1].st == F_CARRIED then go(u, S_IDLE); u.wait = 20; return true end
@@ -533,6 +545,7 @@ function arrived(u, f, D)
         end
         return false
     end
+    if j == J_MOB then return mob_there(u, o, D) end
     if j == J_GUARD or j == J_BOW or j == J_SHIELD then
         if D > 0 then return false end
         u.plan = P_STAY; u.ord = 0
@@ -596,6 +609,7 @@ function arrived(u, f, D)
     if j == J_TORCH then
         if D > 0 then return false end
         if o.o >= LIT then harpoon_light(HL[(o.o - LIT) >> 1], o.o & 1)
+        elseif o.o > 0 and O[o.o].k == K_LAMP then lamp_set(O[o.o], 1)
         elseif o.o > 0 then
             local k = O[o.o]
             if k.k == K_KEG and k.st == 0 then light_keg(k) end

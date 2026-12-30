@@ -23,9 +23,9 @@ import strings
 W, H = 128, 40                 # W: of a level that is not wide; else its own l.W
 AIR, EARTH, STONE, WOOD, PLANK, MOAT = range(6)
 LADDER = 6                     # only a house's own, see rungs(); as in src/ground.lua
-CREW = [2, 1, 3, 1, 1, 1, 2, 3, 1, 2, 1, 1]                # as in src/orders.lua
-JOBS = ["claim", "guard", "attack", "bow", "shield", "rope", "ladder", "dig", "auger", "wall", "torch", "harpoon"]
-KITS = dict(none=0, balloons=1, shield=2, both=3, rope=4, torch=5, ladder=6, harpoon=7, auger=8, bow=9, guard=10, dig=11, wall=12)      # what rivals bring
+CREW = [2, 1, 3, 1, 1, 1, 2, 3, 1, 2, 1, 1, 4]                # as in src/orders.lua
+JOBS = ["claim", "guard", "attack", "bow", "shield", "rope", "ladder", "dig", "auger", "wall", "torch", "harpoon", "mob"]
+KITS = dict(none=0, balloons=1, shield=2, both=3, rope=4, torch=5, ladder=6, harpoon=7, auger=8, bow=9, guard=10, dig=11, wall=12, mob=13)      # what rivals bring
 def front(y):                          # heights of a castle front whose door is at y: middle tower, side towers, wall between
     top = max(50, min(118, y - 62)); return top, max(46, top - 22), max(46, top - 48)
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
@@ -40,6 +40,7 @@ class Level:
         s.name, s.hint1, s.hint2 = name, hint1, hint2
         s.n, s.quota, s.gold, s.time, s.bg, s.stones, s.chase = n, quota, gold, time, bg, stones, chase
         s.W = 256 if wide else W
+        s.dark = []                    # halls without a light: first column and row, last column and row, see hall()
         s.rungs = []                   # ladders that belong to the house: column, first row, how many
         s.guards = guards              # men on their roof, with a balloon each
         s.shift = 0                    # rows to move the whole level down, for some sky over a roof
@@ -96,6 +97,9 @@ class Level:
     def catapult(s, c, r, d=1, power=1): s.obj.append((1, c * 8 + 4, r * 8, d, power, 0, 0)); return s
     # high = True: he also shoots over things, and at people above or below him
     def archer(s, c, r, d=-1, high=False): s.obj.append((2, c * 8 + 4, r * 8, d, int(high), 0, 0)); return s
+    def hall(s, c0, r0, c1, r1, c, r, minded=0, lit=0):
+        """dark until somebody has lit the lamp over the floor r at column c; minded: rivals who come by put it out again"""
+        s.dark.append((c0, r0, c1, r1)); s.obj.append((6, c * 8 + 4, r * 8, 1, minded, len(s.dark), lit)); return s
     def keg(s, c, r):                    s.obj.append((3, c * 8 + 4, r * 8, 1, 0, 0, 0)); return s
     # a rival catapult: vx, vy in 1/16 px a tick, a boulder every `every` ticks
     def lobber(s, c, r, d, vx, vy, every): s.obj.append((4, c * 8 + 4, r * 8, d, vx, vy, every)); return s
@@ -1024,16 +1028,16 @@ spots(l, guard=[(234, 18), (128, 30)], bow=[(140, 24)], torch=[(148, 30), (108, 
 plan(l, near=(58, 56, 64))
 
 # ---- the same house three times
-l = wide("THREE LITTLE CASTLES", "ONE IS OURS. ONE IS THEIRS. ONE IS TO LET.", "THE MIDDLE ONE HAS A LOVELY ATTIC, IF YOU CAN GET IN.", 15, 2, 9, **dict(lots, rope=4, ladder=2, bow=3))
+l = wide("THREE LITTLE CASTLES", "ONE IS OURS. ONE IS THEIRS. ONE IS TO LET.", "THE MIDDLE ONE HAS A LOVELY ATTIC, IF YOU CAN GET IN.", 15, 2, 9, **dict(lots, rope=4, ladder=2, bow=3, torch=3))
 F = [31, 26, 21]; doors(l, 4, F); l.box(EARTH, 0, 31, 255, 39)
 for right in (0, 1):
     s = castle(l, right, 4, 38, F, 16); s.ramp(EARTH, 52, 31, 60, 27, 31).box(EARTH, 61, 27, 68, 31).ramp(EARTH, 69, 27, 77, 31, 31)
 l.box(STONE, 100, 11, 155, 30).box(STONE, 121, 8, 134, 10)
 for n, f in enumerate((31, 26, 21, 16)): l.room(102, f - 4, 153, f - 1).room(100, f - 4 if n == 0 else f - 3, 101, f - 1).room(154, f - 4 if n == 0 else f - 3, 155, f - 1)
 for a, r in ((112, 31), (143, 26), (112, 21)): Side(l, 0).rungs(a, r, r - 5)
-l.box(EARTH, 126, 12, 129, 15).box(EARTH, 126, 22, 129, 25); l.bats = 12
+l.box(EARTH, 126, 12, 129, 15).box(EARTH, 126, 22, 129, 25); l.bats = 12; l.hall(103, 27, 152, 30, 128, 31, 1)
 l.archer(150, 26, -1); spots(l, guard=[(234, 21), (150, 31), (150, 21)], bow=[(147, 31)], dig=[(130, 26)], rope=[(156, 24)]); l.kit = ["guard", "none", "balloons", "none", "bow", "dig", "both"]
-plan(l, near=(64, 62, 80))
+plan(l, T(128, 30, 60), near=(64, 62, 80))
 
 # ---- up on the rocks
 l = wide("THE EAGLE'S NESTS", "TWO CASTLES ON TWO ROCKS, AND A LOT OF AIR.", "THE LADDER DOWN IS LONG. THE HARPOON IS SHORT WORK.", 15, 0, 9, **dict(lots, harpoon=4, rope=4, bow=3))
@@ -1048,13 +1052,14 @@ l.shift = 4
 plan(l, near=(50, 48, 56))
 
 # ---- everything under the grass
-l = wide("THE LONG CELLAR", "WHOEVER DUG THIS WANTED TO GET AWAY FROM SOMEBODY.", "UP THERE IT RAINS ROCKS. DOWN HERE IT IS ONLY DARK.", 15, 1, 6, **dict(lots, auger=3, bow=3, shield=2, dig=1))
+l = wide("THE LONG CELLAR", "WHOEVER DUG THIS WANTED TO GET AWAY FROM SOMEBODY.", "UP THERE IT RAINS ROCKS. DOWN HERE IT IS ONLY DARK.", 15, 1, 6, **dict(lots, auger=3, bow=3, shield=2, dig=1, torch=3))
 F = [22, 17, 12]; doors(l, 4, F); l.box(EARTH, 0, 22, 255, 39)
 for right in (0, 1): castle(l, right, 4, 36, F, 7).box(STONE, 4, 22, 36, 39).room(6, 25, 34, 31).rungs(30, 32, 22).room(35, 27, 36, 31)
 l.room(37, 27, 218, 31).room(70, 24, 90, 31).room(165, 24, 185, 31).room(112, 25, 143, 35)
 l.ramp(EARTH, 112, 32, 118, 35).box(EARTH, 119, 35, 136, 39).ramp(EARTH, 137, 35, 143, 32)
 for a in (44, 100, 155, 211): l.box(WOOD, a, 27, a, 28)
-l.lobber(204, 22, -1, -60, -120, 330); l.bats = 14
+l.hall(37, 24, 111, 31, 76, 32, 1).hall(144, 24, 218, 31, 180, 32, 1)
+l.box(STONE, 157, 22, 173, 23).lobber(204, 22, -1, -60, -120, 330); l.bats = 14          # what the rocks land on
 spots(l, guard=[(234, 12), (170, 32), (225, 22)], bow=[(160, 32)], auger=[(150, 22), (80, 22)], wall=[(100, 32)]); l.kit = ["none", "guard", "balloons", "none", "auger", "bow", "wall", "both"]
 l.shift = 3
 plan(l, near=(52, 50, 60))
@@ -1101,7 +1106,7 @@ plan(l, G(43, 20, 100), T(80, 27, 200), T(175, 27, -200), near=(52, 50, 58))
 l = wide("THE SIEGE ENGINE YARD", "FOUR FLOORS OF THEM, ONE TENT OF US, AND CATAPULTS.", "A MAN CAN FLY. NOT LONG, BUT HE CAN.", 17, 2, 7, **dict(lots, rope=5, ladder=3, shield=2, bow=3, stones=16))
 F = [30, 25, 20, 15]; l.box(EARTH, 0, 30, 255, 39); s = castle(l, 1, 4, 48, F, 10); l.keep = (1948, 120, -1); l.home = (64, 240, 1)
 ditch(s, 50, 62, 30); l.ramp(EARTH, 60, 30, 72, 24, 30).box(EARTH, 73, 24, 84, 30).ramp(EARTH, 85, 24, 97, 30, 30).ramp(EARTH, 130, 30, 138, 26, 30).box(EARTH, 139, 26, 150, 30).ramp(EARTH, 151, 26, 159, 30, 30)
-l.catapult(80, 24, 1, 2).catapult(147, 26, 1, 2).catapult(178, 30, 1, 2); l.lobber(216, 30, -1, -56, -130, 330).archer(213, 25, -1)
+l.catapult(80, 24, 1, 2).catapult(147, 26, 1, 2).catapult(178, 30, 1, 2); l.box(STONE, 169, 30, 185, 32).lobber(216, 30, -1, -56, -130, 330).archer(213, 25, -1)
 spots(l, guard=[(236, 15), (228, 20), (236, 30)], bow=[(143, 26)], wall=[(160, 30)]); l.kit = ["guard", "none", "balloons", "none", "bow", "wall", "both"]
 plan(l, near=(40, 38, 50))
 
@@ -1119,6 +1124,7 @@ def down(l, n):                        # the whole level, n rows
     l.g = [[AIR] * l.W for _ in range(n)] + l.g[:H - n]; l.inside = [[0] * l.W for _ in range(n)] + l.inside[:H - n]
     for k in ("home", "keep", "back", "home2", "sally", "sally2", "post", "roof", "kroof", "jail"): setattr(l, k, mv(getattr(l, k)))
     l.rungs = [(c, r + n, h) for c, r, h in l.rungs]
+    l.dark = [(a, b + n, c, d + n) for a, b, c, d in l.dark]
     l.spots = [(k, x, y + 8 * n) for k, x, y in l.spots]
     l.obj = [o[:2] + (o[2] + 8 * n,) + o[3:5] + (o[5] + n * (o[0] == 5),) + o[6:] for o in l.obj]
     l.sol = [e if e[0] == "aim" else (e[0], e[1], e[2] + 8 * n * (e[2] > 0)) + tuple(e[3:]) for e in l.sol]
@@ -1181,6 +1187,65 @@ PLACES = ["THE MEADOW", "THE FORD", "TWO STOREYS", "TOWN SQUARE",
           "THE HARBOUR", "THE ATTIC", "THE CELLARS", "THE EDGE OF THE MAP"]
 SPARE = [l for l in L[64:] if l.name not in PLACES]
 L[64:] = [find(n) for n in PLACES]; assert len(PLACES) == 32
+
+for l in L[64:]:
+    if l.W > W:                            # room for a mob; and theirs learn that too
+        l.given.setdefault("mob", 1)
+        if l.name in ("OUR HOUSE", "THREE LITTLE CASTLES", "THE SIEGE ENGINE YARD", "THE LAKE HOUSE", "THE TOWER BLOCKS", "THE CAUSEWAY", "THE GRAND GALLERY", "THE EDGE OF THE MAP"): l.kit.insert(4, "mob")
+
+# ================================================================== the third page: dark halls, and mobs
+def M(c, r, t=-1, *m): return ("mob", c * 8 + 4, r * 8 - 14, t) + m
+n_before = len(L)
+
+l = level("LIGHTS OUT", "NOBODY GOES IN THERE. NOBODY CAN FIND THE DOOR.", "A TORCH LIGHTS THE LAMP. THE LAMP LIGHTS THE REST.", 9, 7, 9, torch=1, bg=1)
+l.song = 2; l.box(EARTH, 0, 30, 127, 39).box(STONE, 40, 15, 87, 29).room(40, 22, 87, 29).teeth(40, 87, 14).hall(42, 22, 85, 29, 64, 30); l.bats = 6
+l.sol = [T(64, 29, 60), C(400)]
+
+l = level("THEY LIKE IT DARK", "WE LIGHT IT. THEY COME BY. IT IS DARK AGAIN.", "SOMEBODY COULD STAND NEXT TO THE LAMP. WITH BALLOONS.", 13, 8, 10, torch=3, bow=1, chase=1, guards=1, bg=1)
+l.song = 11; l.box(EARTH, 0, 30, 127, 39).box(STONE, 32, 15, 95, 29).room(32, 22, 95, 29).teeth(32, 95, 14).box(STONE, 62, 22, 65, 24)
+l.hall(34, 22, 61, 29, 48, 30, 1).hall(66, 22, 93, 29, 80, 30, 1); l.bats = 8
+l.rivals = (8, 240, 500); l.kit = ["none", "balloons", "none"]
+l.sol = [T(48, 29, 60), G(52, 30, 260), T(80, 29, 300), G(84, 30, 500), G(86, 30, 500), G(56, 30, 500), T(80, 29, 3100), C(3800)]
+
+l = level("FOUR FLOORS, THREE TORCHES", "EVERY FLOOR HAS A LAMP. COUNT YOUR TORCHES.", "ONE OF THE FLOORS IS NOT WORTH SEEING.", 11, 8, 11, torch=3, rope=1, fight=1, guards=1, bg=0, time=420)
+l.song = 3; l.box(EARTH, 0, 31, 127, 39); F = [31, 26, 21, 16]; s = castle(l, 1, 4, 50, F, 11); l.home = (64, 248, 1); l.keep = (924, 128, -1); l.view = (430, 110)
+for f, c in zip(F, (28, 24, 30, 22)): l.hall(s.c(47), f - 4, s.c(6), f - 1, s.c(c), f)
+l.sol = [X(76, 28, 60), T(s.c(24), 25, 300), T(s.c(30), 20, 900), T(s.c(22), 15, 1500), K(115, 16, 2300), C(2500)]
+
+l = level("A QUIET WORD", "THEY HAVE SENT EVERYBODY WHO CAN HOLD A BALLOON.", "FOUR FRIENDS, TWO TORCHES, TWO FORKS. NOBODY ARGUES.", 11, 8, 11, mob=1, guards=1, bg=2, chase=1)
+l.song = 5; l.box(EARTH, 0, 30, 127, 39).ramp(EARTH, 56, 30, 64, 26, 30).box(EARTH, 65, 26, 78, 30).ramp(EARTH, 79, 26, 87, 30, 30).archer(84, 28, -1)
+l.rivals = (5, 60, 30); l.kit = ["guard"]; spots(l, guard=[(66, 26), (69, 26), (72, 26), (75, 26), (78, 26)])
+l.sol = [M(104, 30, 700), G(98, 30, -1), C(-1)]
+
+l = level("NEIGHBOURS WITH OPINIONS", "THIS TIME THE FORKS ARE POINTING AT US.", "THEY FEAR NOTHING. EXCEPT GETTING WET, ONE BY ONE.", 14, 10, 13, bow=3, shield=1, wall=1, stones=8, chase=2, guards=1, bg=0)
+l.song = 4; l.box(EARTH, 0, 30, 127, 39).ramp(EARTH, 30, 30, 38, 26, 30).box(EARTH, 39, 26, 44, 30).ramp(EARTH, 45, 26, 53, 30, 30)
+l.rivals = (12, 520, 400); l.kit = ["mob", "mob", "none", "balloons"]
+l.sol = [B(40, 26, 60), B(37, 26, 60), B(34, 28, 60), S(58, 30, 100), G(26, 30, 1900), K(100, 30, 6100), G(104, 30, 6200), C(6300)]
+
+l = level("KNOCK FIRST", "THE GATES ARE WOOD, THE HALL IS DARK, THE GUARDS ARE MANY.", "NOBODY HAS A TORCH. NOT BY HIMSELF, ANYWAY.", 13, 9, 12, mob=2, guards=1, chase=1, bg=2, time=420)
+l.song = 7; l.box(EARTH, 0, 30, 127, 39).box(STONE, 44, 13, 99, 29).room(44, 20, 99, 29).teeth(44, 99, 12).box(STONE, 44, 20, 46, 24).box(WOOD, 44, 25, 45, 29).box(STONE, 97, 20, 99, 24)
+l.hall(50, 20, 94, 29, 72, 30); l.bats = 8
+l.rivals = (3, 60, 30); l.kit = ["guard"]; spots(l, guard=[(80, 30), (88, 30), (92, 30)])
+l.sol = [M(40, 30, 200), M(104, 30, -60), G(108, 30, -1), C(-1)]
+
+l = level("THE NIGHT WATCH", "FOUR FLOORS, FOUR LAMPS, AND SOMEBODY WHO PUTS THEM OUT.", "THEY KNOW THEIR WAY IN THE DARK. WE BROUGHT FRIENDS.", 18, 6, 9, time=0, torch=6, bow=2, shield=1, rope=2, mob=1, wall=1, stones=8, chase=2, guards=2, bg=1, wide=1)
+l.song = 10; l.box(EARTH, 0, 31, 255, 39); F = [31, 26, 21, 16]; s = castle(l, 1, 4, 50, F, 11); l.home = (64, 248, 1); l.keep = (1948, 128, -1); l.view = (900, 130); l.bats = 10; l.again = 1
+for n, (f, c) in enumerate(zip(F, (28, 24, 30, 24))): l.hall(s.c(47), f - 4, s.c(6), f - 1, s.c(c), f, int(n == 1))
+house(l, 96, 135, [31, 26], 20); l.hall(98, 27, 133, 30, 116, 31)
+l.rivals = (8, 420, 700); l.most = 6; l.kit = ["guard", "none", "guard", "balloons", "none", "bow"]; spots(l, guard=[(s.c(20), 16), (s.c(32), 26)], bow=[(196, 31)])
+l.sol = [M(s.c(26), 16, 60), G(32, 31, 60), G(34, 31, 60), G(s.c(26), 26, 1000), G(s.c(28), 26, 1000), K(243, 16, 1100), C(1200), G(s.c(16), 16, -1), C(-100)]
+
+l = level("TORCHES AND PITCHFORKS", "THEY ARE COMING. WE ARE GOING. IT IS A NARROW ROAD.", "WHOEVER PUTS HIS TORCH DOWN LAST WINS.", 20, 13, 18, time=0, torch=5, bow=4, shield=2, rope=2, ladder=1, mob=3, wall=2, stones=12, chase=2, guards=2, bg=1, wide=1)
+l.song = 9; l.box(EARTH, 0, 31, 255, 39); F = [31, 26, 21]; doors(l, 4, F); l.view = (900, 130); l.bats = 8; l.again = 1
+for right in (0, 1):
+    s = castle(l, right, 4, 46, F, 14); s.ramp(EARTH, 66, 31, 74, 27, 31).box(EARTH, 75, 27, 80, 31).ramp(EARTH, 81, 27, 89, 31, 31)
+    if right:
+        for n, (f, c) in enumerate(zip(F, (28, 24, 30))): l.hall(s.c(43), f - 4, s.c(6), f - 1, s.c(c), f, n % 2)
+l.box(STONE, 100, 13, 155, 30).room(100, 22, 155, 30).teeth(100, 155, 12).hall(102, 22, 153, 30, 128, 31, 1)
+l.rivals = (13, 420, 700); l.most = 9; l.kit = ["mob", "none", "balloons", "guard", "bow"]; spots(l, guard=[(s.c(20), 21), (s.c(32), 26)], bow=[(180, 27)])
+l.sol = [B(78, 27, 60), B(75, 27, 60), B(72, 28, 60), B(56, 31, 60), G(52, 31, 200), G(50, 31, 200), T(128, 30, 8000), K(180, 27, -60), G(186, 31, -100), M(s.c(15), 21, -1), G(s.c(16), 21, -1), G(s.c(18), 21, -1), K(243, 21, -1), C(-1), M(s.c(15), 21, -100), C(-1), C(-100)]
+
+L[64:64] = [L.pop() for _ in range(len(L) - n_before)][::-1]
 for l in L:
     if l.shift: down(l, l.shift)
     l.phys = int(l.post is not None); l.guards = l.guards or 0
@@ -1191,7 +1256,7 @@ for l in L:
 
 FIELDS = ("bg song n quota gold time stones chase guards phys hx hy hd kx ky kd rn revery rfirst bx by fx fy sx sy sd "
           "again most held rheld jx jy jd endless h2x h2y h2d h2n r2x r2y r2d r2n px py wide top")
-LISTS = "jobs roofs kit spots obj sol bats moats rungs"
+LISTS = "jobs roofs kit spots obj sol bats moats rungs dark"
 
 def ceilings(l):                       # (row, column, height) of open wall with a ceiling over it
     for r in range(2, 34):
@@ -1235,7 +1300,7 @@ def main():
                      + (l.again, l.most, l.held, l.rheld) + (l.jail or (0, 0, 1)) + (l.endless,)
                      + (l.home2 + (1,) if l.home2 else (0, 0, 1, 0)) + (l.sally2 or (0, 0, 1, 0))
                      + (l.view or (460, 130)) + (l.W * 8, l.top), strict=True))
-        lists = (l.jobs, rf, [KITS[k] for k in l.kit], [q for k, x, y in l.spots for q in (KITS[k], x, y)], [q for o in l.obj for q in o], s, roosts(l), moats, [q for e in l.rungs for q in e])
+        lists = (l.jobs, rf, [KITS[k] for k in l.kit], [q for k, x, y in l.spots for q in (KITS[k], x, y)], [q for o in l.obj for q in o], s, roosts(l), moats, [q for e in l.rungs for q in e], [q for e in l.dark for q in e])
         one = [v[k] for k in FIELDS.split()]
         for q in lists: one += [len(q)] + list(q)
         data.append([int(q) for q in one])

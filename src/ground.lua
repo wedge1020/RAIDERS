@@ -107,6 +107,7 @@ function ground_pieces(n)                      -- a region whose hot spot is whe
             ioports.gpu.hotX = sx - x
             ioports.gpu.hotY = sy - tilemap.get(PIECES, 6, q)
             q = q + 1
+            if i & 31 == 31 then breathe(); ioports.gpu.texture = T_WALL + k - 1 end
         end
     end
 end

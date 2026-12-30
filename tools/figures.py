@@ -181,6 +181,12 @@ def walk(t, **k):
                 h1=(1.4 - 5.6 * s, up(-s)), h2=(1.4 + 5.6 * s, up(s)), eb=1), **k)
 
 def walk_torch(t): return walk(t, h2=(6.5, -17 + S(2 * t * TAU)), mid=torch_at(t))
+def fork_at(dx=1.5, key="h2"):       # held up high, and shaken
+    def f(pen, v):
+        h = v[key]; top = (h[0] + dx, h[1] - 14); pen.line([(h[0] - dx * .7, h[1] + 9), top], 1.6)
+        pen.line([(top[0] - 4, top[1] - 6), (top[0] - 3.6, top[1]), (top[0] + 3.6, top[1]), (top[0] + 4, top[1] - 6)], 1.5); pen.line([top, (top[0], top[1] - 6.5)], 1.5)
+    return f
+def walk_fork(t): return walk(t, h2=(6, -17 + 1.6 * S(2 * t * TAU)), front=fork_at(1.5 + S(t * TAU)), face="!")
 def climb(t):
     s = S(t * TAU); q = C(t * TAU)
     return dict(hip=(-1, -12 - .8 * abs(s)), lean=.12, nod=-.35, f1=(4, -3 - 3.2 * s), f2=(4, -3 + 3.2 * s), h1=(5, -23 + 4 * s), h2=(5, -23 - 4 * s), kb=-1, eb=1)
@@ -379,4 +385,4 @@ ANIMS = [("WALK", 12, walk), ("WTORCH", 12, walk_torch), ("WBALL", 12, walk_ball
          ("SQUASH", 12, squash), ("AIDLE", 6, archer_idle), ("ADRAW", 6, archer_draw), ("LEVER", 6, lever), ("IDLE", 8, idle),
          ("WSACK", 12, walk_sack), ("SWING", 8, swing), ("GUARD", 8, guard), ("SCOOP", 8, scoop), ("SIT", 8, sit), ("NAP", 8, nap),
          ("RUN", 10, run), ("RBALL", 10, run_ball), ("RTORCH", 10, run_torch), ("RBOW", 10, run_bow), ("RSHIELD", 10, run_shield), ("RHOOK", 10, run_hook), ("LOOK", 10, look), ("SIGNAL", 8, signal),
-         ("THROW", 8, throw), ("HOP", 10, hop), ("TIED", 8, tied), ("ROPEUP", 8, rope_up), ("WAIT", 8, wait), ("UNTIE", 8, untie), ("HANG", 12, hang), ("SHOO", 8, shoo), ("HARP", 6, harpoon)]
+         ("THROW", 8, throw), ("HOP", 10, hop), ("TIED", 8, tied), ("ROPEUP", 8, rope_up), ("WAIT", 8, wait), ("UNTIE", 8, untie), ("HANG", 12, hang), ("SHOO", 8, shoo), ("HARP", 6, harpoon), ("WFORK", 10, walk_fork)]

@@ -11,7 +11,7 @@ import cairocffi as cairo
 import levels as LV, check
 ST = "? walk climb fall idle POST BOW throw ladder pick auger build scoop chop prone fight loaded flung tower splat soaked squash splash blown hop".split()
 COL = {0: None, 1: (.72, .55, .35), 2: (.45, .45, .47), 3: (.86, .62, .2), 4: (.86, .62, .2), 5: (.3, .5, .8), 6: (.86, .62, .2), 7: (.8, .3, .2), 8: (.2, .2, .2)}
-OB = {1: "CATA", 2: "ARCH", 3: "KEG", 4: "LOB", 5: "LEVER"}
+OB = {1: "CATA", 2: "ARCH", 3: "KEG", 4: "LOB", 5: "LEVER", 6: "lamp"}
 
 def main():
     arg = [a for a in sys.argv[1:] if not a.startswith("--")]; n = int(arg[0]); out = arg[1] if len(arg) > 1 else "/tmp/trace.png"

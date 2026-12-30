@@ -1,6 +1,6 @@
 -- things.lua: catapults, slingers (K_ARCHER), kegs, levers, boulders, balloons and passing effects
 
-K_CATA, K_ARCHER, K_KEG, K_LOBBER, K_LEVER = 1, 2, 3, 4, 5
+K_CATA, K_ARCHER, K_KEG, K_LOBBER, K_LEVER, K_LAMP = 1, 2, 3, 4, 5, 6
 RANGE_VX = { 32, 48, 64 }       -- 1/16 pixel a tick
 RANGE_VY = { -84, -90, -96 }    -- about 14, 23 and 33 cells
 
@@ -207,7 +207,8 @@ function things_tick()
                     if o.t >= 110 then o.k = 0; explode(o.x, o.y) end
                 end
             elseif k == K_LOBBER then lobber_tick(o)
-            elseif k == K_LEVER then lever_tick(o) end
+            elseif k == K_LEVER then lever_tick(o)
+            elseif k == K_LAMP then lamp_tick(o) end
         end
     end
     boulders_tick()
@@ -322,6 +323,7 @@ function find_shot(x, y, team, d, loft)
             local o = O[j - n]
             if (o.k == K_ARCHER or o.k == K_LOBBER) and o.st < 9 then ok = true; tx = o.x; ty = o.y end
         end
+        if ok and team == 0 and n_unlit > 0 and hall_at(tx, ty) > 0 then ok = false end          -- nobody shoots at what he cannot see
         if ok then
             local dx, s = tx - x, 1
             if dx < 0 then dx = -dx; s = -1 end
@@ -440,7 +442,7 @@ function arrows_tick()
             if a.air == 1 then a.vy = a.vy + 3 end
             a.px = a.px + a.vx; a.py = a.py + a.vy
             local x, y = a.px // 16, a.py // 16
-            if x < 0 or x > 1023 or y > 330 then a.on = 0
+            if x < 0 or x >= WIDE or y > 330 then a.on = 0
             elseif solid(x >> 3, y // 8) then
                 a.on = 0
                 fx_add(P_WET, 6, 3, x, y, 0, 0)
@@ -487,7 +489,7 @@ function boulders_tick()
             b.vy = b.vy + 3
             b.px = b.px + b.vx; b.py = b.py + b.vy
             local x, y = b.px // 16, b.py // 16
-            if x < 0 or x > 1023 or y > 330 then b.on = 0
+            if x < 0 or x >= WIDE or y > 330 then b.on = 0
             elseif b.on == 2 or bounced(b, x, y) then b.on = 2       -- spent: it only has to fall off the screen
             elseif cell(x >> 3, y // 8) == MOAT then
                 b.on = 0
@@ -533,7 +535,7 @@ function draw_things(cam)
     for i = 1, MAXO do
         local o = O[i]
         local k = o.k
-        if k > 0 then
+        if k > 0 and k ~= K_LAMP then
             local x = o.x - cam
             if k == K_LEVER then
                 prop(P_LEVER + (o.st > 0 and 1 or 0), x, o.y)
