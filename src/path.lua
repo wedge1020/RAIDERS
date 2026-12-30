@@ -14,16 +14,11 @@ FAR = 4096
 DROP = 11                       -- cells anybody can drop
 
 function path_init()
-    for i = 1, 10240 do
-        NODE[i] = 0; Q[i] = 0
-        if i & 255 == 0 then breathe() end
-    end
+    zeros(NODE, 10240); zeros(Q, 10240)
     for k = 1, FP do
         local v = {}
-        for i = 1, 10240 do
-            v[i] = 0
-            if i & 511 == 0 then breathe() end
-        end
+        zeros(v, 10240)
+        breathe()
         FD[k] = { v = v, s = 1, on = 0, st = 0, ver = 0, cross = 0, line = 1, light = 1, n = 0, c = { 0, 0, 0, 0 }, r = { 0, 0, 0, 0 } }
     end
     stamp = 0

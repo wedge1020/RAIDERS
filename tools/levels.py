@@ -64,7 +64,7 @@ class Level:
         s.jail = None                  # x, y, way: where ours are kept, if not past their camp fire
         s.endless = 0
         s.bats = None                  # how many hang about indoors; 3 where there is an indoors
-        s.song = 1                     # 1 march, 2 sneak, 3 castle, 4 battle, 5 fair, 6 mine, 7 siege, 8 fronts, 9 finale, 10 night, 11 dungeon, 12 relay
+        s.song = 1                     # 1 march, 2 sneak, 3 castle, 4 battle, 5 fair, 6 mine, 7 siege, 8 fronts, 9 finale, 10 night, 11 dungeon, 12 relay, 13 high, 14 mob, 15 road, 16 works
         s.inside = [[0] * s.W for _ in range(H)]
         s.style = ("front", "front")   # home, keep: a castle front, or a "door" inside one
         s.view = None                  # what the level card shows: x, y
@@ -1208,7 +1208,7 @@ l.rivals = (8, 240, 500); l.kit = ["none", "balloons", "none"]
 l.sol = [T(48, 29, 60), G(52, 30, 260), T(80, 29, 300), G(84, 30, 500), G(86, 30, 500), G(56, 30, 500), T(80, 29, 3100), C(3800)]
 
 l = level("FOUR FLOORS, THREE TORCHES", "EVERY FLOOR HAS A LAMP. COUNT YOUR TORCHES.", "ONE OF THE FLOORS IS NOT WORTH SEEING.", 11, 8, 11, torch=3, rope=1, fight=1, guards=1, bg=0, time=420)
-l.song = 3; l.box(EARTH, 0, 31, 127, 39); F = [31, 26, 21, 16]; s = castle(l, 1, 4, 50, F, 11); l.home = (64, 248, 1); l.keep = (924, 128, -1); l.view = (430, 110)
+l.song = 3; l.box(EARTH, 0, 31, 127, 39); F = [31, 26, 21, 16]; s = castle(l, 1, 4, 50, F, 11, windows=[1]); l.home = (64, 248, 1); l.keep = (924, 128, -1); l.view = (430, 110)
 for f, c in zip(F, (28, 24, 30, 22)): l.hall(s.c(47), f - 4, s.c(6), f - 1, s.c(c), f)
 l.sol = [X(76, 28, 60), T(s.c(24), 25, 300), T(s.c(30), 20, 900), T(s.c(22), 15, 1500), K(115, 16, 2300), C(2500)]
 
@@ -1228,8 +1228,8 @@ l.hall(50, 20, 94, 29, 72, 30); l.bats = 8
 l.rivals = (3, 60, 30); l.kit = ["guard"]; spots(l, guard=[(80, 30), (88, 30), (92, 30)])
 l.sol = [M(40, 30, 200), M(104, 30, -60), G(108, 30, -1), C(-1)]
 
-l = level("THE NIGHT WATCH", "FOUR FLOORS, FOUR LAMPS, AND SOMEBODY WHO PUTS THEM OUT.", "THEY KNOW THEIR WAY IN THE DARK. WE BROUGHT FRIENDS.", 18, 6, 9, time=0, torch=6, bow=2, shield=1, rope=2, mob=1, wall=1, stones=8, chase=2, guards=2, bg=1, wide=1)
-l.song = 10; l.box(EARTH, 0, 31, 255, 39); F = [31, 26, 21, 16]; s = castle(l, 1, 4, 50, F, 11); l.home = (64, 248, 1); l.keep = (1948, 128, -1); l.view = (900, 130); l.bats = 10; l.again = 1
+l = level("THE NIGHT WATCH", "FOUR FLOORS, FOUR LAMPS, AND SOMEBODY WHO PUTS THEM OUT.", "THEY KNOW THEIR WAY IN THE DARK. WE BROUGHT FRIENDS.", 18, 5, 8, time=0, torch=6, bow=2, shield=1, rope=2, mob=1, wall=1, stones=8, chase=2, guards=2, bg=1, wide=1)
+l.song = 10; l.box(EARTH, 0, 31, 255, 39); F = [31, 26, 21, 16]; s = castle(l, 1, 4, 50, F, 11, windows=[1]); l.home = (64, 248, 1); l.keep = (1948, 128, -1); l.view = (900, 130); l.bats = 10; l.again = 1
 for n, (f, c) in enumerate(zip(F, (28, 24, 30, 24))): l.hall(s.c(47), f - 4, s.c(6), f - 1, s.c(c), f, int(n == 1))
 house(l, 96, 135, [31, 26], 20); l.hall(98, 27, 133, 30, 116, 31)
 l.rivals = (8, 420, 700); l.most = 6; l.kit = ["guard", "none", "guard", "balloons", "none", "bow"]; spots(l, guard=[(s.c(20), 16), (s.c(32), 26)], bow=[(196, 31)])
@@ -1246,6 +1246,142 @@ l.rivals = (13, 420, 700); l.most = 9; l.kit = ["mob", "none", "balloons", "guar
 l.sol = [B(78, 27, 60), B(75, 27, 60), B(72, 28, 60), B(56, 31, 60), G(52, 31, 200), G(50, 31, 200), T(128, 30, 8000), K(180, 27, -60), G(186, 31, -100), M(s.c(15), 21, -1), G(s.c(16), 21, -1), G(s.c(18), 21, -1), K(243, 21, -1), C(-1), M(s.c(15), 21, -100), C(-1), C(-100)]
 
 L[64:64] = [L.pop() for _ in range(len(L) - n_before)][::-1]
+
+# ================================================================== more of everything: harpoons, long roads, and some of the spare places
+def Q(c, r, t=-1, *m): return ("wall", c * 8 + 4, r * 8 - 14, t) + m             # (M is a mob by now)
+n_before = len(L)
+
+l = level("THE FAR SIDE", "TOO FAR FOR A LADDER. TOO WET FOR A WALK.", "FIRE THE HARPOON AT THE EARTH OVER THERE. HOLD ON TIGHT.", 8, 6, 8, harpoon=1, bg=2)
+l.song = 5; l.box(EARTH, 0, 30, 127, 39); gulf(l, 52, 75); l.view = (512, 130)
+l.sol = [Z(76, 30, 60), C(400)]
+
+l = level("HANG IN THERE", "THE BATS ARE NOT DANGEROUS. THEY ARE RUDE.", "A ROPE CAN GO UPHILL. SO CAN YOU, ONE HAND AT A TIME.", 9, 7, 9, harpoon=1, bg=1)
+l.song = 11; l.box(EARTH, 0, 32, 127, 39).box(STONE, 30, 4, 97, 11).room(32, 12, 95, 31).box(STONE, 30, 12, 31, 24); gulf(l, 48, 74, 32, 37)
+l.box(EARTH, 75, 23, 127, 39).box(STONE, 96, 12, 97, 17).box(AIR, 96, 18, 97, 22); l.home = (64, 256, 1); l.keep = (960, 184, -1); l.bats = 9; l.view = (500, 130)
+l.sol = [Z(75, 23, 60), C(400)]
+
+l = level("THE SCENIC ROUTE", "THIS ONE IS TWICE AS LONG. PACK A SANDWICH.", "HOLD Y AND LOOK ROUND. HOLD X WHEN YOU HAVE SEEN ENOUGH.", 10, 7, 10, dig=1, ladder=1, torch=1, bg=0, time=480, wide=1)
+l.song = 1; l.box(EARTH, 0, 30, 255, 39).ramp(EARTH, 30, 30, 38, 26, 30).ramp(EARTH, 39, 26, 47, 30, 30).box(EARTH, 64, 16, 76, 29).box(EARTH, 67, 14, 73, 15); gulf(l, 118, 129)
+l.ramp(EARTH, 146, 30, 156, 25, 30).box(EARTH, 157, 25, 162, 30).ramp(EARTH, 163, 25, 173, 30, 30).box(WOOD, 196, 18, 197, 29); l.keep = (1984, 240, -1); l.view = (900, 130)
+l.sol = [D(62, 30, 60), Y(123, 30, -60), T(195, 28, -60), C(-300)]
+
+l = level("WINDOW SHOPPING", "THEY HAVE FLOORS, LADDERS AND NO FRONT DOOR.", "A HOOK GOES IN AT THE WINDOW. THEIR LADDERS DO THE REST.", 9, 7, 9, rope=1, bg=2)
+l.song = 3; l.box(EARTH, 0, 31, 127, 39); s = castle(l, 1, 4, 46, [31, 26, 21], 15, gate=False, windows=[1]); l.home = (64, 248, 1); l.keep = (924, 168, -1); l.view = (520, 120)
+l.sol = [X(80, 28, 60), C(400)]
+
+l = level("BRICK BY BRICK", "THAT HILL IS FULL OF WALLS. SOMEBODY SHOULD GET THEM OUT.", "DIGGERS BRING STONES HOME. BUILDERS TAKE THEM OUT AGAIN.", 13, 8, 11, dig=1, wall=1, bow=1, bg=0, chase=1, guards=1, time=420)
+l.song = 6; l.box(EARTH, 0, 30, 127, 39).ramp(EARTH, 36, 30, 40, 26, 30).box(EARTH, 41, 18, 52, 29).ramp(EARTH, 53, 26, 57, 30, 30)
+l.rivals = (6, 200, 1500); l.kit = ["none", "none", "balloons"]
+l.sol = [D(39, 27, 60), Q(62, 30, -30), B(34, 30, -1), G(58, 30, -1), G(57, 30, -1), K(100, 30, -1500), G(104, 30, -1), C(-200)]
+
+# ---- medium
+l = level("THE LONG WEEKEND", "TWO GULFS, ONE HARPOON, ONE LADDER.", "THE ORDER MATTERS. SO DOES WHO FOLLOWS YOU HOME.", 14, 9, 12, harpoon=1, ladder=1, bow=2, shield=1, bg=0, chase=1, guards=1, time=600, wide=1)
+l.song = 12; l.box(EARTH, 0, 30, 255, 39); gulf(l, 70, 81); gulf(l, 164, 190); l.ramp(EARTH, 112, 30, 122, 25, 30).box(EARTH, 123, 25, 134, 30).ramp(EARTH, 135, 25, 145, 30, 30)
+l.keep = (1984, 240, -1); l.view = (900, 130); l.rivals = (7, 380, 1200); l.kit = ["none", "balloons", "none", "shield"]; l.archer(198, 30, -1)
+l.sol = [Y(76, 30, 60), B(125, 25, -200), B(128, 25, -1), Z(191, 30, -200), S(194, 30, -100), G(131, 25, -1), G(150, 30, -1), K(232, 30, -1500), G(234, 30, -1), C(-200)]
+
+l = level("HOUSE CALLS", "THREE FLOORS OF THEM. THREE FLOORS OF US.", "THEIR LADDERS WORK FOR ANYBODY. SO DO OURS.", 16, 10, 14, bow=3, shield=1, torch=1, rope=1, wall=1, stones=8, bg=2, chase=2, guards=2, time=600, wide=1)
+l.song = 4; F = [30, 25, 20]; doors(l, 4, F); l.box(EARTH, 0, 30, 255, 39); l.view = (900, 130); l.bats = 8
+for right in (0, 1): castle(l, right, 4, 42, F, 13, windows=[1] if right else None)
+l.ramp(EARTH, 104, 30, 114, 25, 30).box(EARTH, 115, 25, 140, 30).ramp(EARTH, 141, 25, 151, 30, 30)
+l.rivals = (8, 420, 300); l.kit = ["none", "guard", "balloons", "none", "shield"]; spots(l, guard=[(236, 20), (220, 25)])
+l.sol = [B(120, 25, 60), B(116, 25, 60), G(130, 25, 60), G(128, 25, 60), K(229, 20, -2600), G(228, 20, -1), G(230, 20, -1), K(243, 20, -1), C(-1), C(-100)]
+
+l = level("HALFWAY HOUSE", "NOBODY LIVES THERE. SOMEBODY KEEPS PUTTING THE LIGHT OUT.", "TWO LAMPS, TWO ROOMS, NO WAY ROUND.", 15, 10, 13, torch=4, bow=2, shield=1, bg=1, chase=1, guards=1, time=600, wide=1)
+l.song = 10; l.box(EARTH, 0, 30, 255, 39).box(STONE, 92, 14, 163, 29).room(92, 21, 163, 29).teeth(92, 163, 13).box(STONE, 126, 21, 129, 24)
+l.hall(94, 21, 125, 29, 110, 30, 1).hall(130, 21, 161, 29, 146, 30, 1); l.bats = 10; l.keep = (1984, 240, -1); l.view = (900, 120)
+l.rivals = (8, 380, 900); l.kit = ["none", "balloons", "none", "shield"]
+l.sol = [T(110, 29, 60), B(112, 30, 200), B(108, 30, 200), G(116, 30, 200), G(118, 30, 200), G(120, 30, 3600), G(121, 30, 3700), T(146, 29, 5400), G(150, 30, -1), G(148, 30, -1), K(232, 30, -300), G(234, 30, -1), C(-60), C(-60), C(-60)]
+
+l = level("SPECIAL OCCASIONS", "THREE KEGS IN THREE WALLS. IT IS SOMEBODY'S BIRTHDAY.", "ONE TORCH EACH. COUNT TO TEN. COUNT EVERYBODY.", 14, 9, 13, torch=3, bow=2, wall=1, stones=8, bg=2, chase=1, guards=1, time=600, wide=1)
+l.song = 7; l.box(EARTH, 0, 30, 255, 39); l.keep = (1984, 240, -1); l.view = (900, 130)
+for a in (70, 124, 178): l.box(EARTH, a, 14, a + 7, 29).box(STONE, a - 5, 30, a + 12, 32).box(AIR, a, 26, a + 2, 29).keg(a + 1, 30)
+l.rivals = (8, 260, 1600); l.kit = ["none", "none", "balloons"]
+l.sol = [T(71, 29, 60), T(125, 29, -300), T(179, 29, -300), B(150, 30, -60), B(147, 30, -1), G(156, 30, -1), G(158, 30, -1), K(232, 30, -2000), G(234, 30, -1), C(-200)]
+
+l = level("MOB RULE", "TWO GATES, TWO HALLS AND A LOT OF OPINIONS.", "FOUR AT A TIME. THE OTHERS CAN WATCH, AND CARRY.", 16, 10, 14, mob=3, bow=2, shield=1, bg=1, chase=1, guards=1, time=600, wide=1)
+l.song = 8; l.box(EARTH, 0, 30, 255, 39); l.keep = (1984, 240, -1); l.view = (900, 130); l.bats = 10
+for a in (74, 148):
+    l.box(STONE, a, 13, a + 43, 29).room(a, 20, a + 43, 29).teeth(a, a + 43, 12).box(STONE, a, 20, a + 2, 24).box(WOOD, a, 25, a + 1, 29).box(STONE, a + 41, 20, a + 43, 24).hall(a + 6, 20, a + 38, 29, a + 22, 30)
+l.rivals = (8, 90, 30); l.most = 6; l.kit = ["guard", "guard", "guard", "guard", "none", "balloons"]; spots(l, guard=[(104, 30), (110, 30), (176, 30), (184, 30)])
+l.sol = [B(60, 30, 60), B(57, 30, 60), M(70, 30, 300), M(144, 30, -60), M(228, 30, -60), G(232, 30, -1), C(-1)]
+
+# ---- hard
+l = level("THE SIEGE", "NO GATE. ONE WINDOW. TWELVE OF THEM, AND THEY CAN SEE US.", "FOUR FLOORS DOWN IS A LONG WAY TO FALL WITH A FLAG.", 18, 9, 12, rope=2, bow=4, shield=2, torch=2, wall=1, stones=8, mob=1, bg=0, chase=2, guards=2, time=720, wide=1)
+l.song = 7; l.box(EARTH, 0, 31, 255, 39); F = [31, 26, 21, 16]; s = castle(l, 1, 4, 50, F, 11, gate=False, windows=[1]); l.home = (64, 248, 1); l.keep = (1948, 128, -1); l.view = (1500, 130); l.bats = 8
+l.sally = (1948, 128, -1); l.ramp(EARTH, 120, 31, 130, 26, 31).box(EARTH, 131, 26, 144, 31).ramp(EARTH, 145, 26, 155, 31, 31); l.archer(210, 26, -1)
+l.hall(s.c(47), 22 - 5, s.c(6), 20, s.c(30), 21)
+l.rivals = (12, 380, 500); l.most = 8; l.kit = ["rope", "none", "balloons", "guard", "shield", "bow"]; spots(l, rope=[(204, 28)], guard=[(232, 16), (222, 26)], bow=[(178, 31)])
+l.sol = [B(134, 26, 60), B(137, 26, 60), B(131, 26, 60), G(142, 26, 60), G(140, 26, 60), K(178, 31, -3800), S(200, 31, -60), K(210, 26, -60), K(222, 26, -1), T(s.c(30), 20, -60), K(232, 16, -1), G(234, 16, -1), K(243, 16, -1), C(-60), C(-60), C(-60)]
+
+l = level("THE LAMPLIGHTERS", "TWO HOUSES, FOUR LAMPS, AND THEY WALK PAST ALL OF THEM.", "LEAVE SOMEBODY WITH EVERY LAMP. LEAVE SOMEBODY AT HOME.", 19, 11, 16, torch=6, bow=3, shield=2, mob=1, wall=1, stones=8, bg=1, chase=2, guards=1, time=720, wide=1)
+l.song = 10; l.box(EARTH, 0, 30, 255, 39); l.keep = (1984, 240, -1); l.view = (900, 120); l.bats = 12
+for a in (66, 150):
+    l.box(STONE, a, 14, a + 39, 29).room(a, 21, a + 39, 29).teeth(a, a + 39, 13).box(STONE, a + 18, 21, a + 21, 24).hall(a + 2, 21, a + 17, 29, a + 10, 30, 1).hall(a + 22, 21, a + 37, 29, a + 30, 30, 1)
+l.rivals = (11, 340, 700); l.most = 7; l.kit = ["none", "balloons", "shield", "none", "both"]
+l.sol = [T(76, 29, 60), G(79, 30, -60), T(96, 29, -1), S(103, 30, -60), G(99, 30, -1), G(101, 30, -1), B(94, 30, -1), B(91, 30, -1), G(102, 30, 3500), G(100, 30, 3600), T(160, 29, 6900), G(163, 30, -60), T(180, 29, -1), G(183, 30, -60), K(232, 30, -1), G(234, 30, -1), C(-60), C(-60), C(-60)]
+
+l = level("THE HIGH WIRE", "THREE ROPES, NO NET, SOME BATS.", "WHATEVER YOU SHOOT ACROSS, THEY WILL USE TOO.", 17, 10, 14, harpoon=3, bow=3, shield=1, wall=1, stones=8, bg=2, chase=1, guards=1, time=720, wide=1)
+l.song = 6; l.box(EARTH, 0, 24, 58, 39).box(EARTH, 86, 20, 112, 39).box(EARTH, 142, 20, 168, 39).box(EARTH, 197, 24, 255, 39)
+for a, b in ((59, 85), (113, 141), (169, 196)): l.box(MOAT, a, 37, b, 39)
+l.home = (64, 192, 1); l.keep = (1984, 192, -1); l.view = (900, 110); l.archer(158, 20, -1); l.bats = 6
+l.rivals = (9, 340, 1500); l.most = 6; l.kit = ["none", "balloons", "none", "guard", "none"]; spots(l, guard=[(160, 20)])
+l.sol = [Z(86, 20, 60), Z(142, 20, -200), S(150, 20, -100), K(158, 20, -60), Z(197, 24, -200), B(100, 20, -1), B(97, 20, -1), G(106, 20, -1), G(108, 20, -1), K(158, 20, -2600), K(232, 24, -60), G(234, 24, -1), G(230, 24, -1), C(-60), C(-60), C(-60)]
+
+l = level("EVERYBODY AT ONCE", "TWO CASTLES, ONE HILL, AND NOBODY WILL SAY SORRY FIRST.", "THIS IS THE LAST ONE THAT ENDS.", 22, 12, 17, bow=4, shield=2, rope=2, torch=4, ladder=1, harpoon=1, mob=2, wall=2, stones=12, bg=0, chase=2, guards=2, time=0, wide=1)
+l.song = 9; F = [30, 25, 20, 15]; doors(l, 4, F); l.box(EARTH, 0, 30, 255, 39); l.view = (900, 130); l.bats = 10; l.again = 1
+for right in (0, 1): s = castle(l, right, 4, 46, F, 9, windows=[1, 2] if right else None)
+for n in (1, 2): l.hall(s.c(43), F[n] - 4, s.c(6), F[n] - 1, s.c(26), F[n], n % 2)
+l.ramp(EARTH, 96, 30, 108, 24, 30).box(EARTH, 109, 24, 146, 30).ramp(EARTH, 147, 24, 159, 30, 30); gulf(l, 122, 133, 24, 28).box(WOOD, 122, 24, 133, 24); l.archer(214, 25, -1)
+l.rivals = (14, 400, 600); l.most = 9; l.kit = ["none", "mob", "balloons", "guard", "torch", "shield", "bow"]; spots(l, guard=[(s.c(20), 15), (s.c(30), 25)], torch=[(133, 24)], bow=[(180, 30)])
+l.sol = [S(121, 24, 60), B(114, 24, 60), B(111, 24, 60), B(108, 24, 60), G(118, 24, 60), G(116, 24, 60), S(122, 24, 4200), G(119, 24, 4990), K(180, 30, 5600), M(s.c(16), 15, 7900), G(s.c(18), 15, -1), G(s.c(20), 15, -1), K(243, 15, -1), C(-1), M(s.c(16), 15, -100), C(-100), C(-100)]
+
+# ---- spare places, with an end to them
+def ends(name, n, quota, gold, rivals, kit, sol, time=480, **jobs):
+    l = next(q for q in SPARE if q.name == name); SPARE.remove(l); L.append(l)
+    l.n, l.quota, l.gold, l.rivals, l.kit, l.sol, l.time, l.endless, l.again, l.most, l.stones = n, quota, gold, rivals, kit, sol, time, 0, 0, 0, jobs.pop("stones", 0)
+    l.given = jobs; l.spots = [q for q in l.spots if q[0] in kit and (q[0] != "bow" or name not in ("THE BALCONIES", "THE OVERHANG"))];      # nobody is to sit right over the only rope
+    l.home2 = None if name != "THE BALCONIES" else l.home2
+ends("THE OLD BRIDGE", 13, 8, 11, (8, 240, 300), ["none", "balloons", "none", "torch"], [B(38, 30, 60), B(36, 30, 60), G(44, 30, 60), G(46, 30, 60), K(100, 30, 900), G(80, 30, 900), G(104, 30, -1), G(106, 30, -1), C(-60), C(-60), C(-60)], bow=2, shield=1, harpoon=1)
+ends("THE LANDING", 13, 8, 11, (7, 260, 600), ["none", "none", "balloons"], [B(34, 30, 60), Y(51, 30, 60), Y(76, 30, -60), G(64, 30, -60), G(66, 30, -1), K(100, 30, -1600), G(104, 30, -1), C(-200)], ladder=2, bow=1, shield=1)
+ends("THE HIGH ROAD", 14, 9, 12, (9, 220, 200), ["none", "balloons", "bow", "none"], [B(60, 24, 60), B(58, 24, 60), G(64, 24, 60), G(66, 24, 60), S(76, 18, 2600), K(100, 16, -300), G(104, 16, -1), C(-200)], bow=2, shield=1, wall=1, stones=4)
+ends("THE WELL", 13, 8, 11, (7, 260, 900), ["none", "none", "balloons"], [X(50, 24, 60), X(77, 24, -100), B(70, 30, -1), G(74, 30, -1), G(73, 30, -1), K(100, 19, -1800), G(104, 19, -1), C(-200)], rope=2, bow=1, shield=1)
+ends("THE SCAFFOLD", 13, 8, 11, (8, 240, 300), ["none", "balloons", "none", "bow"], [B(34, 31, 60), B(32, 31, 60), G(38, 31, 60), G(40, 31, 60), S(74, 29, -2600), K(100, 31, -200), G(104, 31, -1), C(-200)], bow=2, shield=2, torch=1)
+ends("THE KEYHOLE", 14, 9, 12, (9, 200, 200), ["none", "balloons", "none", "guard", "shield"], [B(44, 30, 60), B(41, 30, 60), G(52, 30, 60), G(54, 30, 60), S(60, 30, 2600), K(100, 30, -300), G(104, 30, -1), C(-200)], bow=2, shield=2, wall=1, stones=4)
+ends("THE ARCH", 15, 9, 13, (11, 180, 150), ["none", "balloons", "dig", "none", "bow", "guard", "both"], [B(52, 16, 60), B(50, 16, 60), G(56, 16, 60), G(58, 16, 60), G(33, 30, 60), K(100, 30, -3200), G(104, 30, -1), C(-200)], bow=3, shield=1, dig=1, wall=1, stones=4)
+ends("THE RAMPARTS", 16, 10, 14, (11, 190, 200), ["rope", "none", "balloons", "rope", "shield", "bow"], [B(36, 30, 60), B(34, 30, 60), G(39, 28, 60), G(40, 28, 60), X(43, 24, 2900), X(50, 26, -60), X(77, 26, -60), K(100, 30, -1500), G(104, 30, -1), G(106, 30, -1), C(-60), C(-60), C(-60)], rope=4, bow=3, shield=1)
+ends("THE BALCONIES", 16, 10, 14, (11, 190, 200), ["none", "balloons", "none", "harpoon", "bow", "torch", "both"], [B(38, 34, 60), B(36, 34, 60), G(42, 34, 60), G(44, 34, 60), G(42, 18, 80), G(46, 34, 3500), G(47, 34, 3600), Z(81, 18, -200), G(100, 18, -200), K(103, 18, -1), G(106, 18, -1), C(-60), C(-60), C(-60)], bow=3, shield=1, harpoon=2, wall=1, stones=4)
+ends("THE OVERHANG", 16, 10, 14, (10, 200, 200), ["none", "balloons", "rope", "none", "bow", "shield"], [B(36, 25, 60), B(34, 25, 60), G(38, 25, 60), G(39, 25, 60), Z(74, 15, 2600), S(84, 15, 5500), G(90, 15, -1), K(100, 15, -100), G(104, 15, -1), G(106, 15, -1), C(-60), C(-60), C(-60)], harpoon=1, rope=2, bow=3, shield=1)
+assert not SPARE and len(L) - n_before == 24, len(L) - n_before
+FRESH = [L.pop() for _ in range(24)][::-1]
+OLD = L[:72]
+
+# ================================================================== who comes when.  One page to learn on, one with more to it, one for the hard ones, and then the places
+TRAINING = ["KNOCK KNOCK", "MIND THE GAP", "TORCHES, PLEASE", "THE LONG WAY DOWN", "RETURN TO SENDER", "THE FAR SIDE", "BRING A TOWEL", "UNINVITED GUESTS",
+            "OVER THE TOP", "HARD HATS", "WINDOW SHOPPING", "THE SCENIC ROUTE", "LIGHTS OUT", "THE HIGH GROUND", "HOME INVASION", "A QUIET WORD",
+            "BRICK BY BRICK", "HANG IN THERE", "SPECIAL DELIVERY", "BURNING BRIDGES", "CROSSFIRE", "BACK FOR SECONDS", "DOWN THE TOWER", "SURROUNDED",
+            "CHIMNEY SWEEPS", "TWO AT A TIME", "THEY LIKE IT DARK", "TWO HOUSES", "MIND THE LADDER", "KNOCK FIRST", "TUG OF WAR", "RAIDERS!"]
+MEDIUM = ["THREE FLOORS DOWN", "KEEP OFF THE BRIDGE", "THE LANDING", "ROPE WALKERS", "THE LONG WEEKEND", "THE MINE", "THE OLD BRIDGE", "AIR MAIL",
+          "THE TOLL ROAD", "FOUR FLOORS, THREE TORCHES", "THE HIGH ROAD", "MEANWHILE, DOWNSTAIRS", "THE SERVANTS' STAIRS", "HALFWAY HOUSE", "THE WELL", "KEG PARTY",
+          "HOLD THE FORT", "THE DUNGEON", "NEIGHBOURS WITH OPINIONS", "THE SCAFFOLD", "THE LONG FUSE", "SPECIAL OCCASIONS", "PRISONER EXCHANGE", "THE QUARRY",
+          "ROLLING STONES", "LEFT HAND, RIGHT HAND", "THE KEYHOLE", "THE AQUEDUCT", "MOB RULE", "THREE BRIDGES", "CHANGE HERE", "HOUSE CALLS"]
+HARD = ["SIEGE WEATHER", "THE GREAT WALL", "ROOFTOPS", "THE ARCH", "SHORT FUSES", "THE BACK STAIRS", "THE HIGH WIRE", "UNDER THE MOAT",
+        "NIGHT SHIFT", "SNAKES AND LADDERS", "THE ISLAND", "THE BALCONIES", "THE BELFRY", "THE WHOLE ORCHESTRA", "THE LOCKSMITH", "THE NIGHT WATCH",
+        "THE CHANNEL", "THE RAMPARTS", "MUSICAL CHAIRS", "HALF TIME", "THE SIEGE", "ONE OF US", "THE HANDLE IS INSIDE", "THE OVERHANG",
+        "LAST ONE HOME", "FULL HOUSE", "THE LAMPLIGHTERS", "HOLD THE LINE", "THE LAST LADDER", "HOME BEFORE DARK", "TORCHES AND PITCHFORKS", "EVERYBODY AT ONCE"]
+for song, names in {13: ("THE FAR SIDE", "HANG IN THERE", "THE HIGH WIRE", "ROPE WALKERS", "ROOFTOPS", "THE BELFRY", "THE CHASM", "THE EAGLE'S NESTS"),
+                    14: ("A QUIET WORD", "KNOCK FIRST", "NEIGHBOURS WITH OPINIONS", "MOB RULE", "TORCHES AND PITCHFORKS", "THE CROSSROADS", "THE GRAND GALLERY"),
+                    15: ("THE SCENIC ROUTE", "THE LONG WEEKEND", "THE TOLL ROAD", "THE AQUEDUCT", "THE HIGH ROAD", "THE CAUSEWAY", "THE LAKE HOUSE", "THE LANDING"),
+                    16: ("BRICK BY BRICK", "SPECIAL OCCASIONS", "THE QUARRY", "THE SCAFFOLD", "SHORT FUSES", "THE CHANNEL", "MOLEHILL MOUNTAIN", "THE BREWERY")}.items():
+    for l in L + FRESH:
+        if l.name in names: l.song = song
+for n, l in enumerate(OLD + FRESH, 1): l.id = n         # where its stars are on the memory card: never change these, only add to them
+ORDER = {l.name: l for l in OLD + FRESH}
+assert [len(TRAINING), len(MEDIUM), len(HARD)] == [32] * 3 and set(TRAINING + MEDIUM + HARD) == set(ORDER), set(ORDER) ^ set(TRAINING + MEDIUM + HARD)
+L[:72] = [ORDER[n] for n in TRAINING + MEDIUM + HARD]
+for l in L[:32]: l.time = l.time or 420                 # a clock while learning; after that nobody counts
+for l in L[32:96]: l.time = 0
+
 for l in L:
     if l.shift: down(l, l.shift)
     l.phys = int(l.post is not None); l.guards = l.guards or 0
@@ -1311,7 +1447,7 @@ def main():
     with open(os.path.join(ROOT, "assets", "level_data.csv"), "w") as f:
         for i in range(0, len(flat), 16): f.write(",".join(map(str, flat[i:i + 16])) + "\n")
     out = ["-- made by tools/levels.py: do not edit", "", "function level_fields(l)                       -- in the order in which they lie in LDATA"]
-    out += ["    l.%s = next_number()" % k for k in FIELDS.split()] + ["    l.%s = next_list()" % k for k in LISTS.split()] + ["end"]
+    out += ["    l.%s = next_number()" % k for k in FIELDS.split()] + ["    l.%s = next_list()" % k for k in LISTS.split()] + ["end", "", "STAR_ID = { " + ", ".join(str(l.id) for l in L if not l.endless) + " }      -- by which number the memory card knows a level"]
     with open(os.path.join(ROOT, "src", "level_data.lua"), "w") as f:
         f.write("\n".join(out) + "\n")
     strings.write(os.path.join(ROOT, "src", "text_data.lua"), [(l.name, l.hint1, l.hint2) for l in L])

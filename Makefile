@@ -63,7 +63,7 @@ art: levels
 
 music: | obj
 	v32tone check music/raiders.tone
-	for s in title march sneak castle battle night dungeon relay win lose; do v32tone render music/raiders.tone $$s obj/$$s.wav; done
+	for s in title march sneak castle battle night dungeon relay high mob road works win lose; do v32tone render music/raiders.tone $$s obj/$$s.wav; done
 
 check: $(VTEX)
 	$(PYTHON) tools/check.py

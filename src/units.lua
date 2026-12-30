@@ -26,6 +26,7 @@ function units_init()
                  plan = 0, ord = 0, job = 0, role = 0, load = 0, pluck = 1, foe = 0, wait = 0, bricks = 0, run = 0, free = 0, spent = 0, roof = 0, off = 0, up = 0,
                  torch = 0, ladder = 0, shield = 0, guard = 1, gc = 0, bow = 0, aim = 0, at = 0,
                  px = 0, py = 0, vx = 0, vy = 0, by = 0, hang = 0, wave = 0, calm = 0, hit = 0, mob = 0, scare = 0 }
+        breathe()
     end
 end
 

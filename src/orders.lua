@@ -19,6 +19,7 @@ function orders_init()
     for i = 1, NORD do
         ORD[i] = { on = 0, team = 0, job = 0, t = 0, o = 0, c = 0, r = 0, d = 1, c2 = 0, r2 = 0, h = 0, out = 0, crew = 0, home = 0, ax = 0, ay = 0,
                    stage = 0, n = 0, face = 0, pile = 0, open = 0, pd = 6, pc = 0, pr = 0, door = 1, lead = 1, go = 0 }
+        breathe()
     end
     for i = 1, 16 do HK[i] = { x = 0, y = 0, d = 1 } end
 end
@@ -944,8 +945,8 @@ function draw_works(cam)                       -- behind the raiders: hooks, hea
                 local h = u.bricks * 8 + (u.t % 26) * 8 // 26
                 if h > 64 then h = 64 end
                 if h > 0 then
-                    local g = (P_BIT + (u.t // 3) % 4) * 6
-                    blit(T_PROPS, PROPS[g + 1], PROPS[g + 2] + 64 - h, 14, h, x - 7, u.y)
+                    local g = (P_BIT + (u.t // 3) % 4) + 1
+                    blit(T_PROPS, PX[g], PY[g] + 64 - h, 14, h, x - 7, u.y)
                 end
             end
         end
@@ -960,7 +961,7 @@ function draw_heave(u, o, x)                   -- the ladder going up, or over
     local a = -90 + k * 90 // 100              -- from upright to flat
     if u.d < 0 then a = -180 - a end
     if o.h > 0 then a = -180 * (1 + u.d) // 2 + u.d * (k * 90 // 100) end
-    local h, w = PROPS[P_LADDER * 6 + 2], PROPS[P_LADDER * 6 + 1]
+    local h, w = PY[P_LADDER + 1], PX[P_LADDER + 1]
     ioports.gpu.texture = T_PROPS
     ioports.gpu.region = DYN
     ioports.gpu.minX = w

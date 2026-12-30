@@ -174,6 +174,9 @@ WANT = [("a rival takes our flag", {1}), ("he is stopped and drops it", {2}), ("
         ("a rival who minds puts the lamp out", {3}), ("home we find even in the dark", {0}),
         ("nobody waits for a mob, whatever he has with him", {13}), ("only a shield stops it", {11}), ("two are no mob", {0}),
         ("in a wide level a balloon flies on beyond the middle", {0}), ("a flag in the moat drifts ashore", {1})]
+import re                             # a plain number is what the memory card calls a level (its star number): levels change places
+at = {l.id: i for i, l in enumerate(LV.L, 1) if not l.endless}
+LUA = re.sub(r"\b(fresh|level_start)\((\d+)", lambda m: "%s(%d" % (m[1], at[int(m[2])]) if not int(m[2]) > 96 else m[0], LUA)
 for k, n in ("MEADOW", "THE MEADOW"), ("LAMP1", "LIGHTS OUT"), ("LAMP2", "THEY LIKE IT DARK"), ("CHASM", "THE CHASM"), ("BATS", "THE BAT CAVE"), ("TOWERS", "THE TWO TOWERS"), ("BELFRIES", "THE TWO BELFRIES"):
     LUA = LUA.replace("fresh(%s)" % k, "fresh(%d)" % (next(i for i, l in enumerate(LV.L, 1) if l.name == n)))
 d = tempfile.mkdtemp(prefix="rules_")

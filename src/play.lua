@@ -539,8 +539,8 @@ function draw_world()
             local n = 16
             if w < 16 then n = w end
             if x < 640 and x > -128 then
-                local g = (P_WAVE + (play_t // 8) % 4) * 6
-                blit(T_PROPS, PROPS[g + 1], PROPS[g + 2], n * 8, 8, x, y - 4)
+                local g = (P_WAVE + (play_t // 8) % 4) + 1
+                blit(T_PROPS, PX[g], PY[g], n * 8, 8, x, y - 4)
             end
             x = x + 128; w = w - 16
         end

@@ -685,29 +685,29 @@ def main():
     out.append("FIG_W, FIG_H, FIG_X, FIG_Y, FIG_ACROSS = %d, %d, %d, %d, %d" % (FIG_W, FIG_H, FIG_X, FIG_Y, FIG_ACROSS))
     sh = make_props(); assert sh.y < 1024, sh.y; save(sh.s, "props.png")
     out += ["P_%s = %d" % p for p in sh.names]
-    out.append("PROP_COUNT = %d" % len(sh.reg)); out.append("PROPS = { " + ", ".join(str(int(v)) for r in sh.reg for v in r) + " }")
+    out.append("PROP_COUNT = %d" % len(sh.reg)); out.append("system.wait()\nPROPS = { " + ", ".join(str(int(r[k]) + 1024 | int(r[k + 1]) + 1024 << 12) for r in sh.reg for k in (0, 2, 4)) + " }")
     s, c = surf(1024, 1024)
     for k in range(3): c.save(); c.translate(0, k * 324); background(c, k, random.Random(40 + k)); c.restore()
     out.append("SKY_R = { " + ", ".join(map(str, sky_sprites(c))) + " }")
     out.append("CLOUDS = { " + ", ".join("{ " + ", ".join(map(str, q)) + " }" for q in CLOUDS) + " }   -- shape, start, height, speed")
     out.append("STARRY = { " + ", ".join(map(str, STARS)) + " }"); out.append("SUN_X, SUN_Y = %d, %d" % SUN)
     save(s, "backs.png"); out.append("MILL_X, MILL_Y = %d, %d" % tuple(MILL))
-    s, c = surf(1024, 648 + 2 * GLOW_H); glow(c); c.save(); c.rectangle(0, 0, 1024, 320); c.clip(); earth_tex(c, random.Random(9), 1024, 320, BACK, BACK_HI, (.74, .705, .635), 1000); c.restore()
-    c.save(); c.translate(0, 324); c.rectangle(0, 0, 1024, 320); c.clip(); room_tex(c, random.Random(77)); c.restore(); save(s, "backwall.png")
+    s, c = surf(1024, 1024); glow(c); c.save(); c.rectangle(0, 0, 1024, 320); c.clip(); earth_tex(c, random.Random(9), 1024, 320, BACK, BACK_HI, (.74, .705, .635), 1000); c.restore()
+    c.save(); c.translate(0, 324); c.rectangle(0, 0, 1024, 320); c.clip(); room_tex(c, random.Random(77)); c.restore(); cw = cairo.Context(s)
     ground = ground_sheet(); save(ground, "ground.png"); deco, y0 = deco_sheet(); backs = os.path.join(ROOT, "assets", "backs.png")
-    sky = cairo.ImageSurface.create_from_png(backs); sheets = (s, deco, ground); c = cairo.Context(deco); rows = []; heads = []; small = wide = 0; mini_y = y0 + (TH_H + 1) * -(-len(LV.L) // 15)
+    sky = cairo.ImageSurface.create_from_png(backs); sheets = (s, deco, ground); c = cairo.Context(deco); rows = []; heads = []; small = wide = 0; mini_y = y0 + (TH_H + 1) * -(-(len(LV.L) - 90) // 15)       # the first 90 thumbnails are under the glow on backwall.png, the others here
     for l in LV.L:
         lay = pieces(l); at = len(rows); rows += lay
         heads.append([at + len(LV.L)] + [sum(q[0] == k for q in lay) for k in range(3)] + [0, 0, 0])
         w, h = TH_W, TH_H
-        x, y = small % 15 * (TH_W + 1), y0 + small // 15 * (TH_H + 1); small += 1
+        x, y = small % 15 * (TH_W + 1), (650 + 2 * GLOW_H + small // 15 * (TH_H + 1)) if small < 90 else y0 + (small - 90) // 15 * (TH_H + 1); small += 1
         assert y + h <= 1024
         pic = lambda q: Image.frombuffer("RGBA", (q.get_width(), q.get_height()), bytes(q.get_data()), "raw", "BGRA", q.get_stride(), 1)
         q = compose(l, sheets); q.flush(); b = pic(sky).crop((0, l.bg * 324, 832, l.bg * 324 + 296)).convert("RGB").resize((l.W * 8, 296)); f = pic(q).crop((0, 24, l.W * 8, 320))
         big = over(b, f)
         t = big.resize((w, h), Image.LANCZOS).convert("RGBA"); data = bytearray(t.tobytes("raw", "BGRA"))
-        def paste(data, w, h, x, y): ts = cairo.ImageSurface.create_for_data(data, cairo.FORMAT_ARGB32, w, h, w * 4); c.set_source_surface(ts, x, y); c.rectangle(x, y, w, h); c.fill()
-        paste(data, w, h, x, y)
+        def paste(c, data, w, h, x, y): ts = cairo.ImageSurface.create_for_data(data, cairo.FORMAT_ARGB32, w, h, w * 4); c.set_source_surface(ts, x, y); c.rectangle(x, y, w, h); c.fill()
+        paste(cw if small <= 90 else c, data, w, h, x, y)
         if l.W > LV.W:             # plain: ground dark, rooms grey, the rest paper, for the dots to be seen on
             data = bytearray()
             tone = {LV.AIR: (238, 232, 218), LV.EARTH: (104, 97, 86), LV.STONE: (74, 71, 66), LV.WOOD: (190, 134, 60), LV.MOAT: (92, 132, 170), LV.LADDER: (150, 120, 80)}
@@ -716,9 +716,9 @@ def main():
                     p = tone[l.g[r][k]] if l.g[r][k] or not l.inside[r][k] else (196, 186, 166); data += bytes((p[2], p[1], p[0], 255))
             x, y = wide % 3 * (MINI_W + 2), mini_y + wide // 3 * (MINI_H + 2); wide += 1; heads[-1][4] = wide
             assert y + MINI_H <= 1024, "no room for so many wide levels"
-            paste(data, MINI_W, MINI_H, x, y)
-    save(deco, "deco.png")
-    out.append("GLOW_X, GLOW_Y = 0, 648")
+            paste(c, data, MINI_W, MINI_H, x, y)
+    save(deco, "deco.png"); save(s, "backwall.png")
+    out.append("GLOW_X, GLOW_Y, TW_Y = 0, 648, %d" % (650 + 2 * GLOW_H))
     out.append("G_TOP, TOP_UP, TH_Y, MINI_Y = %d, %d, %d, %d" % (G_TOP, TOP_UP, y0, mini_y))
     with open(os.path.join(ROOT, "assets", "pieces.csv"), "w") as f: f.writelines(",".join(map(str, q)) + "\n" for q in heads + rows)      # first where each level's begin, and how many of each sheet
     print("pieces: %d, most in a level %d; deco sheet used to %d" % (len(rows), max(sum(h[1:4]) for h in heads), mini_y + (MINI_H + 2) * -(-wide // 3)))

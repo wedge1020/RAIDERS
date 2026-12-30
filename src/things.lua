@@ -10,12 +10,12 @@ O, F, B, A, W, TS = {}, {}, {}, {}, {}, {}
 f_hi, w_hi, ts_hi = 0, 0, 0     -- the last one of F, W and TS that is in use: no need to look further
 
 function things_init()
-    for i = 1, MAXO do O[i] = { gone = 0, gk = 0, ver = 0, lc = 0, lr = 0, k = 0, x = 0, y = 0, d = 1, a = 0, b = 0, c = 0, st = 0, t = 0, u = 0 } end
-    for i = 1, MAXF do F[i] = { on = 0, g = 0, n = 0, sp = 1, t = 0, px = 0, py = 0, vx = 0, vy = 0 } end
-    for i = 1, MAXB do B[i] = { on = 0, px = 0, py = 0, vx = 0, vy = 0, t = 0 } end
-    for i = 1, MAXA do A[i] = { on = 0, team = 1, air = 0, px = 0, py = 0, vx = 0, vy = 0, d = 1 } end
-    for i = 1, MAXT do TS[i] = { on = 0, x = 0, y = 0, x2 = 0, y2 = 0, n = 1, t = 0, wet = 0 } end
-    for i = 1, MAXS do W[i] = { on = 0, w = 0, x = 0, y = 0, t = 0 } end
+    for i = 1, MAXO do O[i] = { gone = 0, gk = 0, ver = 0, lc = 0, lr = 0, k = 0, x = 0, y = 0, d = 1, a = 0, b = 0, c = 0, st = 0, t = 0, u = 0 }; breathe() end
+    for i = 1, MAXF do F[i] = { on = 0, g = 0, n = 0, sp = 1, t = 0, px = 0, py = 0, vx = 0, vy = 0 }; breathe() end
+    for i = 1, MAXB do B[i] = { on = 0, px = 0, py = 0, vx = 0, vy = 0, t = 0 }; breathe() end
+    for i = 1, MAXA do A[i] = { on = 0, team = 1, air = 0, px = 0, py = 0, vx = 0, vy = 0, d = 1 }; breathe() end
+    for i = 1, MAXT do TS[i] = { on = 0, x = 0, y = 0, x2 = 0, y2 = 0, n = 1, t = 0, wet = 0 }; breathe() end
+    for i = 1, MAXS do W[i] = { on = 0, w = 0, x = 0, y = 0, t = 0 }; breathe() end
 end
 
 function things_load(lv)
@@ -543,7 +543,7 @@ function draw_things(cam)
                 if o.st == 1 then h = h - o.t * h // 34 end
                 if o.st == 2 then h = 5 end
                 if gx > -16 and gx < 650 then
-                    blit(T_PROPS, PROPS[P_GATE * 6 + 1], PROPS[P_GATE * 6 + 2] + 64 - h, 14, h, gx - 3, o.b * 8)
+                    blit(T_PROPS, PX[P_GATE + 1], PY[P_GATE + 1] + 64 - h, 14, h, gx - 3, o.b * 8)
                 end
             elseif x > -50 and x < 690 then
                 if k == K_CATA then

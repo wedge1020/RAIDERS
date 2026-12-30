@@ -7,14 +7,15 @@ function set_language(n)                       -- 0 English, 1 Spanish, 2 French
 end
 
 SAVE_MARK = 7234611
-NLEV = 72                       -- the endless raid's places come after them in LEVELS
-NPART = 32                      -- levels on one page of the map; the third has only so many yet
+NLEV = 96                       -- the endless raid's places come after them in LEVELS
+NPART = 32                      -- levels on one page of the map
 NPLACE = 32                     -- the endless places: the fourth page
 BEST_SLOT = 65                  -- and one word more for each of those
                                -- (the levels from 65 on come after them: the first free word is 130 when there are 96)
 LANG_SLOT = 16                  -- the first fifteen levels came before the language did
 
-function slot(n)                               -- the word that keeps the stars of level n
+function slot(n)                               -- the word that keeps the stars of level n: levels change places, their stars go with them
+    n = STAR_ID[n]
     if n < LANG_SLOT then return n end
     if n > 64 then return n + 33 end
     return n + 1

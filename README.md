@@ -6,10 +6,9 @@ figures camp round a fire at your castle and keep watch on its roof, white
 ones at theirs. Each side's flag flies from the roof of its castle. Bring the
 white one home, and keep the black one.
 
-72 levels on three pages (the third, with dark halls and mobs, has room for 24 more), and 32 places for an endless raid on a fourth. In the second half of the first
-page the rivals bring gear of their own, and there is often a second front on
-another floor. The second page is the long way round: bigger raids, more
-floors, dungeons to empty, and no clock.
+96 levels on three pages, and 32 places for an endless raid on a fourth. The first page is for learning the ropes: every
+order, every kind of place and every nuisance comes up once, on its own. The second mixes them, with company from both
+sides. The third is for people who liked the second. Twelve of the 96 are twice as wide as the others.
 
 ## Playing
 
@@ -23,7 +22,7 @@ no way there they say so, and nothing is spent.
 | A | give the chosen order at the cursor, or set a catapult's range |
 | B | call home the raider at the cursor |
 | L, R | choose an order |
-| X (hold) | hurry, three times as fast |
+| X (hold) | hurry, up to three times as fast; when a lot is going on, with fewer pictures |
 | Y (hold) | everything stops until you let go: the cursor flies, L and R go straight to one castle or the other, and you can give orders |
 | START | pause: go on, start over, **show me how**, retreat |
 
@@ -108,12 +107,12 @@ they run home and leave flags and fights alone. If all of your raiders are
 prisoners at once, you have lost.
 
 **Back again.** Your own men who are freed can be sent out again as soon as
-they are home, in every level. On the first page freed rivals have had enough.
-On most of the second page, and in the endless raid, they sit down at their
-fire for a moment and then march again. Some of those levels begin with
+they are home, in every level. In the easier levels freed rivals have had enough.
+In many of the others, and in the endless raid, they sit down at their
+fire for a moment and then march again. Some levels begin with
 prisoners tied up already.
 
-**The clock.** Levels 1 to 32 have one. Later ones only show how long it has
+**The clock.** Only the first page has one. Later levels show how long it has
 been.
 
 **The flags.** A flag is heavy, so whoever carries one is a little slower
@@ -153,7 +152,9 @@ like, and no clock. It earns no stars.
 ## Everything else
 
 L and R turn the pages of the map. The first three levels of a page are always
-open; after that, two past the last one won.
+open; after that, two past the last one won. (On the title screen: up, up, down, down, left,
+right, left, right, B, A, START. A trumpet, and all of them are open until you switch off.
+Stars are earned as ever.)
 
 The title menu's last line changes the language: English,  Spanish or
 French. Stars, records and the language are kept on  the memory card, only if it is
@@ -218,7 +219,7 @@ over a plan of the level: the way to tune one.
 | `tools/strings.py` | every text, in English, Spanish and French: **edit this to change the wording** (level texts keep their English in `levels.py`), then `make art`; a text too wide for its place stops the build |
 | `tools/figures.py` | the stick figures: a small skeleton, 50 animations a side |
 | `tools/gen_art.py`, `strokefont.py` | paints every texture and the lettering, and works out which pieces of them each level is made of |
-| `music/raiders.tone` | fifteen tunes and the noises, for V32SYNTH |
+| `music/raiders.tone` | nineteen tunes (sixteen for the levels) and the noises, for V32SYNTH |
 
 - **Integers, no  random numbers.** The  simulation always plays  out the
   same way, so a solution can be a list of "at this tick, this order, here",
@@ -250,7 +251,8 @@ over a plan of the level: the way to tune one.
   that the music goes on; what could be asked of everybody on the field is asked
   only when it matters (`roll_call`, `on_edge`, `look_over`). A picture that would
   not fit into what is left of a frame is drawn in the next one, whole: a frame
-  late, but it does not flicker. `X` hurries only as far as there is time.
+  late, but it does not flicker. When `X` is held and ticks and
+  picture do not fit into one frame, up to two frames out of three are ticks only.
 
 - **No memory is  used while playing.** Everything comes  from pools made
   at the start; there is no collector. Starting a level takes a few hundred
@@ -271,7 +273,8 @@ make && tools/check.py N`. Always do `make art` after changing the ground: it is
 what updates the pieces. A wide endless place is a `wide(...)`, 256 columns instead of 128: `castle(l, right, a, b, floors, top)`
 builds one of several floors on the left, or its mirror image on the right, `house` one that is nobody's, `Side(l, 0).rungs(c, r0, r1)`
 puts a ladder in, `stretch` and `twice` make a wide place of a narrow one, and `plan` writes the usual solution. `PLACES` says which
-ones are in the game, and in what order. There is room for 27 wide ones on the texture with the little plans. `l.hall(c0, r0, c1, r1, c, r, minded)` makes a box of
+ones are in the game, and in what order. There is room for 36 wide ones on the texture with the little plans. `l.hall(c0, r0, c1, r1, c, r, minded)` makes a box of
 cells dark, with its lamp over the floor `r` at column `c`; the kit `mob` is four rivals at once. `bats` says how many hang about indoors. Every new level
-counts in `NLEV` in `src/save.lua`, and 32 of them make a page of the map; an
+has a place in `TRAINING`, `MEDIUM` or `HARD`, 32 to a page of the map. `l.id` is the number by which the
+memory card knows it: levels can change places, and the stars go with them. An
 endless one is a `place(...)`, comes after all of them, and counts in `NPLACE`.

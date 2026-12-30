@@ -2,6 +2,17 @@
 
 DYN = 4000                      -- a region number set anew for every draw that uses it
 GW = {}                         -- width of every prop region
+PX, PY = {}, {}                 -- and where it is
+
+LOAD_MOST = 180000              -- cycles of a frame that getting ready may use
+function breathe()              -- in a long job: is it time for the next frame?
+    if system.cycles() > LOAD_MOST then system.wait() end
+end
+
+-- a new table t gets n zeros, all at once: filling it one by one costs a hundred cycles each and leaves room for 16384
+function zeros(t, n)
+    __asm__("MOV R0, {n}\nPUSH R0\nCALL __malloc_owned\nIADD SP, 1\nMOV CR, {n}\nMOV DR, R0\nMOV SR, 0\nSETS\nMOV R1, {t}\nAND R1, 0x003FFFFF\nMOV [R1+2], R0\nMOV R2, {n}\nMOV [R1], R2\nMOV [R1+1], R2")
+end
 
 function draw_init()
     for tex = T_BLACK, T_WHITE do
@@ -15,21 +26,26 @@ function draw_init()
             ioports.gpu.maxY = y + FIG_H - 1
             ioports.gpu.hotX = x + FIG_X
             ioports.gpu.hotY = y + FIG_Y
+            if i & 31 == 0 then breathe() end
         end
     end
     ioports.gpu.texture = T_PROPS
     local k = 1
     for i = 0, PROP_COUNT - 1 do
-        local x, y = PROPS[k], PROPS[k + 1]
+        local x, w, h = PROPS[k], PROPS[k + 1], PROPS[k + 2]      -- pairs, + 1024 each, in twelve bits: where, how big, where to hold it
+        local y = (x >> 12) - 1024
+        x = (x & 4095) - 1024
         ioports.gpu.region = i
         ioports.gpu.minX = x
         ioports.gpu.minY = y
-        ioports.gpu.maxX = x + PROPS[k + 2] - 1
-        ioports.gpu.maxY = y + PROPS[k + 3] - 1
-        ioports.gpu.hotX = PROPS[k + 4]
-        ioports.gpu.hotY = PROPS[k + 5]
-        GW[i + 1] = PROPS[k + 2]
-        k = k + 6
+        ioports.gpu.maxX = x + (w & 4095) - 1025
+        ioports.gpu.maxY = y + (w >> 12) - 1025
+        ioports.gpu.hotX = (h & 4095) - 1024
+        ioports.gpu.hotY = (h >> 12) - 1024
+        PX[i + 1] = x; PY[i + 1] = y
+        GW[i + 1] = (w & 4095) - 1024
+        k = k + 3
+        if i & 31 == 0 then breathe() end
     end
 end
 

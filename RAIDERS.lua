@@ -1,5 +1,5 @@
 --#title "RAIDERS"
---#version "7.0"
+--#version "8.0"
 --#int
 --#texture T_BLACK  "assets/figures_black.png"
 --#texture T_WHITE  "assets/figures_white.png"
@@ -40,13 +40,16 @@
 
 --#include "src/test_cfg.lua"
 --#include "src/art_data.lua"
+system.wait()
 --#include "src/level_data.lua"
 --#include "src/levels.lua"
 --#include "src/text_data.lua"
+system.wait()
 --#include "src/draw.lua"
 --#include "src/ground.lua"
 --#include "src/path.lua"
 --#include "src/units.lua"
+system.wait()
 --#include "src/orders.lua"
 --#include "src/things.lua"
 --#include "src/harpoon.lua"
@@ -56,22 +59,24 @@
 --#include "src/bats.lua"
 --#include "src/endless.lua"
 --#include "src/play.lua"
+system.wait()
 --#include "src/save.lua"
 --#include "src/screens.lua"
 
 function init()
-    draw_init()
-    ground_init()
-    path_init()
-    units_init()
-    orders_init()
-    things_init()
-    dark_init()
-    mob_init()
-    harpoons_init()
-    flags_init()
+    draw_init(); breathe()
+    ground_init(); breathe()
+    path_init(); breathe()
+    units_init(); breathe()
+    orders_init(); breathe()
+    things_init(); breathe()
+    dark_init(); breathe()
+    mob_init(); breathe()
+    harpoons_init(); breathe()
+    flags_init(); breathe()
     castle_init()
     save_load()
+    system.wait()
     if TEST_LEVEL > 0 then
         test_run()
     elseif TEST_SHOW > 0 then

@@ -22,6 +22,10 @@ function song_for(n)
     elseif s == 10 then synth.play(tunes.night)
     elseif s == 11 then synth.play(tunes.dungeon)
     elseif s == 12 then synth.play(tunes.relay)
+    elseif s == 13 then synth.play(tunes.high)
+    elseif s == 14 then synth.play(tunes.mob)
+    elseif s == 15 then synth.play(tunes.road)
+    elseif s == 16 then synth.play(tunes.works)
     else synth.play(tunes.finale) end
 end
 
@@ -98,12 +102,20 @@ function title_frame()
     menu_item(2, 326, 162, TX[X_ENDLESS])
     menu_item(3, 326, 188, TX[X_HOW])
     menu_item(4, 326, 214, TX[X_LANG])
-    text_c(P_FONTSP, 320, 336, TX[X_TITLE_KEYS])
+    if all_open == 1 then text_c(P_FONTSP, 320, 336, TX[X_ALL_OPEN]) else text_c(P_FONTSP, 320, 336, TX[X_TITLE_KEYS]) end
+    local key = -1                             -- btnp says yes once a press: ask once, for the menu and for the code
+    for i = 0, 10 do if btnp(i) then key = i end end
+    local known = code_n                       -- how much of the code there was before this key
+    if key >= 0 then code_key(key) end
     local turn = 0
-    if sel == 4 then
-        if btnp(0) then turn = 2 elseif btnp(1) then turn = 1 end
+    if sel == 4 and known < 4 then             -- in the middle of the code nothing else is to happen
+        if key == 0 then turn = 2 elseif key == 1 then turn = 1 end
     end
-    local chosen = menu_move(4)
+    if key == 2 then sel = sel - 1; synth.sfx(tunes.pick) end
+    if key == 3 then sel = sel + 1; synth.sfx(tunes.pick) end
+    if sel < 1 then sel = 4 end
+    if sel > 4 then sel = 1 end
+    local chosen = key == 5 and known ~= 9
     if chosen and sel == 4 then turn = 1 end
     if turn > 0 then
         set_language((lang + turn) % 3)
@@ -132,17 +144,33 @@ function find_open()                           -- two past the last one won on i
     end
 end
 
+-- a certain code, on the title screen: every level is open until the console is switched off
+CODE = { 2, 2, 3, 3, 0, 1, 0, 1, 6, 5, 4 }     -- up, up, down, down, left, right, left, right, B, A, start
+code_n = 0
+all_open = 0
+
+function code_key(k)
+    if k == CODE[code_n + 1] then code_n = code_n + 1
+    elseif k == 2 then if code_n ~= 2 then code_n = 1 end      -- up, up and up again: the last two count
+    else code_n = 0 end
+    if code_n == #CODE then
+        code_n = 0; all_open = 1
+        synth.sfx(tunes.horn)
+    end
+end
+
 function page_of(n) if n > NLEV then return 3 end return (n - 1) // NPART end
 function page_at(p) if p == 3 then return NLEV end return p * NPART end          -- what comes before its first one
-function page_n(p) if p == 2 then return NLEV - 2 * NPART end return NPART end
+function page_n(p) return NPART end
 
-function unlocked(n) return n > NLEV or n <= open_to[(n - 1) // NPART + 1] end
+function unlocked(n) return all_open == 1 or n > NLEV or n <= open_to[(n - 1) // NPART + 1] end
 
 function level_box(i, x, y)
     if i == sel then rectfill(x - 3, y - 3, x + 76, y + 63, rgba(220, 70, 20)) end
     rectfill(x, y, x + 72, y + 59, rgba(18, 17, 15))
     rectfill(x + 2, y + 2, x + 70, y + 57, rgba(246, 241, 230))
-    blit(T_DECO, (i - 1) % 15 * 68, TH_Y + (i - 1) // 15 * 33, 67, 32, x + 3, y + 3)
+    if i <= 90 then blit(T_WALL, (i - 1) % 15 * 68, TW_Y + (i - 1) // 15 * 33, 67, 32, x + 3, y + 3)
+    else blit(T_DECO, (i - 1) % 15 * 68, TH_Y + (i - 91) // 15 * 33, 67, 32, x + 3, y + 3) end
     if unlocked(i) then
         if i > NLEV then number(P_FONTSI, x + 5, y + 39, i - NLEV) else number(P_FONTSI, x + 5, y + 39, i) end
         if i > NLEV then                       -- an endless place: how many flags at best
@@ -268,7 +296,16 @@ function intro_frame()                         -- look from their keep back to o
     end
 end
 
-step_at = 0
+step_most = 0                                  -- what a tick can cost: the dearest of late, slowly forgotten
+owed = 0                                       -- ticks that a hurried frame had no room for
+blind = 0                                      -- frames without a new picture, so far
+
+function hurry_tick(t)
+    sim_tick()
+    t = system.cycles() - t
+    step_most = step_most * 15 // 16
+    if t > step_most then step_most = t end
+end
 
 function play_frame()
     play_t = play_t + 1
@@ -276,11 +313,28 @@ function play_frame()
     local steps = 1
     if btn(7) then steps = 3 end
     if frozen == 1 then steps = 0 end
+    if steps < 3 then owed = 0; blind = 0 end
+    if owed >= 2 and blind < 2 then            -- too much going on for ticks and a picture: ticks alone, the last picture stays
+        blind = blind + 1
+        steps = steps + owed
+        for i = 1, steps do
+            local t = system.cycles()
+            if i > 1 and t + step_most * 5 // 4 > FULL * 94 // 100 then break end
+            hurry_tick(t); owed = owed - 1
+        end
+        owed = owed + 3
+        if owed > 6 then owed = 6 end
+        if btnp(4) and over == 0 then synth.sfx(tunes.pick); screen_go(SCR_PAUSE) end
+        return
+    end
+    blind = 0
     for i = 1, steps do                        -- hurrying: as many ticks as fit into the frame
         local t = system.cycles()
-        if i > 1 and t + (t - step_at) * 3 // 2 + draw_cost > FULL * 86 // 100 then break end
-        step_at = t
-        sim_tick()
+        if i > 1 and t + step_most * 5 // 4 + draw_cost > FULL * 86 // 100 then
+            owed = owed + steps - i + 1
+            break
+        end
+        hurry_tick(t)
     end
     if demo_on == 0 then aim_tick() end
     -- a picture that does not fit into what is left of this frame waits for the next one: half of it would flicker

@@ -26,16 +26,12 @@ RL, RN, RD, RLO, RHI = {}, {}, {}, {}, {}  -- per row: runs, words used, dirty, 
 FCOL, FROW, FAGE = {}, {}, {}         -- fires: column, row, age
 MAXFIRE = 96
 
-function breathe()                             -- in a long job at the start: is it time for the next frame?
-    if system.cycles() > LOAD_MOST then system.wait() end
-end
 
 function ground_init()
-    for i = 1, 10240 do
-        C[i] = 0; HOLE[i] = 0; BURN[i] = 0
-        if i & 255 == 0 then breathe() end
-    end
+    zeros(C, 10240); zeros(HOLE, 10240); zeros(BURN, 10240)
+    breathe()
     for c = 1, 258 do FLOORS[c] = 0; CLIMB[c] = 0 end
+    breathe()
     for r = 1, 40 do RL[r] = {}; RN[r] = 0; RD[r] = 0; RLO[r] = 255; RHI[r] = 0 end
     for i = 1, MAXFIRE do FCOL[i] = 0; FROW[i] = 0; FAGE[i] = -1 end
     views_init()
@@ -52,7 +48,7 @@ GX, GV, GN = { {}, {}, {} }, { {}, {}, {} }, { {}, {}, {} }      -- in a wide le
 GVIEWS = 22                     -- for every 64th cam: 0, 64, ... 1408
 
 function views_init()
-    for k = 1, 3 do for q = 1, GVIEWS + 1 do GV[k][q] = {}; GN[k][q] = 0 end end
+    for k = 1, 3 do for q = 1, GVIEWS + 1 do GV[k][q] = {}; GN[k][q] = 0 end; breathe() end
 end
 
 function views_load()                          -- which pieces can be seen from each of them, and up to 64 further on?
@@ -112,13 +108,13 @@ function ground_pieces(n)                      -- a region whose hot spot is whe
     end
 end
 
-LOAD_MOST = 180000              -- cycles of a frame that reading a level may use
 
 function ground_load(n)
     ground_pieces(n)
     if WIDE > 1024 then views_load() end
     ground_top = LV.top                        -- the row of GRID where it begins
     for c = 1, 258 do FLOORS[c] = 0; CLIMB[c] = 0 end
+    breathe()
     for r = 0, 39 do
         if system.cycles() > LOAD_MOST then system.wait() end      -- the rest in the next frame: the music goes on meanwhile
         local bit = 1 << (r >> 1)
@@ -310,7 +306,7 @@ function draw_ground(cam)
             end
         end
     end
-    local ey = PROPS[P_EDGE * 6 + 2]
+    local ey = PY[P_EDGE + 1]
     for r = 1, 40 do
         local n = RN[r]
         if n > 0 then
@@ -320,7 +316,7 @@ function draw_ground(cam)
                 if x < 640 and x + w > 0 then
                     local k = l[i]
                     if k >= 0 then
-                        blit(T_PROPS, PROPS[k * 6 + 1], PROPS[k * 6 + 2], w, 8, x, y)
+                        blit(T_PROPS, PX[k + 1], PY[k + 1], w, 8, x, y)
                     elseif k == RUN_EARTH then
                         blit(T_WALL, (x + cam) & 1023, y, w, 8, x, y)
                     elseif k == RUN_TUFT then
@@ -330,11 +326,11 @@ function draw_ground(cam)
                     elseif k == RUN_SKY then
                         sky_patch(x, y, w, 8)
                     else
-                        local g = P_LADDER * 6
-                        if k == RUN_RUNGS then g = P_RUNGS * 6; w = 8 end
-                        if k == RUN_WALL then g = (P_WALL + (r + l[i + 1]) % 2) * 6; w = 8 end
-                        if k == RUN_ROPE then g = P_ROPES * 6; w = 8 end
-                        blit(T_PROPS, PROPS[g + 1], PROPS[g + 2], w, 8, x, y)
+                        local g = P_LADDER + 1
+                        if k == RUN_RUNGS then g = P_RUNGS + 1; w = 8 end
+                        if k == RUN_WALL then g = P_WALL + (r + l[i + 1]) % 2 + 1; w = 8 end
+                        if k == RUN_ROPE then g = P_ROPES + 1; w = 8 end
+                        blit(T_PROPS, PX[g], PY[g], w, 8, x, y)
                     end
                 end
                 i = i + 3

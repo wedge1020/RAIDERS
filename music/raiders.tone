@@ -207,6 +207,64 @@ song relay loop tempo=160
 6: @tamb l8 [c c c c]32
 end
 
+# 13: a long way up, and only one hand free (a waltz)
+song high loop tempo=164
+1: @fife o5 l8 g4. a b4 | a2 f+4 | g4. f+ e4 | d2. | e4. f+ g4 | a4 b4 g4 | a2. | r4 d4 e4
+1: @fife o5 l8 g4. a b4 | >d4< b4 g4 | a4. b >c4< | b2. | a4 g4 f+4 | e4 >c4< a4 | g2. | r2.
+1: @krum o4 l8 b4. >c d4< | >d4< b4 g4 | >c4.< b a4 | a2. | a4. b >c4< | >c4< a4 f+4 | b4. a g4 | g2.
+1: @krum o4 l8 >e4. d c4< | b4 >d4< g4 | a4 b4 >c4< | b2 g4 | e4 a4 g4 | f+4 a4 d4 | g2. | r2.
+2: @harp o4 l8 d g b g b g | d f+ a f+ a f+ | e g b g b g | d g b g b g | c e g e g e | d g b g b g | [d f+ a f+ a f+]2
+2: @harp o4 l8 [d g b g b g]2 | c e a e a e | d g b g b g | d f+ a f+ a f+ | c e a e a e | [d g b g b g]2
+2: @harp o4 l8 [d g b g b g]2 | c e a e a e | [d f+ a f+ a f+]3 | e g b g b g | d g b g b g
+2: @harp o4 l8 c e g e g e | d g b g b g | c e a e a e | d g b g b g | c e a e a e | d f+ a f+ a f+ | [d g b g b g]2
+3: @bass o2 l2. g | d | e | g | c | g | d | d | g | g | a | g | d | a | g | g
+3: @bass o2 l2. g | g | a | d | d | d | e | g | c | g | a | g | a | d | g | g
+4: @tabor l8 [c r r r r r | r r r r c r]16
+5: @tamb l8 [r r c r c r]32
+6: @choir o3 l2. [r]16 b | b | a | a | a | a | b | b | >c< | b | a | b | a | a | b | b
+end
+
+# 14: they have all come, and they have brought the good forks
+song mob loop tempo=132
+1: @krum o3 l8 [d d f d g4 f d | d d f d a4 g f | d d f d g4 f d | c c e c d4 r4]2
+1: @krum o3 l8 g g b- g >c4< b- g | f f a f b-4 a f | g g b- g >c4< b- g | a4 a4 a4 r4
+1: @krum o3 l8 g g b- g >c4< b- g | f f a f b-4 a f | a4 g4 e4 c+4 | d4 d4 d4 r4
+2: @trump o4 l8 r1 | r1 | r1 | r1 | a4 a4 >c4< a4 | g4 f4 g4 a4 | a4 a4 >c4< a4 | g4 e4 d2
+2: @trump o4 l8 b-4. a g4 b-4 | a4. g f4 a4 | b-4. a g4 >c4< | a2. r4 | b-4. a g4 b-4 | >c4.< b- a4 f4 | g4 f4 e4 c+4 | d2. r4
+3: @bass o2 l8 [d d r d d d r d]8 <g g r g g g r g | f f r f f f r f | g g r g g g r g | a a r a a a r a | g g r g g g r g | f f r f f f r f | a a r a a a r a> | d d r d d4 r4
+4: @tabor l8 [c r r r c r r r]16
+5: @snare l8 [r r c r r r c r | r r c r r c c r]8
+6: @chop o4 l8 [r r r r r r r c | r r r c r c r r]8
+7: @drone o3 l1 [d]8 g | f | g | a | g | f | a | d
+end
+
+# 15: the scenic route, with a sandwich
+song road loop tempo=116
+1: @fife o5 l8 d4 g4 b4. a | g4 e4 d4 r4 | e4 g4 a4. b | a2. r4 | d4 g4 b4. >c< | b4 a4 g4 e4 | d4 e4 f4 a4 | g2. r4
+1: @krum o4 l8 b4. >c d4< b4 | >c4.< b a4 f4 | g4. a b4 g4 | a2 d4 r4 | b4. >c d4< b4 | >c4 e4 d4< b4 | a4 g4 f4 a4 | g2. r4
+2: @lute o4 l8 [d g b g]2 | [e g >c< g]2 | [e a >c< a]2 | [d f a f]2 | [d g b g]2 | [e g b g]2 | [c f a f]2 | [d g b g]2
+2: @lute o4 l8 [d g b g]2 | [c f a f]2 | [d g b g]2 | [d f a f]2 | [d g b g]2 | [e g >c< g]2 | [c f a f]2 | [d g b g]2
+3: @bass o2 l4 g d g d | c g c g | a e a e | d a d a | g d g d | e b e b | f c f c | g d g r
+3: @bass o2 l4 g d g d | f c f c | g d g d | d a d a | g d g d | c g c g | f c d d | g d g r
+4: @tabor l8 [c r r r c r c r]16
+5: @tamb l8 [r r c r r r c c]16
+6: @harp o5 l8 r1 | r2 r4 g d | r1 | r2 r4 a f | r1 | r1 | r1 | r2 g d <b g> | r1 | r2 r4 a f | r1 | r2 r4 f d | r1 | r1 | r1 | r2 g d <b g>
+end
+
+# 16: hammer, pick, and a clock that is wrong
+song works loop tempo=126
+1: @lute o4 l8 [d a d a e a f a | g a f a e a d r | c g c g d g e g | f g e g d g c r]2
+1: @krum o4 l8 a4 r a g4 f4 | e4 r e f4 g4 | a4 r a b4 >c4< | a2. r4 | a4 r a g4 f4 | e4 r e f4 d4 | c4 e4 g4 e4 | d2. r4
+2: @harp o5 l4 r1 | r1 | r1 | r1 | f r e r | d r c r | e r d r | c r <b> r
+2: @harp o4 l8 [r f a f]2 | [r e g e]2 | [r f a f]2 | [r e a e]2 | [r f a f]2 | [r e g e]2 | [r e g e]2 | [r f a f]2
+3: @bass o2 l8 [[d r r d a r d r]2 | [c r r c g r c r]2]2
+3: @bass o2 l8 d r r d a r d r | c r r c g r c r | f r r f c r f r | <a r r a> e r <a> r | d r r d a r d r | c r r c g r c r | c r r c g r c r | d r a r d4 r4
+4: @iron o5 l8 [c r r r c r r r | c r r r c r c r]8
+5: @tabor l8 [c r c r c r c r]16
+6: @tamb l16 [c r r r c r c r]32
+7: @tom l8 [r r r r r r r c | r r r r r c c r]8
+end
+
 song win tempo=140
 1: @fife o5 l8 d d d4 f4 a4 | g f g a >d2
 2: @krum o4 l8 a a a4 >d4 f4 | d d d e f+2
