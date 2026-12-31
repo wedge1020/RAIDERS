@@ -380,15 +380,23 @@ function look_over()                           -- that takes asking everybody: s
     if j ~= job then HAVE[job] = supplied(job) and anybody(job) end
 end
 
-function next_job(d)
-    for i = 1, NJOB do
-        job = job + d
-        if job > NJOB then job = 1 end
-        if job < 1 then job = NJOB end
-        if on_offer(job) then break end
+function next_job(d)                           -- the next card one can play: the grey ones are passed over
+    local grey, j = 0, job                     -- unless there is nothing but grey ones, as when everybody is out
+    for i = 1, NJOB - 1 do
+        j = j + d
+        if j > NJOB then j = 1 end
+        if j < 1 then j = NJOB end
+        if on_offer(j) then
+            HAVE[j] = supplied(j) and anybody(j)
+            if HAVE[j] then grey = j; break end
+            if grey == 0 then grey = j end
+        end
     end
+    if grey > 0 and (HAVE[grey] or not (supplied(job) and anybody(job))) then
+        job = grey
+        synth.sfx(tunes.pick)
+    else synth.sfx(tunes.nope) end
     job_show = 150
-    synth.sfx(tunes.pick)
 end
 
 function play_input()

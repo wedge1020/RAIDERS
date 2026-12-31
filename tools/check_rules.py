@@ -91,7 +91,7 @@ function rule_tests()
         if k == 31 then fresh(40) else fresh(8) end
         r_held = 2; set_free(1); tick(2000); T[k] = r_back * 10 + r_out - LV.rn
     end
-    fresh(33); gt = 90000; tick(3); T[33] = over
+    fresh(35); gt = 90000; tick(3); T[33] = over
     level_start(34, 0); T[34] = n_held * 10 + men_home
     fresh(MEADOW); g = man(0, home_x + 60, P_HOME); flag_take(2, g.i); tick(200); T[35] = raid_n * 1000 + (n_all - LV.n) * 100 + (n_march - LV.rn) * 10 + over + FL[2].st
     free_on = 1; level_start(1, 0); T[36] = clock; for j = 1, NJOB do if supplied(j) then T[36] = T[36] + 1 end end
@@ -142,6 +142,21 @@ function rule_tests()
     fresh(8); crowd_of(0, 400, 2); tick(12); T[61] = MB[1].n
     fresh(BELFRIES); u = man(1, 1900, P_STAY); u.y = 240; u.dy = 240; flat(1700, 1, 0); tick(60); T[62] = alive(u)
     fresh(2); FL[2].st = F_LYING; FL[2].x = 54 * 8 + 4; FL[2].y = 37 * 8 + 4; tick(400); T[63] = 0; if solid(FL[2].x >> 3, FL[2].y >> 3) and cell(FL[2].x >> 3, FL[2].y >> 3) ~= MOAT then T[63] = 1 end
+    fresh(8); man(0, 500, P_HOME); man(0, 560, P_HOME); for i = 1, MAXU do if U[i].on == 1 and U[i].team == 0 then U[i].d = -1 end end
+    tick(20); order_give(J_CLAIM, 900, 226, 0); a = 0; b = 0; c = 0
+    for i = 1, 700 do
+        tick(1)
+        for q = 1, nu do local u = LU[q]; if u.team == 0 and u.st == S_PRONE and u.at ~= 2 then
+            local v = dig_man(ORD[u.ord], u.ord, 3 - u.role); local w = 1
+            if u.at == 3 and v ~= nil and v.x < u.x then w = -1 end
+            if u.at == 3 then a = 10 end
+            if u.d ~= w and (v == nil or (v.x - u.x) * (v.x - u.x) > 576) then c = c + 1; if c > 24 then b = 1 end else c = 0 end
+        end end
+    end
+    T[64] = a + b
+    fresh(2); job = 1; HAVE[J_LADDER] = true; job_left[J_LADDER] = 0; a = 0; b = 0
+    for i = 1, NJOB do next_job(1); if job == J_LADDER then a = 1 end; if job == J_ROPE then b = 10 end end
+    job = J_LADDER; next_job(1); T[65] = a + b; if job ~= J_LADDER then T[65] = T[65] + 100 end
     test_end()
 end
 function crowd_of(team, x, n)
@@ -150,7 +165,7 @@ function crowd_of(team, x, n)
     order_flood(1); MB[1].full = 1
 end
 T = {}
-for i = 1, 63 do T[i] = 0 end
+for i = 1, 65 do T[i] = 0 end
 '''
 WANT = [("a rival takes our flag", {1}), ("he is stopped and drops it", {2}), ("it stays where it fell", {2}), ("a claim crew walks it home, and goes in", {0}),
         ("their chaser carries theirs back", {0}), ("a shield stops a balloon from the front", {1}), ("it goes up for one from above", {1}),
@@ -173,7 +188,9 @@ WANT = [("a rival takes our flag", {1}), ("he is stopped and drops it", {2}), ("
         ("nobody of ours goes into a dark hall", {310}), ("a torch at the lamp, and it is a hall like any other", {111}),
         ("a rival who minds puts the lamp out", {3}), ("home we find even in the dark", {0}),
         ("nobody waits for a mob, whatever he has with him", {13}), ("only a shield stops it", {11}), ("two are no mob", {0}),
-        ("in a wide level a balloon flies on beyond the middle", {0}), ("a flag in the moat drifts ashore", {1})]
+        ("in a wide level a balloon flies on beyond the middle", {0}), ("a flag in the moat drifts ashore", {1}),
+        ("claimers called back on their way home lie facing each other, or the flag", {10}),
+        ("L and R pass over what has run out", {110})]
 import re                             # a plain number is what the memory card calls a level (its star number): levels change places
 at = {l.id: i for i, l in enumerate(LV.L, 1) if not l.endless}
 LUA = re.sub(r"\b(fresh|level_start)\((\d+)", lambda m: "%s(%d" % (m[1], at[int(m[2])]) if not int(m[2]) > 96 else m[0], LUA)
@@ -185,8 +202,11 @@ try:
     lua = LUA.replace("    test_end()\nend\n", out + "    test_end()\nend\n")
     cart = check.build(d, "TEST_LEVEL = 1\nTEST_PLAIN = 1\nTEST_SHOW = 0\nTEST_TRACE = 0\n",
                        main=lambda t: t.replace("function init()", lua + "\nfunction init()").replace("        test_run()", "        rule_tests()"))
-    cmd = ["v32sim"] + (["-B", check.BIOS] if check.BIOS else []) + ["-r", "-q", "--turbo", "--max-frames=30000"] + ["--dump=1@0x%x" % check.addr(d, "T%d" % i) for i in range(1, len(WANT) + 1)] + [cart]
-    v = [int(x) for x in check.run(cmd, stdin=subprocess.DEVNULL).split() if x.lstrip("-").isdigit()][-len(WANT):]
+    v = []
+    for a in range(1, len(WANT) + 1, 60):       # v32sim prints 64 numbers at most
+        part = range(a, min(a + 60, len(WANT) + 1))
+        cmd = ["v32sim"] + (["-B", check.BIOS] if check.BIOS else []) + ["-r", "-q", "--turbo", "--max-frames=30000"] + ["--dump=1@0x%x" % check.addr(d, "T%d" % i) for i in part] + [cart]
+        v += [int(x) for x in check.run(cmd, stdin=subprocess.DEVNULL).split() if x.lstrip("-").isdigit()][-len(part):]
     bad = len(v) < len(WANT)
     for (what, want), got in zip(WANT, v): ok = got in want; bad += not ok; print("ok  " if ok else "BAD ", what, "" if ok else (got, want))
     sys.exit(bad > 0)

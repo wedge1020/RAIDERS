@@ -72,6 +72,34 @@ def keep(c, R, x, y, top, side, mid, ours):
     c.restore()
 
 
+def battlement(c, R, x0, x1, top, bottom, ours, n, high):
+    body, lo = ((.20, .19, .175), (.33, .315, .29)) if ours else (PAPER, (.80, .775, .72))
+    w = (x1 - x0 + 4) / n; pts = [(x0, -bottom), (x0, -top + 4), (x0 - 2, -top)]
+    for i in range(n): a = x0 - 2 + i * w; h = -top - (high if i % 2 == 0 else high - 6); pts += [(a, h), (a + w, h)]
+    pts += [(x1 + 2, -top), (x1, -top + 4), (x1, -bottom)]
+    fill(c, pts, INK, INK, 3.4); fill(c, pts, body)
+    c.save(); c.new_path(); c.rectangle(x0, -top + 4, x1 - x0, top - 4 - bottom); c.clip()
+    for q in range(int((top - bottom) / 8)):
+        for i in range(int((x1 - x0) / 14) + 2):
+            if R.random() < .42: xx = x0 + i * 14 + q % 2 * 7 - 6; yy = -bottom - 5 - q * 8; stroke(c, [(xx, yy), (xx + R.uniform(5, 10), yy)], 1.2, lo)
+    c.restore(); stroke(c, [(x0 - 1, -top + 4), (x1 + 1, -top + 4)], 1.4, PAPER if ours else INK)
+
+def slit(c, x, y, ours):
+    c.new_path(); c.move_to(x - 3, y + 6); c.line_to(x - 3, y - 2); c.arc(x, y - 2, 3, math.pi, 0); c.line_to(x + 3, y + 6); c.close_path(); c.set_source_rgb(*((.93, .75, .42) if ours else INK)); c.fill()
+
+def gate(c, R, ours):
+    """the small house round a castle's other door, where it is out of doors: low enough for a ceiling eight cells up, and without a flag"""
+    battlement(c, R, -26, 26, 45, 0, ours, 5, 7)
+    for a in (-37, 21): battlement(c, R, a, a + 16, 48, 0, ours, 3, 11); slit(c, a + 8, -30, ours)
+    for g, col in ((4, PAPER if ours else INK), (0, (.05, .045, .04))):
+        w = 13 + g; c.new_path(); c.move_to(-w, 0); c.line_to(-w, -22); c.arc(0, -22, w, math.pi, 0); c.line_to(w, 0); c.close_path(); c.set_source_rgb(*col); c.fill()
+    for i in range(-1, 2): stroke(c, [(i * 6, -33 + abs(i) * 3), (i * 6, -27)], 1.6, (.55, .52, .47))
+
+def gate_top(c, R, ours):
+    """and a tower behind it, where there is room for one and no castle right beside it"""
+    battlement(c, R, -14, 14, 82, 40, ours, 3, 11); slit(c, 0, -65, ours)
+
+
 def plinth(c, x, y):
     """where our flag stands when it is not at the door"""
     fill(c, [(x - 13, y), (x - 11, y - 5), (x + 11, y - 5), (x + 13, y)], (.2, .19, .175), INK, 2); fill(c, [(x - 8, y - 5), (x - 7, y - 10), (x + 7, y - 10), (x + 8, y - 5)], (.33, .315, .29), INK, 2)
@@ -240,6 +268,8 @@ def deco_sheet():
     put("ours", 52, 60, 26, 60, lambda: door(c, R, 0, 0, 1, True)); put("theirs", 52, 60, 26, 60, lambda: door(c, R, 0, 0, 1, False)); put("back", 52, 60, 26, 60, lambda: door(c, R, 0, 0, 1, False, loot=False))
     put("plinth", 32, 14, 16, 12, lambda: plinth(c, 0, 0))
     put("window", 20, 34, 10, 4, lambda: window(c)); put("banner", 28, 32, 14, 4, lambda: banner(c)); put("shield", 18, 24, 9, 1, lambda: shield(c))
+    G = random.Random(9)
+    for ours in (True, False): put(("gate", ours), 80, 62, 40, 62, lambda: gate(c, G, ours)); put(("top", ours), 36, 56, 18, 96, lambda: gate_top(c, G, ours))
     return s, at[1] + at[2] + 2
 
 def pieces(l):
@@ -248,13 +278,23 @@ def pieces(l):
     def deco(name, x, y): q = DECO[name]; out.append((S_DECO, q[0], q[1], q[2], q[3], x - q[4], y - q[5]))
     sheet((S_WALL, 324), rects(lambda r, k: l.inside[r][k] and g[r][k] in (0, LV.WOOD, LV.LADDER), l.W))
     for name, x, y in room_things(l): deco(name, x, y)
+    def way(name, x, y):                         # one more door: inside, just the door; outside there is a house round it
+        c0, r0 = x >> 3, y >> 3
+        if not l.inside[r0 - 3][c0]:
+            room = min(next((h for h in range(1, r0 + 1) if g[r0 - h][k]), 99) for k in range(c0 - 2, c0 + 3))
+            wing = any(st == "front" and p[1] == y and p[0] != x and abs(p[0] - x) < 102 for p, st in ((l.home, l.style[0]), (l.keep, l.style[1])))
+            if (room >= 12 or room < 3) and not wing: deco(("top", name == "ours"), x, y)
+            deco(("gate", name == "ours"), x, y)
+            if name != "theirs": return
+        deco(name, x, y)
     for p, st, ours in ((l.home, l.style[0], True), (l.keep, l.style[1], False)):
-        deco((LV.front(p[1])[0], ours) if st == "front" else "ours" if ours else "theirs", p[0], p[1])
-    if l.sally[:2] != l.keep[:2]: deco("back", *l.sally[:2])
-    if l.home2: deco("ours", *l.home2[:2])
-    if l.sally2: deco("back", *l.sally2[:2])
+        if st == "front": deco((LV.front(p[1])[0], ours), p[0], p[1])
+        else: way("ours" if ours else "theirs", p[0], p[1])
+    if l.sally[:2] != l.keep[:2]: way("back", *l.sally[:2])
+    if l.home2: way("ours", *l.home2[:2])
+    if l.sally2: way("back", *l.sally2[:2])
+    if l.back != l.home[:2] and not (l.home2 and l.back == l.home2[:2]): way("ours", *l.back)
     if l.phys: deco("plinth", *l.post)
-    if l.back != l.home[:2] and not (l.home2 and l.back == l.home2[:2]): deco("ours", *l.back)
     ground = lambda sy, x, y, w, h, sx=None: out.append((S_GROUND, x if sx is None else sx, sy, w, h, x, y))
     for k, r, w, h in rects(lambda r, k: g[r][k] == LV.MOAT, l.W):
         for q in range(0, h, 4): ground(G_WATER, k * 8, (r + q) * 8, w * 8, min(4, h - q) * 8)

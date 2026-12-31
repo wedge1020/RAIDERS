@@ -21,7 +21,7 @@ no way there they say so, and nothing is spent.
 | D-pad | move the cursor (the view follows) |
 | A | give the chosen order at the cursor, or set a catapult's range |
 | B | call home the raider at the cursor |
-| L, R | choose an order |
+| L, R | choose an order; the grey ones are passed over |
 | X (hold) | hurry, up to three times as fast; when a lot is going on, with fewer pictures |
 | Y (hold) | everything stops until you let go: the cursor flies, L and R go straight to one castle or the other, and you can give orders |
 | START | pause: go on, start over, **show me how**, retreat |

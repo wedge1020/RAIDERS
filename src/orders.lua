@@ -645,17 +645,34 @@ end
 -- o.n is how far from the flag the lead lies, o.go that he has beckoned.
 HOP = 15                        -- nodes in one dash
 
+function look_to(u, v)                         -- he turns to the other man, or if there is none, or he is right here, the way they are going
+    if v ~= nil and (v.x > u.x + 8 or v.x < u.x - 8) then
+        if v.x > u.x then u.d = 1 else u.d = -1 end
+        return
+    end
+    local f, c, r = FD[u.ord], u.x >> 3, u.y >> 3
+    local a, b = -1, -1
+    for q = -1, 1 do                           -- the floor beside him may be a step up or down
+        if a < 0 then a = dist(f, c - 1, r + q) end
+        if b < 0 then b = dist(f, c + 1, r + q) end
+    end
+    if a >= 0 and (b < 0 or a < b) then u.d = -1 elseif b >= 0 and (a < 0 or b < a) then u.d = 1 end
+end
+
 function sneak(u, o, D)                        -- true: down he goes, here
     local c, r = u.x >> 3, u.y >> 3
     local flat = solid(c, r) and node_at(c - 1, r) == 1 and node_at(c + 1, r) == 1
     if u.role ~= o.lead then
-        if dig_man(o, u.ord, o.lead) == nil and o.out > 1 then o.lead = u.role; o.go = 0; u.bricks = D; return false end
+        local v = dig_man(o, u.ord, o.lead)
+        if v == nil and o.out > 1 then o.lead = u.role; o.go = 0; u.bricks = D; return false end
         if not flat or D < 3 then return false end
         u.at = 3
+        look_to(u, v)                          -- he may have been on his way home, with his back to it all
     else
         if u.bricks == 0 then u.bricks = D end               -- his dash is counted from here
         if u.bricks - D < HOP or D < 8 or not flat then return false end
         u.at = 0
+        look_to(u, nil)
     end
     u.wait = 0
     go(u, S_PRONE)
@@ -695,6 +712,7 @@ function do_prone(u)                           -- u.at: 0 looking, 1 beckoning, 
     local v = dig_man(o, u.ord, 3 - u.role)
     if u.at == 3 then
         if t < 10 then return end
+        if t % 16 == 0 then look_to(u, v) end
         if o.lead == u.role or (v == nil and o.out > 1) then
             o.lead = u.role; o.go = 0; u.bricks = D; u.at = 2; u.t = 0
         elseif o.go == 1 then                  -- his turn: past the other, and on
